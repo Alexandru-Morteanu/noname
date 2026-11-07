@@ -1,0 +1,11 @@
+"""FR-12: grounded question-and-answer assistant.
+
+Answers are produced by deterministic code from the scan only (NFR-06): the assistant
+never invents a port, device, CVE or phone number, and says plainly when the scan
+cannot answer. An LLM may later reword an answer, but the facts come from here, so
+the assistant works offline and reads the same way every time.
+"""
+
+from .qa import Answer, answer, answer_to_dict
+
+__all__ = ["Answer", "answer", "answer_to_dict"]

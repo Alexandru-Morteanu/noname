@@ -21,11 +21,15 @@ from pathlib import Path
 from . import __version__
 from .export import analyze_folder, analyze_path, validate, write_csvs
 from .history import (HistoryError, add_record, clear_history, diff, file_sha256, find_record, latest_network,
-                      load_all, netcheck_home, previous_of, snapshot)
+                      latest_full_scan, load_all, netcheck_home, previous_of, recheck_against, save_recheck,
+                      snapshot)
 from .explain.i18n import LANGS, default_lang, t
 from .discovery.netinfo import NetDetectError, detect_network, lab_networks
 from .parse.nmap_xml import ScanFileError, load_scan
+from .parse.inventory import collect as inventory_collect
+from .qa import answer as qa_answer, answer_to_dict as qa_answer_to_dict
 from .report import analysis_to_dict, paint, render_analysis, render_diff, render_history
+from .report.html_report import render_report
 from .analysis.rules import analyze
 from .parse.sanitize import SanitizeError, sanitize_file
 from .scan.scanner import MAX_RATE, ScanError, build_command, display_command, find_nmap, run_scan, top_tcp_ports
@@ -235,6 +239,152 @@ def cmd_sanitize(args) -> int:
     return EXIT_OK
 
 
+def cmd_ask(args) -> int:
+    """FR-12: grounded Q&A over one scan file. Deterministic, scan-only answers."""
+    try:
+        analysis = analyze(load_scan(args.file))
+    except ScanFileError as exc:
+        _err(f"{Path(args.file).name}: cannot be analysed - {exc}")
+        return EXIT_ERROR
+    ans = qa_answer(analysis, args.question, lang=args.lang, gateway=args.gateway)
+    if args.json:
+        print(json.dumps(qa_answer_to_dict(ans), indent=2, ensure_ascii=False))
+        return EXIT_OK
+    color = sys.stdout.isatty()
+    print(ans.text)
+    if not ans.grounded:
+        print(paint("  (the scan does not contain evidence to answer this)", "dim", color))
+    elif ans.refs:
+        print(paint(f"  based on: {', '.join(ans.refs)}", "dim", color))
+    return EXIT_OK
+
+
+def cmd_report(args) -> int:
+    """FR-14: one-page HTML report, printable to PDF."""
+    try:
+        analysis = analyze(load_scan(args.file))
+    except ScanFileError as exc:
+        _err(f"{Path(args.file).name}: cannot be analysed - {exc}")
+        return EXIT_ERROR
+    html_text = render_report(analysis, gateway=args.gateway, lang=args.lang)
+    if args.out:
+        out = Path(args.out)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(html_text, encoding="utf-8")
+        print(f"Wrote {out} - open it in a browser and use Print > Save as PDF to share it.")
+    else:
+        sys.stdout.write(html_text)
+    return EXIT_OK
+
+
+def cmd_inventory(args) -> int:
+    """Developer aid: distinct services/states/versions/titles across a folder or file."""
+    target = Path(args.path)
+    if not target.exists():
+        _err(f"{target} does not exist")
+        return EXIT_ERROR
+    rows = inventory_collect(target)
+    if not rows:
+        print("No services found (no readable scan files).")
+        return EXIT_OK
+    header = ["proto", "state", "service", "product", "version", "tunnel", "title", "count"]
+    table = [header] + [[r.protocol, r.state, r.service, r.product, r.version, r.tunnel,
+                         (r.title[:40] if r.title else ""), str(r.count)] for r in rows]
+    widths = [max(len(row[i]) for row in table) for i in range(len(header))]
+    for i, row in enumerate(table):
+        line = "  ".join(c.ljust(widths[j]) for j, c in enumerate(row)).rstrip()
+        print(paint(line, "dim", sys.stdout.isatty()) if i == 0 else line)
+    return EXIT_OK
+
+
+def cmd_recheck(args) -> int:
+    """Innovation: rescan one device as a /32 through the guardrail and compare it with the
+    same device in the last full scan. Stored as a device-only record (never changes the
+    network score, trend or alerts)."""
+    detected = info = None
+    lab = ()
+    try:
+        info = detect_network(args.interface)
+        detected, lab = info.network, info.lab_networks
+    except NetDetectError as exc:
+        if args.interface:
+            print(paint("REFUSED: ", "high", sys.stdout.isatty()) + str(exc))
+            return EXIT_REFUSED
+        lab = lab_networks()
+        if not lab:
+            _err(f"cannot detect your network ({exc}) - connect to the team hotspot")
+            return EXIT_REFUSED
+
+    if info is not None and info.other_networks and not args.interface:
+        print(paint("REFUSED: ", "high", sys.stdout.isatty())
+              + f"this laptop is also connected to {', '.join(info.other_networks)}. "
+              "Disconnect the other network(s) or name the hotspot with --interface.")
+        return EXIT_REFUSED
+
+    # one device, scanned as a /32, through the same guardrail as a full scan
+    try:
+        allowlist = build_allowlist(args.allow or (), detected, lab)
+        target = check_target(f"{args.ip}/32", allowlist)
+    except ScopeError as exc:
+        print(paint("REFUSED: ", "high", sys.stdout.isatty()) + str(exc))
+        return EXIT_REFUSED
+
+    network = args.network or (str(detected) if detected else "default")
+    baseline = latest_full_scan(network)
+    print(f"Rechecking {args.ip} (allowlist: {', '.join(str(a) for a in allowlist)})", flush=True)
+
+    try:
+        nmap = find_nmap()
+        iface = info.interface if info and target.subnet_of(info.network) and os.name == "posix" else None
+        own = info.address if info else None
+        cmd = build_command(nmap, target, top_tcp_ports(nmap), args.rate, iface, own)
+    except ScanError as exc:
+        _err(str(exc))
+        return EXIT_ERROR
+
+    if not args.confirm:
+        print("Dry run - nothing was scanned. Command that would run:")
+        print("  " + display_command(cmd))
+        print("Add --confirm to rescan this one device (only on a network you own!).")
+        return EXIT_OK
+
+    out_dir = Path(args.out) if args.out else netcheck_home() / "scans"
+    print(f"Scanning {target} at <= {min(args.rate, MAX_RATE)} packets/s...")
+    if cmd[0] == "sudo":
+        print("nmap needs administrator rights for this scan - you may be asked for your password.", flush=True)
+    try:
+        path = run_scan(cmd, out_dir)
+        analysis = analyze(load_scan(path))
+    except (ScanError, ScanFileError) as exc:
+        _err(str(exc))
+        return EXIT_ERROR
+
+    result = recheck_against(args.ip, analysis, baseline)
+    record = save_recheck(result, network)
+    print(f"Saved device-only record {record['id']} (does not change the network score).\n")
+    if baseline is None:
+        print("No earlier full scan of this network to compare with - run `netcheck scan` first.")
+    _print_recheck(result, args.lang)
+    return EXIT_OK
+
+
+def _print_recheck(result, lang: str) -> None:
+    color = sys.stdout.isatty()
+    if result.baseline_id:
+        print(f"Compared with full scan {result.baseline_id}:")
+    for f in result.resolved:
+        where = f"{f['ip']}:{f['port']}" if f.get("port") is not None else f["ip"]
+        print("  " + paint("Resolved ✓ ", "good", color) + f"{where:<20} {f['code']}")
+    for f in result.still_open:
+        where = f"{f['ip']}:{f['port']}" if f.get("port") is not None else f["ip"]
+        print("  " + paint("Still open ", "high", color) + f"{where:<20} {f['code']}")
+    for f in result.new_findings:
+        where = f"{f['ip']}:{f['port']}" if f.get("port") is not None else f["ip"]
+        print("  " + paint("New        ", "medium", color) + f"{where:<20} {f['code']}")
+    if not (result.resolved or result.still_open or result.new_findings):
+        print("  " + paint("Nothing from the catalog is exposed on this device.", "good", color))
+
+
 def cmd_diff(args) -> int:
     """Compare two scan files directly (nothing is stored)."""
     snaps = []
@@ -365,6 +515,34 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("input", help="raw scan file (stays untouched)")
     p.add_argument("output", help="new file to write (never overwritten)")
     p.set_defaults(func=cmd_sanitize)
+
+    p = sub.add_parser("ask", parents=[lang], help="ask a plain-language question about one scan (FR-12)")
+    p.add_argument("question", help="e.g. \"which device is most dangerous?\" or \"what about 192.168.1.40?\"")
+    p.add_argument("file", help="the scan file to answer from")
+    p.add_argument("--gateway", help="gateway IP, improves the device-type guess")
+    p.add_argument("--json", action="store_true", help="machine-readable answer for the UI")
+    p.set_defaults(func=cmd_ask)
+
+    p = sub.add_parser("report", parents=[lang], help="one-page HTML report, printable to PDF (FR-14)")
+    p.add_argument("file", help="the scan file to report on")
+    p.add_argument("-o", "--out", help="output HTML file (default: stdout)")
+    p.add_argument("--gateway", help="gateway IP, improves the device-type guess")
+    p.set_defaults(func=cmd_report)
+
+    p = sub.add_parser("inventory", help="dev aid: list distinct services/versions/titles in a folder or file")
+    p.add_argument("path", help="folder of scan files, or one scan file")
+    p.set_defaults(func=cmd_inventory)
+
+    p = sub.add_parser("recheck", parents=[lang], help="rescan one device and prove a fix (innovation)")
+    p.add_argument("ip", help="the device IP to rescan (as a /32)")
+    p.add_argument("--allow", action="append", metavar="CIDR",
+                   help="explicit allowlist entry (default: detected subnet)")
+    p.add_argument("--interface", metavar="IF", help="the hotspot interface, when on more than one network")
+    p.add_argument("--confirm", action="store_true", help="really run the rescan (otherwise dry run)")
+    p.add_argument("--rate", type=int, default=MAX_RATE, help=f"max packets/second (capped at {MAX_RATE})")
+    p.add_argument("--network", help="history group to compare against (default: the detected subnet)")
+    p.add_argument("--out", help="folder for scan XML files (default: $NETCHECK_HOME/scans)")
+    p.set_defaults(func=cmd_recheck)
 
     p = sub.add_parser("diff", parents=[lang], help="what changed between two scan files (FR-10/13)")
     p.add_argument("old")
