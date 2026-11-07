@@ -14,13 +14,14 @@ import shutil
 import subprocess
 import time
 from pathlib import Path
-from typing import List
+from typing import List, Optional
 
 UDP_PORTS = "53,123,161,1900,5353"
 MAX_RATE = 100  # packets/second - rules-of-engagement guideline
 SCAN_TIMEOUT_S = 30 * 60
 
 _PORT_LIST = re.compile(r"^[0-9,\-]+$")
+_IFACE_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.:\-]{0,63}$")
 _SERVICES_FILES = (
     "/opt/homebrew/share/nmap/nmap-services",
     "/usr/local/share/nmap/nmap-services",
@@ -107,7 +108,8 @@ def top_tcp_ports(nmap: str) -> str:
     raise ScanError("could not determine nmap's top-1000 TCP port list")
 
 
-def build_command(nmap: str, target: ipaddress.IPv4Network, tcp_ports: str, rate: int) -> List[str]:
+def build_command(nmap: str, target: ipaddress.IPv4Network, tcp_ports: str, rate: int,
+                  interface: Optional[str] = None) -> List[str]:
     if not _PORT_LIST.match(tcp_ports):
         raise ScanError("invalid TCP port list")
     rate = max(1, min(int(rate), MAX_RATE))
@@ -116,9 +118,12 @@ def build_command(nmap: str, target: ipaddress.IPv4Network, tcp_ports: str, rate
         "--script", "http-title",
         "-p", f"T:{tcp_ports},U:{UDP_PORTS}",
         "--max-rate", str(rate),
-        "-oX", "-",
-        str(target),
     ]
+    if interface:
+        if not _IFACE_NAME.match(interface):
+            raise ScanError("invalid interface name")
+        cmd += ["-e", interface]  # send only through the hotspot interface
+    cmd += ["-oX", "-", str(target)]
     if os.name == "posix" and os.geteuid() != 0:
         cmd = ["sudo", "--"] + cmd
     return cmd

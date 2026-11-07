@@ -1,0 +1,9 @@
+#!/bin/sh
+# Refuse commits that contain secrets (NFR-01). Enable once per clone:
+#   git config core.hooksPath tools/git-hooks
+if ! command -v gitleaks >/dev/null 2>&1; then
+    echo "pre-commit: gitleaks is not installed - secrets were NOT checked." >&2
+    echo "            Install it (https://github.com/gitleaks/gitleaks) before committing." >&2
+    exit 1
+fi
+exec gitleaks protect --staged --redact --no-banner

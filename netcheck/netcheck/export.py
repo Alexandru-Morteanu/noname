@@ -37,13 +37,23 @@ def analyze_file(path: Path) -> FileResult:
 
 
 def scan_files(folder: Path, pattern: str = "*.xml") -> List[Path]:
+    """Scan files in the folder, sorted. Hidden files are skipped: a USB stick that went
+    through a Mac holds a "._name.xml" metadata file next to every real file."""
     pat = pattern.lower()
-    files = [p for p in folder.iterdir() if p.is_file() and fnmatch.fnmatch(p.name.lower(), pat)]
+    files = [p for p in folder.iterdir()
+             if p.is_file() and not p.name.startswith(".") and fnmatch.fnmatch(p.name.lower(), pat)]
     return sorted(files, key=lambda p: p.name)
 
 
 def analyze_folder(folder: Path, pattern: str = "*.xml") -> List[FileResult]:
     return [analyze_file(p) for p in scan_files(folder, pattern)]
+
+
+def analyze_path(path: Path, pattern: str = "*.xml") -> List[FileResult]:
+    """A folder (the whole Test Set) or one file (the jury's live re-run)."""
+    if path.is_dir():
+        return analyze_folder(path, pattern)
+    return [analyze_file(path)]
 
 
 def finding_rows(results: List[FileResult]) -> List[List[str]]:

@@ -18,11 +18,11 @@ import sys
 from pathlib import Path
 
 from . import __version__
-from .export import analyze_folder, validate, write_csvs
+from .export import analyze_folder, analyze_path, validate, write_csvs
 from .history import (HistoryError, add_record, clear_history, diff, file_sha256, find_record, latest_network,
                       load_all, netcheck_home, previous_of, snapshot)
 from .i18n import LANGS, default_lang, t
-from .netinfo import NetDetectError, detect_network
+from .netinfo import NetDetectError, detect_network, lab_networks
 from .nmap_xml import ScanFileError, load_scan
 from .report import analysis_to_dict, paint, render_analysis, render_diff, render_history
 from .rules import analyze
@@ -74,22 +74,40 @@ def cmd_detect(args) -> int:
     print(f"Subnet    : {d['network']}  ({d['hosts_in_subnet']} possible devices)")
     print(f"Gateway   : {d['gateway'] or '-'}")
     print(f"Default scan allowlist: {d['network']}")
+    if d["lab_networks"]:
+        print(f"Local lab networks (Docker/VMs): {', '.join(d['lab_networks'])}")
+    if d["other_networks"]:
+        print(paint("WARNING: ", "high", sys.stdout.isatty())
+              + f"also connected to {', '.join(d['other_networks'])} - live scans are refused until you "
+              "disconnect it or pick the hotspot with --interface")
     return EXIT_OK
 
 
 def cmd_scan(args) -> int:
-    # 1. allowlist and target - checked before anything else
+    # 1. one network only, allowlist and target - checked before anything else
     detected = info = None
+    lab = ()
     try:
-        info = detect_network()
-        detected = info.network
+        info = detect_network(args.interface)
+        detected, lab = info.network, info.lab_networks
     except NetDetectError as exc:
-        if not args.allow and not os.environ.get("NETCHECK_ALLOWLIST"):
-            _err(f"cannot detect your network ({exc}); pass --allow <your-subnet>")
+        if args.interface:
+            print(paint("REFUSED: ", "high", sys.stdout.isatty()) + str(exc))
+            return EXIT_REFUSED
+        lab = lab_networks()  # setup D: no real network, only the local Docker lab
+        if not lab:
+            _err(f"cannot detect your network ({exc}) - connect to the team hotspot")
             return EXIT_REFUSED
 
+    if info is not None and info.other_networks and not args.interface:
+        print(paint("REFUSED: ", "high", sys.stdout.isatty())
+              + f"this laptop is also connected to {', '.join(info.other_networks)}. "
+              "The scanner must be on the team hotspot only: disconnect the other network(s), "
+              f"or name the hotspot interface with --interface (detected default: {info.interface}).")
+        return EXIT_REFUSED
+
     try:
-        allowlist = build_allowlist(args.allow or (), detected)
+        allowlist = build_allowlist(args.allow or (), detected, lab)
         target_text = args.target or (str(detected) if detected else "")
         if not target_text:
             raise ScopeError("no target given and no network detected")
@@ -103,7 +121,9 @@ def cmd_scan(args) -> int:
     # 2. nmap command
     try:
         nmap = find_nmap()
-        cmd = build_command(nmap, target, top_tcp_ports(nmap), args.rate)
+        # pin nmap to the hotspot interface (nmap uses its own device names on Windows)
+        iface = info.interface if info and target.subnet_of(info.network) and os.name == "posix" else None
+        cmd = build_command(nmap, target, top_tcp_ports(nmap), args.rate, iface)
     except ScanError as exc:
         _err(str(exc))
         return EXIT_ERROR
@@ -158,13 +178,13 @@ def _print_file_results(results) -> None:
 
 
 def cmd_export(args) -> int:
-    folder = Path(args.folder)
-    if not folder.is_dir():
-        _err(f"{folder} is not a folder")
+    target = Path(args.folder)
+    if not target.is_dir() and not target.is_file():
+        _err(f"{target} is not a folder or a file")
         return EXIT_ERROR
-    results = analyze_folder(folder, args.pattern)
+    results = analyze_path(target, args.pattern)
     if not results:
-        _err(f"no files matching {args.pattern!r} in {folder}")
+        _err(f"no files matching {args.pattern!r} in {target}")
         return EXIT_ERROR
     out_dir = Path(args.out) if args.out else Path.cwd()
     f_path, s_path = write_csvs(results, out_dir)
@@ -298,7 +318,10 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("scan", parents=[lang], help="guarded live scan with nmap (FR-02/FR-04)")
     p.add_argument("target", nargs="?", help="IPv4 address or CIDR (default: the detected subnet)")
     p.add_argument("--allow", action="append", metavar="CIDR",
-                   help="explicit allowlist entry (repeatable; default: detected subnet)")
+                   help="explicit allowlist entry inside the detected subnet or a local Docker lab network "
+                        "(repeatable; default: detected subnet)")
+    p.add_argument("--interface", metavar="IF",
+                   help="the hotspot interface, when the laptop is also on another network")
     p.add_argument("--confirm", action="store_true", help="really run the live scan (otherwise dry run)")
     p.add_argument("--rate", type=int, default=MAX_RATE, help=f"max packets/second (capped at {MAX_RATE})")
     p.add_argument("--out", help="folder for scan XML files (default: $NETCHECK_HOME/scans)")
@@ -311,8 +334,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--gateway", help="gateway IP, improves the device-type guess")
     p.set_defaults(func=cmd_analyze)
 
-    p = sub.add_parser("export", help="write findings.csv and scores.csv for a folder (FR-15)")
-    p.add_argument("folder")
+    p = sub.add_parser("export", help="write findings.csv and scores.csv for a folder or one file (FR-15)")
+    p.add_argument("folder", help="folder of scan files (hidden files skipped), or one scan file")
     p.add_argument("-o", "--out", help="output folder (default: current folder)")
     p.add_argument("--pattern", default="*.xml", help="file pattern (default: *.xml)")
     p.set_defaults(func=cmd_export)

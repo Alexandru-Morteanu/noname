@@ -15,6 +15,9 @@ pip install -e .          # gives you the `netcheck` command
 
 Live scans: `brew install nmap` (macOS) · `sudo apt install nmap` (Linux) · nmap.org installer (Windows).
 
+Secrets check before every commit (NFR-01): install [gitleaks](https://github.com/gitleaks/gitleaks), then
+run once per clone, from the repository root: `git config core.hooksPath tools/git-hooks`.
+
 ## Commands
 
 | Command | Requirement | What it does |
@@ -22,7 +25,7 @@ Live scans: `brew install nmap` (macOS) · `sudo apt install nmap` (Linux) · nm
 | `netcheck detect` | FR-01 | Active interface, own IP, subnet, gateway — no input needed |
 | `netcheck scan [TARGET] [--allow CIDR] --confirm` | FR-02, FR-03, FR-04 | Guarded live scan; without `--confirm` it is a dry run |
 | `netcheck analyze FILE [--lang ro] [--json]` | FR-03, FR-05–FR-09 | Offline analysis: score, most dangerous device + what to do first, devices (masked MAC, vendor, hostname, type guess), ports, findings with evidence, plain explanation and 1–5 fix steps |
-| `netcheck export FOLDER -o OUT` | FR-15 | `findings.csv` + `scores.csv` for every `*.xml` in the folder |
+| `netcheck export FOLDER\|FILE -o OUT` | FR-15 | `findings.csv` + `scores.csv` for every `*.xml` in the folder (hidden files skipped), or for one file (live re-run) |
 | `netcheck validate FOLDER` | — | Compares the folder with its `expected_findings.csv` / `expected_scores.csv` |
 | `netcheck diff OLD.xml NEW.xml` | FR-10, FR-13 | Resolved / new findings, new / removed devices, opened / closed ports, score change, alerts |
 | `netcheck history add FILE...` | FR-10, FR-13 | Stores scans locally and shows what changed since the previous scan of that network |
@@ -55,13 +58,17 @@ python3 -m unittest discover -s tests -t .
 
 A live scan target must pass **all** of these, otherwise the tool prints `REFUSED` and exits with code 3:
 
-1. IPv4 address or CIDR only — hostnames are refused (DNS could point anywhere).
-2. Completely inside private space (10/8, 172.16/12, 192.168/16, 127/8). Public IPs and the mobile
+1. The laptop is on **one real network only**. If it is also on the venue Wi-Fi, Ethernet or a VPN,
+   the scan is refused until that network is disconnected or the hotspot is named with
+   `--interface IF` (nmap is then pinned to it with `-e`). Docker/VM networks do not count.
+2. IPv4 address or CIDR only — hostnames are refused (DNS could point anywhere).
+3. Completely inside private space (10/8, 172.16/12, 192.168/16). Public IPs, loopback and the mobile
    operator's carrier-grade NAT range (100.64/10) are refused **even if put on the allowlist**.
-3. Completely inside the allowlist. The default is the subnet this laptop is connected to; override
-   with `--allow CIDR` (repeatable) or `NETCHECK_ALLOWLIST=172.20.10.0/28`.
-4. At most 1024 addresses.
-5. `--confirm` is required to actually scan. Rate is capped at 100 packets/s.
+4. Completely inside the allowlist. The default is the subnet this laptop is connected to.
+   `--allow CIDR` (repeatable) or `NETCHECK_ALLOWLIST` can only narrow it or pick a local Docker lab
+   network (setup D); they can never add a network the laptop is not on.
+5. At most a /24 (256 addresses).
+6. `--confirm` is required to actually scan. Rate is capped at 100 packets/s.
 
 Only the `nmap` process runs with `sudo` (NFR-04). Scan files are written with owner-only
 permissions to `~/.netcheck/scans/` (override: `--out` or `NETCHECK_HOME`). Every live scan is

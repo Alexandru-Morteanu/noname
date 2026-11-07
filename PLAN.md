@@ -47,30 +47,78 @@ Zero dependencies, Python 3.9+. Setup: `pip install -e .` inside `netcheck/`.
 - `defusedxml` replaced by the stdlib expat guard. Keep, but add the hostile fixture tests from §9 to prove it.
 - A4 (old Samba on 139 and 445): the code reports **one** OUTDATED row on the SMB anchor port. Confirm at hour 0; it is one line to change.
 
-### 0.4 Gap list (what is left, by stream)
-**Everyone, first hour:** run `python3 -m netcheck validate tests/fixtures/validation` and `python3 -m unittest discover -s tests -t .` on your own OS. Must say 24/24, 8/8.
+### 0.4 Double-check of the existing code (2026-11-07)
+Done by re-reading `rules.py`, `nmap_xml.py`, `export.py` and `report.py` against §7.2 and the brief, and by listing every service in the Validation Set:
+- **Validation Set:** 24/24 rows, 8/8 scores; 59 unit tests pass; CI runs on Linux, macOS and Windows.
+- **A8 resolved:** the standard files were made with `nmap -sS -sU -sV --script http-title`, and page titles sit in `<script id="http-title"><elem key="title">`. Our live scanner uses the same flags, so lab scans have the same shape.
+- **Rules match §7.2 line by line**, including every trap in §7.5 (exact names, `open` only, UDP-only upnp/snmp, SMB once per host, HTTPS excluded, redirect titles ignored, version boundaries, ranges not reported).
+- **Line endings:** the official answer key (from the organizers) uses LF, no BOM, no quotes; `export` now writes exactly that.
+- **Accepted differences from this plan:** inside one port, rows are sorted by code alphabetically (so OUTDATED_SERVICE comes before SSH_OPEN); "most dangerous device" = most points, ties → lowest IP.
+- **Two new P1 gaps** (they can cost Test Set points):
+  - **G1:** `export` reads every `*.xml`, including hidden `._name.xml` files that macOS leaves on USB sticks. The Test Set comes on a USB stick, so this could add bogus `ERROR` rows to `scores.csv`. Fix: skip names starting with `.`.
+  - **G2:** `export` only accepts a folder, but live check 1 re-runs **one** file. Fix: accept a file path too, and test that its rows equal the same file's rows from the folder export.
+- Open rule questions → [docs/organizer-questions.md](docs/organizer-questions.md) (with our default for each, so nobody waits).
+
+### 0.5 Next steps by stream, each with a second check
+Rule for everything below: **nobody verifies their own work alone.** Every PR is reviewed by someone from another stream, CI must be green, and `validate` must stay 24/24.
+
+**Everyone, now:** on your own OS run `python3 -m netcheck validate tests/fixtures/validation` and `python3 -m unittest discover -s tests -t .` (24/24, 8/8, all tests OK). Then install gitleaks and run `git config core.hooksPath tools/git-hooks` once.
 
 **A: Vlad (Linux, scanner, safety, repo)**
-1. Repo hygiene: delete `.DS_Store` and the duplicate Validation files at the repo root, add `.DS_Store` to `.gitignore`, add PLAN.md + CLAUDE.md.
-2. CI (GitHub Actions, Linux/macOS/Windows: unittest + validate) and gitleaks (pre-commit + CI).
-3. Guardrail tightening: refuse loopback (`127/8`), cap at /24 instead of 1024 addresses, two-networks gate (§8.1), test that `subprocess` is never called on refusal.
-4. Scanner: two phases (ARP discovery, then live hosts only), `-e <iface>`, `--host-timeout`; time a real hotspot scan (NFR-07).
-5. `netcheck sanitize` for lab fixtures; lab captures + before/after pair into `tests/fixtures/lab/`.
-6. Demo cheat sheet for the 7 live checks.
+1. ~~Repo hygiene: delete `.DS_Store` and the duplicate Validation files at the repo root, add `.DS_Store` to `.gitignore`, add PLAN.md + CLAUDE.md.~~ Done.
+2. ~~CI (GitHub Actions, Linux/macOS/Windows: unittest + validate) and gitleaks (pre-commit + CI).~~ Done: `.github/workflows/ci.yml` (also a determinism check), `tools/git-hooks/pre-commit`.
+3. ~~Guardrail tightening: refuse loopback (`127/8`), cap at /24 instead of 1024 addresses, two-networks gate (§8.1), test that `subprocess` is never called on refusal.~~ Done, plus two holes found in review: (a) Linux detection took the first default route, so on venue Wi-Fi + hotspot the default allowlist could be the venue network; now any second real network refuses the scan unless `--interface` names the hotspot, and nmap is pinned with `-e`. (b) `--allow` / `NETCHECK_ALLOWLIST` could add any private range (e.g. the venue's 10.x); now they can only narrow the detected subnet or pick a local Docker lab network.
+4. **Lab session (in progress: Linux scanner + Mac target on the hotspot).** Steps, in order:
+   1. `netcheck detect`: only the hotspot interface, no WARNING line.
+   2. `ping` the Mac from the Linux laptop (client isolation check).
+   3. Start the Mac targets (§13) and the fake banners.
+   4. `netcheck scan` **without** `--confirm` → read the dry-run command: hotspot subnet, `-e <hotspot iface>`, `--max-rate 100`, only `http-title`.
+   5. Real scan with `--confirm`, then `netcheck analyze` on the saved XML.
+   - **Done when:** ≥ 3 targets and ≥ 5 different finding types in one scan, and `-sV` names the fake banners `telnet`, `ftp` and `ssh` (if not, adjust the banner, not the rules).
+   - **Second check:** the Mac owner reads the findings and confirms each one matches a service they really started (no extra, no missing).
+5. **Before/after pair:** `lab_before.xml` → stop Redis, the fake telnet and the fake FTP → `lab_after.xml`.
+   - **Done when:** `netcheck diff lab_before.xml lab_after.xml` shows exactly the findings we turned off as resolved, and the score goes up by the expected points.
+   - **Second check:** B recomputes the expected score by hand from §7.2 before looking at the tool's number.
+6. **`netcheck sanitize`** (masks MACs and hostnames in a copy), then commit both lab files into `tests/fixtures/lab/`.
+   - **Second check:** someone else greps the committed files for any full MAC address before the PR is merged.
+7. **Scanner two phases** (ARP discovery, then live hosts only) and `--host-timeout`; time a real hotspot scan (NFR-07, < 5 min).
+   - **Second check:** the dry-run command is compared flag by flag with the `args` of the standard files.
+8. **Demo cheat sheet** `docs/demo-cheatsheet.md` for the 7 live checks.
+   - **Second check:** someone other than Vlad runs every command in it once, word for word.
+9. **Venue subnet for the guardrail demo:** read it from a phone's Wi-Fi details at the venue. The scanner laptop never joins the venue Wi-Fi.
+10. *Stretch:* refuse live scans when the Wi-Fi name does not start with `RSH-` (§8.1).
 
 **B: Analyzer and quality**
-1. CSV line endings: write with `lineterminator="\n"` (today `\r\n`); confirm with organizers which is expected.
-2. `netcheck inventory <folder>` (§6.2) for hour 0 and hour 20.
-3. Trap + mutation fixtures (§7.5) and hostile fixtures (§9: XXE, billion laughs, empty, binary, wrong root, oversized, `<script>` in banner/title).
-4. Determinism test (run twice, compare bytes) and a fresh-clone test.
-5. Grounded Q&A (FR-12): deterministic answers first, optional LLM with the validator (§10).
-6. Technical summary.
+1. ~~CSV line endings: write with `lineterminator="\n"` (today `\r\n`)~~ Done in PR #1; the official answer key uses LF.
+2. ~~**G1 + G2 first** (small, P1): skip hidden files in `export`; accept a single file in `export`.~~ Done in PR #1, with tests.
+   - **Done when:** tests prove both, and `export V3_small_office.xml` gives exactly the V3 rows of the folder export.
+3. `netcheck inventory <folder>` (§6.2) for hour 0 and hour 20.
+4. **Trap + mutation fixtures** (§7.5), about 10 files.
+   - **Second check:** B writes the expected rows; A or C derives them **independently** from §7.2 without looking. Only rows both agree on get committed; every disagreement becomes a question in `docs/organizer-questions.md`.
+5. **Hostile fixtures** (§9): XXE, billion laughs, empty, binary, wrong root, oversized, `<script>` in a banner or title.
+6. **Fresh-clone test:** clone into a new folder, follow the README, run `validate`. Done on all three OSes.
+7. Grounded Q&A (FR-12): deterministic answers first, optional LLM with the validator (§10).
+8. Technical summary.
+- **B's list is the lightest.** After step 5, B takes the **Standard results** and **History** UI pages from C.
 
-**C: Experience (biggest gap)**
-1. **Web UI (FR-11, Must, 20% of the score)**: Flask (first dependency) or stdlib, bound to `127.0.0.1`, reading `analyze --json` / the history module. Pages from §12: Home with "Fix this first", Devices, Finding detail, History + diff, Standard results, Import + delete history, RO/EN switch.
-2. Accessibility pass (NFR-08), report page (FR-14).
-3. Proofread and simplify the RO/EN texts in `explain.py`; test the Romanian with a non-technical person.
-4. Unaided user test by H17.
+**C: Experience (biggest gap: FR-11 is a Must, and without it the technical score is capped at 50%)**
+1. **Home page first**, reading `analyze --json`: score with icon + word, and the "Fix this first" card using `report.first_fix`.
+   - **Done when:** someone outside the team answers "which device is the most dangerous, and what do I do first?" in under 30 seconds, unaided.
+2. Devices, Finding detail, Import + delete history, RO/EN switch. Standard results and History go to B (see above).
+   - **Second check:** for the Validation Set, the Standard results page shows exactly the rows of `findings.csv`, compared row by row by someone else.
+3. Accessibility pass (NFR-08): a contrast checker, one full keyboard-only run, and a 16 px minimum.
+4. Proofread the RO/EN texts in `explain.py`; a non-technical person reads three codes aloud in Romanian and says what they would do.
+5. Report page (FR-14).
+6. Unaided user test (timed) in both languages by H17.
+
+### 0.6 Gates: nothing moves on until the gate passes
+| Gate | When | Passes when | Checked by |
+|---|---|---|---|
+| G-lab | end of the lab session | ≥ 5 finding types, before/after pair committed (sanitized) | Vlad + Mac owner |
+| G-core | before the mentor check (H16) | validate 24/24 from a fresh clone on all 3 laptops; trap set green; G1 and G2 merged | B + one other |
+| G-ui | before the mentor check (H16) | UI shows the same rows as the CSV; the unaided jury question is answered in < 30 s | C + an outsider |
+| G-freeze | H19 | all 7 live checks rehearsed by someone who did not build that part; gitleaks clean | everyone |
+| G-test | H20–21 | §15.1 followed step by step, one driver + one reviewer, export run twice and compared with `cmp` | Vlad + B |
 
 ---
 
@@ -631,6 +679,8 @@ Lab setup, architecture, assumptions (§7.6 decisions), limitations, LLM use, pr
 ---
 
 ## 17. Questions for mentors or organizers at hour 0
+> The full, maintained list with our defaults and where to change each one is [docs/organizer-questions.md](docs/organizer-questions.md). The short list below is kept for history.
+
 1. Where is the HTTP page title in the standard files (A8)?
 2. Samba `3.X - 4.X`: outdated or not (A3)? One or two OUTDATED rows when the same old Samba is on 139 and 445 (A4)?
 3. `ftp` with SSL (A1), `http-alt`/`http-proxy` (A2): do they count?

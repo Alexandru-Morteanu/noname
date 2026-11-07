@@ -1,9 +1,15 @@
 """FR-01: detect the active interface, its subnet and the gateway - no manual input.
 
 Uses only the operating system's own tools (read-only, no root needed):
-  macOS   : route -n get default  +  ifconfig <iface>
-  Linux   : ip -4 route show default  +  ip -4 -o addr show dev <iface>
+  macOS   : route -n get default  +  ifconfig
+  Linux   : ip -4 route show default  +  ip -4 -o addr show
   Windows : PowerShell Get-NetRoute / Get-NetIPAddress
+
+It also lists every other network the laptop is on. The rules say the scanner laptop
+must be on the team hotspot ONLY, so a live scan is refused while a second real
+network (venue Wi-Fi, Ethernet, VPN) is up - otherwise the "detected subnet" could
+be the venue network. Local virtual networks (Docker, VMs) do not count: they are
+the lab networks of setup D.
 """
 
 from __future__ import annotations
@@ -14,11 +20,17 @@ import re
 import shutil
 import subprocess
 from dataclasses import dataclass
-from typing import List, Optional
+from typing import List, Optional, Tuple
 
 
 class NetDetectError(Exception):
     pass
+
+
+@dataclass(frozen=True)
+class IfaceAddr:
+    interface: str
+    iface: ipaddress.IPv4Interface
 
 
 @dataclass(frozen=True)
@@ -27,6 +39,8 @@ class NetInfo:
     address: ipaddress.IPv4Address
     network: ipaddress.IPv4Network
     gateway: Optional[ipaddress.IPv4Address]
+    other_networks: Tuple[str, ...] = ()  # other real interfaces with an IPv4 address, e.g. "eth0 10.0.0.0/24"
+    lab_networks: Tuple[ipaddress.IPv4Network, ...] = ()  # local virtual networks (Docker, VMs)
 
     def as_dict(self) -> dict:
         return {
@@ -35,7 +49,25 @@ class NetInfo:
             "network": str(self.network),
             "gateway": str(self.gateway) if self.gateway else None,
             "hosts_in_subnet": max(self.network.num_addresses - 2, 1),
+            "other_networks": list(self.other_networks),
+            "lab_networks": [str(n) for n in self.lab_networks],
         }
+
+
+# Interface names of local virtual networks (containers, VMs, bridges), per OS.
+_VIRTUAL_PREFIXES = (
+    "docker", "br-", "veth", "virbr", "vnet", "lxc", "lxd", "cni", "podman", "vmnet", "vboxnet",  # Linux
+    "bridge", "utun", "awdl", "llw", "anpi", "ap1", "gif", "stf",                                 # macOS
+    "vethernet", "loopback", "virtualbox", "vmware",                                             # Windows
+)
+
+
+def is_virtual(name: str) -> bool:
+    return name.lower().startswith(_VIRTUAL_PREFIXES)
+
+
+def _usable(addr: IfaceAddr) -> bool:
+    return not addr.iface.ip.is_loopback and not addr.iface.ip.is_link_local
 
 
 def _run(cmd: List[str]) -> str:
@@ -51,79 +83,121 @@ def _run(cmd: List[str]) -> str:
     return res.stdout
 
 
-def _choose(ifaces: List[ipaddress.IPv4Interface], gateway: Optional[ipaddress.IPv4Address]):
-    ifaces = [i for i in ifaces if not i.ip.is_link_local and not i.ip.is_loopback]
-    if not ifaces:
-        return None
-    if gateway is not None:
-        for i in ifaces:
-            if gateway in i.network:
-                return i
-    return ifaces[0]
+# --------------------------------------------------------------------------
+# parsers for the OS tools' output (pure, unit-tested with captured samples)
+# --------------------------------------------------------------------------
+
+def parse_linux_routes(out: str) -> List[Tuple[str, ipaddress.IPv4Address]]:
+    return [(m.group(2), ipaddress.IPv4Address(m.group(1)))
+            for m in re.finditer(r"default via (\d+\.\d+\.\d+\.\d+) dev (\S+)", out)]
 
 
-def _detect_macos() -> NetInfo:
-    out = _run(["route", "-n", "get", "default"])
+def parse_linux_addrs(out: str) -> List[IfaceAddr]:
+    found = []
+    for m in re.finditer(r"^\d+:\s+(\S+)\s+inet (\d+\.\d+\.\d+\.\d+/\d+)", out, re.M):
+        found.append(IfaceAddr(m.group(1).split("@")[0], ipaddress.IPv4Interface(m.group(2))))
+    return found
+
+
+def parse_macos_route(out: str) -> List[Tuple[str, ipaddress.IPv4Address]]:
     m_if = re.search(r"interface:\s*(\S+)", out)
     m_gw = re.search(r"gateway:\s*(\d+\.\d+\.\d+\.\d+)", out)
-    if not m_if:
-        raise NetDetectError("no default route - are you connected to the hotspot?")
-    iface = m_if.group(1)
-    gateway = ipaddress.IPv4Address(m_gw.group(1)) if m_gw else None
-    cfg = _run(["ifconfig", iface])
-    found = []
-    for m in re.finditer(r"inet (\d+\.\d+\.\d+\.\d+) netmask (0x[0-9a-fA-F]{8})", cfg):
-        mask = ipaddress.IPv4Address(int(m.group(2), 16))
-        found.append(ipaddress.IPv4Interface(f"{m.group(1)}/{mask}"))
-    chosen = _choose(found, gateway)
-    if chosen is None:
-        raise NetDetectError(f"interface {iface} has no IPv4 address")
-    return NetInfo(iface, chosen.ip, chosen.network, gateway)
+    if not (m_if and m_gw):
+        return []
+    return [(m_if.group(1), ipaddress.IPv4Address(m_gw.group(1)))]
 
 
-def _detect_linux() -> NetInfo:
-    out = _run(["ip", "-4", "route", "show", "default"])
-    m = re.search(r"default via (\d+\.\d+\.\d+\.\d+) dev (\S+)", out)
-    if not m:
-        raise NetDetectError("no default route - are you connected to the hotspot?")
-    gateway = ipaddress.IPv4Address(m.group(1))
-    iface = m.group(2)
-    addr = _run(["ip", "-4", "-o", "addr", "show", "dev", iface])
-    found = [ipaddress.IPv4Interface(x) for x in re.findall(r"inet (\d+\.\d+\.\d+\.\d+/\d+)", addr)]
-    chosen = _choose(found, gateway)
-    if chosen is None:
-        raise NetDetectError(f"interface {iface} has no IPv4 address")
-    return NetInfo(iface, chosen.ip, chosen.network, gateway)
+def parse_macos_ifconfig(out: str) -> List[IfaceAddr]:
+    found, current = [], None
+    for line in out.splitlines():
+        m_name = re.match(r"^([A-Za-z0-9_.\-]+): flags=", line)
+        if m_name:
+            current = m_name.group(1)
+            continue
+        m = re.match(r"^\s+inet (\d+\.\d+\.\d+\.\d+) netmask (0x[0-9a-fA-F]{8})", line)
+        if m and current:
+            mask = ipaddress.IPv4Address(int(m.group(2), 16))
+            found.append(IfaceAddr(current, ipaddress.IPv4Interface(f"{m.group(1)}/{mask}")))
+    return found
 
 
-_PS_SCRIPT = (
-    "$r = Get-NetRoute -AddressFamily IPv4 -DestinationPrefix '0.0.0.0/0' -ErrorAction Stop | "
-    "Sort-Object RouteMetric | Select-Object -First 1; "
-    "$a = Get-NetIPAddress -AddressFamily IPv4 -InterfaceIndex $r.InterfaceIndex | Select-Object -First 1; "
-    "'{0}|{1}|{2}|{3}' -f $r.InterfaceAlias, $r.NextHop, $a.IPAddress, $a.PrefixLength"
-)
+def parse_windows_lines(out: str) -> List[Tuple[str, str, str]]:
+    """'alias|a|b' lines -> (alias, a, b)."""
+    rows = []
+    for line in out.splitlines():
+        parts = line.strip().split("|")
+        if len(parts) == 3 and parts[0]:
+            rows.append((parts[0], parts[1], parts[2]))
+    return rows
 
 
-def _detect_windows() -> NetInfo:  # not tested on real hardware yet
-    out = _run(["powershell", "-NoProfile", "-NonInteractive", "-Command", _PS_SCRIPT]).strip()
-    parts = out.split("|")
-    if len(parts) != 4:
-        raise NetDetectError(f"unexpected PowerShell output: {out[:80]!r}")
-    iface, gw, ip, prefix = parts
-    chosen = ipaddress.IPv4Interface(f"{ip}/{prefix}")
-    gateway = ipaddress.IPv4Address(gw) if gw and gw != "0.0.0.0" else None
-    return NetInfo(iface, chosen.ip, chosen.network, gateway)
+# --------------------------------------------------------------------------
+# per-OS collection: default routes and every IPv4 address
+# --------------------------------------------------------------------------
+
+_PS_ROUTES = ("Get-NetRoute -AddressFamily IPv4 -DestinationPrefix '0.0.0.0/0' -ErrorAction SilentlyContinue | "
+              "Sort-Object RouteMetric | ForEach-Object { '{0}|{1}|-' -f $_.InterfaceAlias, $_.NextHop }")
+_PS_ADDRS = ("Get-NetIPAddress -AddressFamily IPv4 | "
+             "ForEach-Object { '{0}|{1}|{2}' -f $_.InterfaceAlias, $_.IPAddress, $_.PrefixLength }")
 
 
-def detect_network() -> NetInfo:
+def _powershell(script: str) -> str:
+    return _run(["powershell", "-NoProfile", "-NonInteractive", "-Command", script])
+
+
+def _collect() -> Tuple[List[Tuple[str, ipaddress.IPv4Address]], List[IfaceAddr]]:
     system = platform.system()
+    if system == "Linux":
+        return (parse_linux_routes(_run(["ip", "-4", "route", "show", "default"])),
+                parse_linux_addrs(_run(["ip", "-4", "-o", "addr", "show"])))
+    if system == "Darwin":
+        try:
+            routes = parse_macos_route(_run(["route", "-n", "get", "default"]))
+        except NetDetectError:  # no default route at all
+            routes = []
+        return routes, parse_macos_ifconfig(_run(["ifconfig"]))
+    if system == "Windows":  # not tested on real hardware yet
+        routes = [(alias, ipaddress.IPv4Address(gw)) for alias, gw, _ in parse_windows_lines(_powershell(_PS_ROUTES))
+                  if gw and gw != "0.0.0.0"]
+        addrs = [IfaceAddr(alias, ipaddress.IPv4Interface(f"{ip}/{prefix}"))
+                 for alias, ip, prefix in parse_windows_lines(_powershell(_PS_ADDRS))]
+        return routes, addrs
+    raise NetDetectError(f"unsupported operating system: {system}")
+
+
+def choose_network(routes: List[Tuple[str, ipaddress.IPv4Address]], addrs: List[IfaceAddr],
+                   interface: Optional[str] = None) -> NetInfo:
+    """Pick the scan network: the given interface, else the one with the default route."""
+    addrs = [a for a in addrs if _usable(a)]
+    if interface is None:
+        if not routes:
+            raise NetDetectError("no default route - are you connected to the hotspot?")
+        interface = routes[0][0]
+    own = [a for a in addrs if a.interface == interface]
+    if not own:
+        names = ", ".join(sorted({a.interface for a in addrs})) or "none"
+        raise NetDetectError(f"interface {interface} has no IPv4 address (interfaces with IPv4: {names})")
+    gateways = [gw for name, gw in routes if name == interface]
+    chosen = next((a for a in own for gw in gateways if gw in a.iface.network), own[0])
+    gateway = next((gw for gw in gateways if gw in chosen.iface.network), None)
+    others = tuple(sorted(f"{a.interface} {a.iface.network}" for a in addrs
+                          if a.interface != interface and not is_virtual(a.interface)))
+    labs = tuple(sorted({a.iface.network for a in addrs if is_virtual(a.interface)}))
+    return NetInfo(interface, chosen.iface.ip, chosen.iface.network, gateway, others, labs)
+
+
+def detect_network(interface: Optional[str] = None) -> NetInfo:
     try:
-        if system == "Darwin":
-            return _detect_macos()
-        if system == "Linux":
-            return _detect_linux()
-        if system == "Windows":
-            return _detect_windows()
+        routes, addrs = _collect()
+        return choose_network(routes, addrs, interface)
     except ValueError as exc:  # malformed address from the OS tools
         raise NetDetectError(f"could not understand network settings: {exc}") from None
-    raise NetDetectError(f"unsupported operating system: {system}")
+
+
+def lab_networks() -> Tuple[ipaddress.IPv4Network, ...]:
+    """Local virtual networks only - used when no real network is up (setup D on one laptop)."""
+    try:
+        _routes, addrs = _collect()
+    except (NetDetectError, ValueError):
+        return ()
+    return tuple(sorted({a.iface.network for a in addrs if _usable(a) and is_virtual(a.interface)}))
