@@ -42,8 +42,8 @@ Its OpenAPI (Swagger) spec: [docs/api/openapi.json](docs/api/openapi.json).
 
 | Owner | Owns | Next up |
 |---|---|---|
-| **Alexandru** (macOS) | **the whole UI** (`web/`, FR-11, accessibility), including the UI of every idea | #27 `netcheck serve` + Home → #28 pages → #29 Standard results + History → #30 accessibility → #31–#36 idea UIs |
-| **Daniil** (Windows, backup laptop) | **the LLM**: provider, privacy of what is sent, verification, template fallback | #40 choose the LLM → #41 privacy test → #43 fallback rehearsal → #44 backup drill |
+| **Alexandru** (macOS) | **the whole UI** (`web/`, FR-11, accessibility), including the UI of every idea | #27 Home → #28 pages → #29 Standard results + History → #30 accessibility → #31–#36 idea UIs; backend ready: `python3 -m netcheck api` (Swagger at /api/docs) |
+| **Daniil** (Windows, backup laptop) | **the LLM**: provider, privacy of what is sent, verification, template fallback | #40 summary's "LLM use" (router, multi-query, composer, judge) → #43 fallback rehearsal → #44 backup drill (#41 privacy ✅) |
 | **Vlad** (Linux, scanner + demo laptop) | **quality assurance and everything else**: tests, UI QA, rehearsals, hour-20 run, releases, pitch, all non-UI non-LLM code | #45 venue subnet → #46 organizer questions → #47–#51 QA → #54 hour-20 run → #56 release |
 
 **Innovation ideas** (fix plan with score preview, fix wizard + proof receipt, "Why do we say this?", helper card with QR, "something new", device names): every backend is done (#17–#23); Alexandru builds the UIs (#31–#36). See [PLAN.md §0.6](PLAN.md).
