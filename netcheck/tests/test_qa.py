@@ -96,5 +96,45 @@ class QAGroundingTest(unittest.TestCase):
         self.assertEqual(ans.intent, "unknown")
 
 
+class QAPortQuestionTest(unittest.TestCase):
+    """Port questions without an IP - the brief's own example - and the Romanian "portul"."""
+
+    def setUp(self):
+        self.v3 = analyze(load_scan(FIXTURES / "V3_small_office.xml"))
+
+    def test_brief_example_printer_port_9100(self):
+        ans = answer(self.v3, "is it safe that my printer has port 9100 open?")
+        self.assertTrue(ans.grounded)
+        self.assertEqual(ans.intent, "about_port")
+        self.assertIn("192.168.1.10", ans.text)
+        self.assertIn("PRINTER_RAW_EXPOSED", ans.text)
+        self.assertEqual(ans.refs, ["192.168.1.10:9100"])
+
+    def test_romanian_portul(self):
+        for q in ("e periculos portul 9100?", "e sigur 192.168.1.10 portul 9100?"):
+            ans = answer(self.v3, q, lang="ro")
+            self.assertEqual(ans.intent, "about_port", msg=q)
+            self.assertIn("portul 9100 este deschis", ans.text, msg=q)
+
+    def test_port_on_several_devices(self):
+        ans = answer(self.v3, "port 22")
+        self.assertIn("192.168.1.20", ans.text)
+        self.assertIn("192.168.1.40", ans.text)
+        self.assertEqual(ans.refs, ["192.168.1.20:22", "192.168.1.40:22"])
+
+    def test_port_seen_nowhere_invents_nothing(self):
+        ans = answer(self.v3, "is port 8443 open?")
+        self.assertTrue(ans.grounded)
+        self.assertIn("8443", ans.text)
+        self.assertNotIn("192.168.1.", ans.text)
+        self.assertEqual(ans.refs, [])
+
+    def test_filtered_port_is_not_a_finding(self):
+        v5 = analyze(load_scan(FIXTURES / "V5_nonstandard_ports.xml"))
+        ans = answer(v5, "port 3306", lang="ro")
+        self.assertIn("filtrat", ans.text)
+        self.assertEqual(ans.refs, [])
+
+
 if __name__ == "__main__":
     unittest.main()
