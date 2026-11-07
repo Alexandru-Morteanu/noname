@@ -24,6 +24,7 @@ run once per clone, from the repository root: `git config core.hooksPath tools/g
 |---|---|---|
 | `netcheck detect` | FR-01 | Active interface, own IP, subnet, gateway — no input needed |
 | `netcheck scan [TARGET] [--allow CIDR] --confirm` | FR-02, FR-03, FR-04 | Guarded live scan; without `--confirm` it is a dry run |
+| `netcheck recheck IP --confirm [--json]` | innovation | "I fixed it": scans **one** device again through the same guardrail and compares it with that device in the last full scan: resolved / still open / new. Stored apart (`$NETCHECK_HOME/rechecks`), so the network score, trend and alerts never change. A device that does not answer is never marked resolved. |
 | `netcheck analyze FILE [--lang ro] [--json]` | FR-03, FR-05–FR-09 | Offline analysis: score, most dangerous device + what to do first, devices (masked MAC, vendor, hostname, type guess), ports, findings with evidence, plain explanation and 1–5 fix steps |
 | `netcheck export FOLDER\|FILE -o OUT` | FR-15 | `findings.csv` + `scores.csv` for every `*.xml` in the folder (hidden files skipped), or for one file (live re-run) |
 | `netcheck validate FOLDER` | — | Compares the folder with its `expected_findings.csv` / `expected_scores.csv` |

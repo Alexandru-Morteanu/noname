@@ -295,3 +295,26 @@ def render_history(records: List[dict], lang: str = "en", color: Optional[bool] 
         out.append("  " + t("score_trend", lang) + ": " + " -> ".join(str(r["score"]) for r in recs))
         out.append("")
     return "\n".join(out).rstrip()
+
+
+def render_recheck(rec: dict, lang: str = "en", color: Optional[bool] = None) -> str:
+    """The proof for "I fixed it": one device scanned again, compared with the last full scan."""
+    c = (lambda text, style: paint(text, style, color))
+    out = [c(t("recheck", lang, ip=rec["ip"], when=_when(rec["of_scanned_at"])), "bold")]
+    if not rec["reachable"]:
+        out.append("  " + c(t("recheck_unreachable", lang), "medium"))
+    sections = (
+        ("✔", "recheck_resolved", rec["resolved"], "good"),
+        ("✖", "recheck_still_open", rec["still_open"], "high"),
+        ("⚠", "recheck_new", rec["new_findings"], "high"),
+    )
+    for mark, key, items, style in sections:
+        out.append(c(f"  {mark} {t(key, lang)} ({len(items)})", style if items else "dim"))
+        for f in items:
+            where = f"{f['ip']}:{f['port']}" if f["port"] is not None else f["ip"]
+            out.append(f"      {where:<20} {f['code']:<22} {_finding_title(f['code'], lang)}")
+    if rec["reachable"] and not rec["findings"]:
+        out.append("  " + c(t("recheck_all_clear", lang), "good"))
+    out.append("")
+    out.append(c(t("recheck_note", lang), "dim"))
+    return "\n".join(out)
