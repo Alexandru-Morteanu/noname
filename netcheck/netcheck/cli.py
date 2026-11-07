@@ -365,11 +365,11 @@ def cmd_ask(args) -> int:
     color = sys.stdout.isatty()
     print(text)
     if not ans.grounded:
-        print(paint("  (the scan does not contain evidence to answer this)", "dim", color))
+        print(paint("  " + t("ask_no_evidence", args.lang), "dim", color))
     elif ans.refs:
-        print(paint(f"  based on: {', '.join(ans.refs)}", "dim", color))
+        print(paint("  " + t("ask_based_on", args.lang, refs=", ".join(ans.refs)), "dim", color))
     if used_llm:
-        print(paint("  (wording polished by the optional assistant; the facts are from the scan)", "dim", color))
+        print(paint("  " + t("ask_polished", args.lang), "dim", color))
     return EXIT_OK
 
 
