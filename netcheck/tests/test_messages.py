@@ -138,6 +138,17 @@ class CliInRomanianTest(unittest.TestCase):
         self.assertIn("pe baza: 192.168.1.1", out)
         self.assertNotIn("based on", out)
 
+class UiContractTest(unittest.TestCase):
+    """The Open Doors UI (open-doors/lib/server/scan.ts) parses these English lines of `scan`.
+    Changing them breaks the UI's Scan screen silently, so they are pinned here (docs/process/ui-qa.md Q5)."""
+
+    def test_english_lines_the_ui_reads(self):
+        from netcheck.explain.i18n import t
+        self.assertEqual(t("label_refused", "en"), "REFUSED: ")
+        self.assertTrue(t("in_scope", "en", target="x", allowlist="y").startswith("In scope: "))
+        self.assertTrue(t("dry_run", "en").startswith("Dry run"))
+        self.assertTrue(t("saved_scan", "en", path="p").startswith("Saved scan: "))
+
 class LongCommandLineTest(unittest.TestCase):
     def test_network_is_read_after_a_thousand_ports(self):
         """A live scan lists ~1000 ports before the target; the history must still find the subnet."""
