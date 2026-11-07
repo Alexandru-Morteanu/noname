@@ -108,7 +108,7 @@ Alexandru reads data only through the functions in §6.4 and the new ones below,
 |---|---|---|---|
 | D1 | Lab second check: confirm that every finding on .43 was a service he started (PowerShell history: `Get-Content (Get-PSReadLineOption).HistorySavePath`) | box ticked in `docs/lab-log.md` | — |
 | D2 | **"Most dangerous device" tie-break**: total points → number of high findings → lowest IP (`report.most_dangerous_host`); today two medium findings tie with one high | test: one high beats two medium | Vlad |
-| D3 | **Text quality** (explanations are 15%):<br>• proofread every code in RO and EN, at a 12-year-old level;<br>• device-specific first steps (no "for a router" on a PC);<br>• check every CIS / OWASP reference against the official documents;<br>• a non-technical person reads three codes in Romanian (bonus) | notes for the pitch | Vlad reads the English |
+| D3 | **Text quality** (explanations are 15%):<br>• proofread every code in RO and EN, at a 12-year-old level ✅;<br>• device-specific first steps (no "for a router" on a PC) ✅ (device type only ever a parenthetical example);<br>• check every CIS / OWASP reference against the official documents ✅ (CIS v8.1 + OWASP IoT 2018, verified and pinned by `ReferenceAccuracyTest`, see [docs/text-quality.md](docs/text-quality.md));<br>• a non-technical person reads three codes in Romanian (bonus) — open | notes for the pitch | Vlad reads the English |
 | I8 | **Everyday comparisons**: one line per code, RO + EN ("Telnet is like shouting your password across the room") in `explain` | every code has one; text tests pass | Vlad |
 | I1-b | **Best next fix** backend: `report.fix_plan(analysis, lang)` → per fix: the findings it closes, points gained, **score after**, effort ("about 2 min, no tools"), ordered by gain for least effort | test on the lab and the Validation Set | Alexandru uses it in U5 |
 | I3-b | **"Ask my helper" card** backend: `explain.helper_card(finding, host, lang)` → a plain layer (for grandma) + a technical layer (port, service, version, masked MAC), text only; the QR is drawn by the UI | test: no raw MAC, both languages | Vlad |
@@ -165,7 +165,7 @@ Each idea has **one backend owner** (data, in Python, tested) and the **UI part 
 | Technical summary | ❌ | D5 |
 | Release `final` + jury access | ❌ | A9 |
 | Innovation (10%) | 🟡 | `recheck` ✅; I1–I5 (§0.6) |
-| Bonus: CIS / OWASP mapping, Romanian tested with a non-technical person | 🟡 | D3 |
+| Bonus: CIS / OWASP mapping, Romanian tested with a non-technical person | 🟡 | CIS v8.1 + OWASP IoT 2018 refs verified & pinned (D3, [docs/text-quality.md](docs/text-quality.md)); RO read-aloud test still open |
 | Bonus: measured before/after | ✅ | 5 → 65 on our hotspot |
 
 **Fixed checkpoints:** H16 mentor check + **feature freeze** · H19 code freeze, tag `rc` · H20 Test Set · H21 upload + tag `final` · H22 release deadline.

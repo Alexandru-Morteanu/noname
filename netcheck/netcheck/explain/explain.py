@@ -34,20 +34,33 @@ class Explanation:
     effort: str = ""           # I1-b: how hard the first fix is, in plain words
 
 
-# Recognised references (bonus signal): OWASP IoT Top 10 (2018) and CIS Controls v8.
+# Recognised references (bonus signal): OWASP IoT Top 10 (2018) and CIS Controls v8(.1).
+# Verified against owasp.org and csf.tools (CIS v8.1). Safeguard titles:
+#   OWASP I2 Insecure Network Services · I3 Insecure Ecosystem Interfaces
+#   I5 Use of Insecure or Outdated Components · I6 Insufficient Privacy Protection
+#   I7 Insecure Data Transfer and Storage · I8 Lack of Device Management · I9 Insecure Default Settings
+#   CIS 1.1 Establish and Maintain Detailed Enterprise Asset Inventory · 1.2 Address Unauthorized Assets
+#   CIS 2.2 Ensure Authorized Software is Currently Supported · 3.3 Configure Data Access Control Lists
+#   CIS 3.10 Encrypt Sensitive Data in Transit · 4.6 Securely Manage Enterprise Assets and Software
+#   CIS 4.7 Manage Default Accounts · 4.8 Uninstall or Disable Unnecessary Services
+#   CIS 5.2 Use Unique Passwords · Control 6 Access Control Management
+#   Control 7 Continuous Vulnerability Management · Control 12 Network Infrastructure Management
 REFS: Dict[str, List[str]] = {
-    "TELNET_OPEN": ["OWASP IoT I2 Insecure Network Services", "OWASP IoT I7 Insecure Data Transfer", "CIS 4.8"],
-    "RDP_EXPOSED": ["OWASP IoT I2 Insecure Network Services", "CIS 4.8", "CIS 6 Access Control"],
+    "TELNET_OPEN": ["OWASP IoT I2 Insecure Network Services",
+                    "OWASP IoT I7 Insecure Data Transfer and Storage", "CIS 4.6", "CIS 4.8"],
+    "RDP_EXPOSED": ["OWASP IoT I2 Insecure Network Services", "CIS 4.8", "CIS Control 6 Access Control Management"],
     "VNC_EXPOSED": ["OWASP IoT I2 Insecure Network Services", "CIS 4.8"],
     "DB_EXPOSED": ["OWASP IoT I2 Insecure Network Services", "CIS 3.3", "CIS 4.8"],
     "CAMERA_STREAM_EXPOSED": ["OWASP IoT I6 Insufficient Privacy Protection", "OWASP IoT I9 Insecure Default Settings", "CIS 4.8"],
-    "OUTDATED_SERVICE": ["OWASP IoT I5 Insecure or Outdated Components", "CIS 2.2", "CIS 7 Vulnerability Management"],
-    "FTP_CLEARTEXT": ["OWASP IoT I7 Insecure Data Transfer", "CIS 3.10"],
-    "HTTP_ADMIN_CLEARTEXT": ["OWASP IoT I3 Insecure Ecosystem Interfaces", "OWASP IoT I7 Insecure Data Transfer", "CIS 3.10"],
+    "OUTDATED_SERVICE": ["OWASP IoT I5 Use of Insecure or Outdated Components", "CIS 2.2",
+                         "CIS Control 7 Continuous Vulnerability Management"],
+    "FTP_CLEARTEXT": ["OWASP IoT I7 Insecure Data Transfer and Storage", "CIS 3.10"],
+    "HTTP_ADMIN_CLEARTEXT": ["OWASP IoT I3 Insecure Ecosystem Interfaces",
+                             "OWASP IoT I7 Insecure Data Transfer and Storage", "CIS 3.10", "CIS 4.6"],
     "SMB_EXPOSED": ["OWASP IoT I2 Insecure Network Services", "CIS 4.8"],
     "MQTT_EXPOSED": ["OWASP IoT I2 Insecure Network Services", "OWASP IoT I3 Insecure Ecosystem Interfaces", "CIS 4.8"],
-    "UPNP_EXPOSED": ["OWASP IoT I9 Insecure Default Settings", "CIS 4.8", "CIS 12 Network Infrastructure"],
-    "SNMP_EXPOSED": ["OWASP IoT I9 Insecure Default Settings", "CIS 4.8"],
+    "UPNP_EXPOSED": ["OWASP IoT I9 Insecure Default Settings", "CIS 4.8", "CIS Control 12 Network Infrastructure Management"],
+    "SNMP_EXPOSED": ["OWASP IoT I9 Insecure Default Settings", "CIS 4.7", "CIS 4.8"],
     "PRINTER_RAW_EXPOSED": ["OWASP IoT I2 Insecure Network Services", "CIS 4.8"],
     "UNKNOWN_DEVICE": ["OWASP IoT I8 Lack of Device Management", "CIS 1.1", "CIS 1.2"],
     "SSH_OPEN": ["CIS 4.8", "CIS 5.2"],
