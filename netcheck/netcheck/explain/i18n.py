@@ -71,6 +71,12 @@ STRINGS = {
     "phase_udp": {"en": "checking UDP ports", "ro": "verific porturile UDP"},
     "phase_service": {"en": "identifying the services", "ro": "identific serviciile"},
     "phase_scripts": {"en": "reading web page titles", "ro": "citesc titlurile paginilor web"},
+    # netcheck api
+    "api_running": {"en": "netcheck API on {url} (docs: {url}/api/docs, OpenAPI: {url}/api/openapi.json). Ctrl+C to stop.",
+                    "ro": "API-ul netcheck rulează la {url} (documentație: {url}/api/docs, OpenAPI: {url}/api/openapi.json). Ctrl+C ca să oprești."},
+    "api_port_busy": {"en": "cannot listen on 127.0.0.1:{port} ({reason}) - pick another one with --port",
+                      "ro": "nu pot asculta pe 127.0.0.1:{port} ({reason}) - alege alt port cu --port"},
+    "api_spec_written": {"en": "Wrote the OpenAPI spec to {path}", "ro": "Am scris specificația OpenAPI în {path}"},
     # ask (FR-12)
     "ask_no_evidence": {"en": "(the scan does not contain evidence to answer this)",
                         "ro": "(scanarea nu conține dovezi ca să răspundem la asta)"},
