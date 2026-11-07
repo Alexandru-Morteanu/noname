@@ -1,0 +1,352 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>netcheck — UI design template</title>
+<style>
+  /* ---- Design tokens -------------------------------------------------------
+     Direction: "paper and ink" with one brass-key accent. The subject is home
+     safety ("every open service is a door"), so the accent is a key/lock brass,
+     reserved only for the single most important action. Not the cream+terracotta
+     or dark+acid-green defaults that read as AI-generated. */
+  :root {
+    --paper:      #faf8f3;   /* warm off-white page */
+    --surface:    #ffffff;   /* raised cards */
+    --ink:        #1c1a17;   /* near-black with a warm cast, not pure #000 */
+    --ink-soft:   #5b554c;   /* secondary text, AA on paper */
+    --line:       #e7e2d8;   /* hairline dividers / input borders */
+    --brass:      #9a6b1f;   /* THE accent — the key. Used once per screen. */
+    --brass-weak: #f3ead6;   /* accent surface tint */
+    /* risk states: each always pairs with an icon + a word, never colour alone */
+    --risk-high:  #9b2c23;   /* serious */
+    --risk-high-bg:#f7e7e4;
+    --risk-med:   #8a5a00;   /* worth a look */
+    --risk-med-bg:#f6ecd7;
+    --risk-ok:    #2f6b43;   /* ok */
+    --risk-ok-bg: #e4f0e7;
+
+    --r-sm: 8px;    /* inner radius */
+    --r-md: 12px;
+    --r-lg: 16px;   /* card radius: inner(12) + padding(... ) handled per-card */
+    --pad: 20px;
+
+    /* elevation via layered transparent shadows, not borders (better-ui) */
+    --shadow-1: 0 1px 2px rgba(28,26,23,.06), 0 1px 1px rgba(28,26,23,.04);
+    --shadow-2: 0 2px 4px rgba(28,26,23,.06), 0 4px 12px rgba(28,26,23,.08);
+
+    --font-head: "Fraunces", "Iowan Old Style", Georgia, serif; /* distinct display */
+    --font-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --paper:#17150f; --surface:#201d16; --ink:#f3efe6; --ink-soft:#b6ad9d;
+      --line:#332e24; --brass:#d9a441; --brass-weak:#2a2213;
+      --risk-high:#f0a79e; --risk-high-bg:#2e1714; --risk-med:#e5c06a; --risk-med-bg:#2a2210;
+      --risk-ok:#8fd0a2; --risk-ok-bg:#15241a;
+      --shadow-1:0 1px 2px rgba(0,0,0,.4); --shadow-2:0 2px 4px rgba(0,0,0,.4),0 4px 14px rgba(0,0,0,.45);
+    }
+  }
+
+  * { box-sizing: border-box; }
+  html { font-size: 16px; }                 /* body never below 16px (NFR-08) */
+  body {
+    margin: 0; background: var(--paper); color: var(--ink);
+    font-family: var(--font-body); line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+  h1,h2,h3 { font-family: var(--font-head); font-weight: 600; letter-spacing: -0.01em; margin: 0; }
+
+  a, button { font: inherit; }
+  :focus-visible { outline: 3px solid var(--brass); outline-offset: 2px; border-radius: 4px; }
+
+  /* ---- shell ---- */
+  .topbar {
+    display:flex; align-items:center; gap:16px;
+    padding: 12px 24px; background: var(--surface);
+    border-bottom: 1px solid var(--line);
+  }
+  .brand { display:flex; align-items:center; gap:8px; font-family:var(--font-head); font-size:1.15rem; }
+  .brand svg { color: var(--brass); }
+  .topbar .spacer { flex:1; }
+  .picker, .lang, .theme {
+    display:inline-flex; align-items:center; gap:8px;
+    border:1px solid var(--line); background:var(--surface); color:var(--ink);
+    border-radius: var(--r-sm); padding:8px 12px; cursor:pointer;
+    transition: background-color 150ms ease-out, border-color 150ms ease-out;
+  }
+  @media (hover:hover){ .picker:hover,.lang:hover,.theme:hover{ background:var(--brass-weak); } }
+  .lang b { color: var(--brass); }
+
+  .layout { display:grid; grid-template-columns: 220px 1fr; gap:0; min-height: calc(100vh - 57px); }
+  nav.side { border-right:1px solid var(--line); padding:16px 12px; background:var(--surface); }
+  nav.side a {
+    display:flex; align-items:center; gap:10px; padding:10px 12px; margin-bottom:4px;
+    border-radius: var(--r-sm); color:var(--ink-soft); text-decoration:none;
+    transition: background-color 150ms ease-out, color 150ms ease-out;
+  }
+  nav.side a .ico{ width:20px;height:20px; }
+  nav.side a[aria-current="page"]{ background:var(--brass-weak); color:var(--ink); font-weight:600; }
+  @media (hover:hover){ nav.side a:hover{ background:var(--brass-weak); color:var(--ink); } }
+
+  main { padding: 28px 32px; max-width: 920px; }
+  .page-title { font-size: 1.5rem; margin-bottom: 4px; }
+  .page-sub { color: var(--ink-soft); margin: 0 0 24px; max-width: 60ch; }
+
+  /* ---- hero: score dial is the ONE bold element ---- */
+  .hero { display:grid; grid-template-columns: auto 1fr; gap: 28px; align-items:center; margin-bottom: 24px; }
+  .dial { position:relative; width:168px; height:168px; }
+  .dial svg { transform: rotate(-90deg); }
+  .dial .val {
+    position:absolute; inset:0; display:flex; flex-direction:column;
+    align-items:center; justify-content:center;
+  }
+  .dial .num { font-family:var(--font-head); font-size:2.6rem; font-weight:600; line-height:1; }
+  .dial .den { color:var(--ink-soft); font-size:.85rem; margin-top:2px; }
+  .band {
+    display:inline-flex; align-items:center; gap:8px; margin-top:12px;
+    padding:6px 12px; border-radius:999px; font-weight:600; font-size:.95rem;
+    background:var(--risk-med-bg); color:var(--risk-med);
+    border:1px solid transparent;                    /* edge for forced-colors */
+  }
+  .who { }
+  .who .lbl { color:var(--ink-soft); font-size:.9rem; margin-bottom:6px; }
+  .who .name { display:flex; align-items:center; gap:10px; font-family:var(--font-head); font-size:1.35rem; }
+  .who .name .ip { color:var(--ink-soft); font-family:var(--font-body); font-size:1rem; font-weight:400; }
+  .who .doors { color:var(--ink-soft); margin-top:6px; }
+
+  /* ---- the single accented action: Fix this first ---- */
+  .fix-first {
+    background: var(--surface); border:1px solid var(--line); border-left: 3px solid var(--brass);
+    border-radius: var(--r-md); padding: var(--pad); box-shadow: var(--shadow-1);
+    display:grid; gap:10px; margin-bottom: 24px;
+  }
+  .fix-first .k { display:flex; align-items:center; gap:10px; }
+  .fix-first .k .ico { color: var(--brass); }
+  .fix-first .k h3 { font-size:1.1rem; }
+  .fix-first .preview { color:var(--ink-soft); }
+  .fix-first .preview b { color:var(--ink); font-variant-numeric: tabular-nums; }
+  .btn-primary {
+    justify-self:start; display:inline-flex; align-items:center; gap:8px;
+    background: var(--brass); color:#fff; border:1px solid transparent;
+    padding:10px 18px 10px 16px;     /* 2px less on the icon side (optical) */
+    border-radius: var(--r-sm); cursor:pointer; font-weight:600;
+    transition: scale 150ms ease-out, background-color 150ms ease-out;
+  }
+  .btn-primary:active:not(:disabled){ scale:.96; }
+  @media (prefers-reduced-motion: reduce){ .btn-primary:active{ scale:1; } }
+
+  /* ---- severity tally ---- */
+  .tally { display:flex; gap:20px; flex-wrap:wrap; color:var(--ink-soft); }
+  .tally .item{ display:inline-flex; align-items:center; gap:8px; }
+  .dot{ width:10px;height:10px;border-radius:50%; display:inline-block; }
+  .dot.high{ background:var(--risk-high);} .dot.med{ background:var(--risk-med);} .dot.ok{ background:var(--risk-ok);}
+
+  hr.sep{ border:0; border-top:1px solid var(--line); margin: 28px 0; }
+
+  /* ---- device rows (a calm list, not a card grid) ---- */
+  .rows{ display:grid; gap:8px; }
+  .row{
+    display:grid; grid-template-columns: 36px 1fr auto auto; gap:14px; align-items:center;
+    background:var(--surface); border:1px solid var(--line); border-radius: var(--r-md);
+    padding:14px 16px; cursor:pointer;
+    transition: background-color 150ms ease-out, box-shadow 150ms ease-out;
+  }
+  @media (hover:hover){ .row:hover{ box-shadow: var(--shadow-2); } }
+  .row .dev{ display:flex; flex-direction:column; }
+  .row .dev .nm{ font-weight:600; }
+  .row .dev .meta{ color:var(--ink-soft); font-size:.88rem; }
+  .badge{
+    display:inline-flex; align-items:center; gap:6px; padding:4px 10px;
+    border-radius:999px; font-size:.82rem; font-weight:600; border:1px solid transparent;
+  }
+  .badge.high{ background:var(--risk-high-bg); color:var(--risk-high);}
+  .badge.med{ background:var(--risk-med-bg); color:var(--risk-med);}
+  .badge.ok{ background:var(--risk-ok-bg); color:var(--risk-ok);}
+  .row .count{ color:var(--ink-soft); font-size:.9rem; }
+
+  /* ---- finding detail card ---- */
+  .detail{ background:var(--surface); border:1px solid var(--line); border-radius: var(--r-lg);
+           padding:24px; box-shadow: var(--shadow-1); }
+  .detail .ttl{ display:flex; align-items:center; gap:10px; font-size:1.2rem; font-family:var(--font-head); }
+  .detail p{ max-width: 64ch; }
+  .analogy{ color:var(--ink-soft); font-style:italic; border-left:2px solid var(--line); padding-left:12px; margin:14px 0; }
+  .steps{ margin: 10px 0 18px; padding-left: 0; list-style:none; counter-reset: step; display:grid; gap:10px; }
+  .steps li{ display:grid; grid-template-columns: 26px 1fr; gap:10px; align-items:start; }
+  .steps li::before{
+    counter-increment: step; content: counter(step);
+    width:24px;height:24px;border-radius:50%; display:grid;place-items:center;
+    background:var(--brass-weak); color:var(--brass); font-size:.8rem; font-weight:700;
+  }
+  details.why{ border-top:1px solid var(--line); margin-top:8px; padding-top:12px; }
+  details.why summary{ cursor:pointer; color:var(--brass); font-weight:600; list-style:none; display:flex; gap:8px; align-items:center; }
+  details.why summary::-webkit-details-marker{ display:none; }
+  .glass{ margin-top:12px; background:var(--paper); border:1px solid var(--line); border-radius:var(--r-sm); padding:14px; font-size:.9rem; }
+  .glass code{ font-family: ui-monospace, "Cascadia Code", monospace; color:var(--ink); }
+  .glass .lbl{ color:var(--ink-soft); }
+  .btn-ghost{ display:inline-flex; align-items:center; gap:8px; background:var(--surface);
+    color:var(--ink); border:1px solid var(--line); padding:9px 14px; border-radius:var(--r-sm);
+    cursor:pointer; margin-top:4px; transition: background-color 150ms ease-out; }
+  @media (hover:hover){ .btn-ghost:hover{ background:var(--brass-weak); } }
+
+  .note{ color:var(--ink-soft); font-size:.85rem; margin-top:28px; max-width:70ch; }
+  .frame-label{ font-family:var(--font-head); color:var(--ink-soft); font-size:.8rem;
+    text-transform:none; margin:40px 32px 8px; }
+  .mock-wrap{ border:1px solid var(--line); border-radius: var(--r-lg); overflow:hidden; margin:0 32px 8px;
+    box-shadow: var(--shadow-2); }
+  svg{ display:block; }
+</style>
+</head>
+<body>
+
+<p class="frame-label">Screen 1 — Home (answers the jury question with no scrolling)</p>
+<div class="mock-wrap">
+  <!-- top bar -->
+  <div class="topbar">
+    <span class="brand">
+      <svg class="ico" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+      netcheck
+    </span>
+    <span class="spacer"></span>
+    <button class="picker">scan: V2_smart_home
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
+    </button>
+    <button class="lang"><b>EN</b> | RO</button>
+    <button class="theme" aria-label="Switch theme">
+      <svg class="ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9z"/></svg>
+    </button>
+  </div>
+
+  <div class="layout">
+    <!-- left nav -->
+    <nav class="side" aria-label="Sections">
+      <a href="#" aria-current="page"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg> Home</a>
+      <a href="#"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M7 20h10"/></svg> Devices</a>
+      <a href="#"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v4h4"/><path d="M12 8v4l3 2"/></svg> History</a>
+      <a href="#"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/></svg> Report</a>
+    </nav>
+
+    <!-- content -->
+    <main>
+      <h1 class="page-title">Your home network</h1>
+      <p class="page-sub">We checked every device for open “doors” — services that anyone on your Wi-Fi could walk through.</p>
+
+      <section class="hero" aria-label="Network safety score">
+        <div class="dial" role="img" aria-label="Safety score 40 out of 100, needs attention">
+          <svg width="168" height="168" viewBox="0 0 168 168">
+            <circle cx="84" cy="84" r="74" fill="none" stroke="var(--line)" stroke-width="14"/>
+            <!-- 40% of circumference (2πr≈465) ≈ 186 -->
+            <circle cx="84" cy="84" r="74" fill="none" stroke="var(--risk-med)" stroke-width="14"
+                    stroke-linecap="round" stroke-dasharray="186 465"/>
+          </svg>
+          <div class="val"><span class="num">40</span><span class="den">out of 100</span></div>
+        </div>
+        <div class="who">
+          <div class="band">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 9v4"/><path d="M12 17h.01"/><path d="M10.3 3.9 2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>
+            Needs attention
+          </div>
+          <div class="lbl" style="margin-top:18px;">Most dangerous device</div>
+          <div class="name">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="6" width="14" height="12" rx="2"/><path d="M16 10l6-3v10l-6-3"/></svg>
+            Camera <span class="ip">192.168.1.40</span>
+          </div>
+          <div class="doors">3 open doors need attention</div>
+        </div>
+      </section>
+
+      <div class="fix-first">
+        <div class="k">
+          <svg class="ico" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="8" cy="15" r="5"/><path d="M11.5 11.5 19 4"/><path d="M16 7l3 3"/></svg>
+          <h3>Fix this first</h3>
+        </div>
+        <p style="margin:0;">A camera anyone on your Wi-Fi can watch.</p>
+        <p class="preview">Close this → score <b>40 → 60</b> · about 10 min, no tools</p>
+        <button class="btn-primary">
+          Show me how
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg>
+        </button>
+      </div>
+
+      <div class="tally" aria-label="Findings by risk">
+        <span class="item"><span class="dot high"></span> 2 serious</span>
+        <span class="item"><span class="dot med"></span> 2 worth a look</span>
+        <span class="item"><span class="dot ok"></span> 1 ok</span>
+      </div>
+    </main>
+  </div>
+</div>
+
+<p class="frame-label">Screen 2 — Device / finding detail (plain words first; the technical “glass box” on demand)</p>
+<div class="mock-wrap">
+  <div class="topbar">
+    <span class="brand">
+      <svg class="ico" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+      netcheck
+    </span>
+    <span class="spacer"></span>
+    <button class="picker">scan: V2_smart_home
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
+    </button>
+    <button class="lang"><b>EN</b> | RO</button>
+  </div>
+  <div class="layout">
+    <nav class="side" aria-label="Sections">
+      <a href="#"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg> Home</a>
+      <a href="#" aria-current="page"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M7 20h10"/></svg> Devices</a>
+      <a href="#"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v4h4"/><path d="M12 8v4l3 2"/></svg> History</a>
+      <a href="#"><svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/></svg> Report</a>
+    </nav>
+    <main>
+      <h1 class="page-title">Camera <span style="font-family:var(--font-body);font-weight:400;color:var(--ink-soft);font-size:1rem;">192.168.1.40</span></h1>
+      <p class="page-sub">One serious problem and two worth a look. Here is the most serious.</p>
+
+      <article class="detail">
+        <div class="ttl">
+          <span class="badge high"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 8v5"/><path d="M12 16h.01"/><circle cx="12" cy="12" r="9"/></svg> Serious</span>
+          A camera anyone on your Wi-Fi can watch
+        </div>
+        <p>This camera streams its video with no password, so anyone connected to your Wi-Fi could open it and watch what it films.</p>
+        <p class="analogy">It’s like putting your home-camera feed on a screen in the front window.</p>
+
+        <h3 style="font-size:1rem;margin:4px 0 2px;">How to fix it</h3>
+        <ol class="steps">
+          <li>Open the camera’s app or its settings page.</li>
+          <li>Turn on a password for video (look for “RTSP” or “stream authentication”).</li>
+          <li>Update the camera’s software if an update is offered.</li>
+        </ol>
+
+        <button class="btn-ghost">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="7" height="7" rx="1"/><rect x="13" y="4" width="7" height="7" rx="1"/><rect x="4" y="13" width="7" height="7" rx="1"/><path d="M15 15h4v4"/></svg>
+          Make a card for my helper
+        </button>
+
+        <details class="why">
+          <summary>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
+            Why do we say this?
+          </summary>
+          <div class="glass">
+            <div class="lbl">From the scan:</div>
+            <code>192.168.1.40 · tcp/554 open · service “rtsp”</code>
+            <div class="lbl" style="margin-top:8px;">Catalog rule that matched:</div>
+            <code>CAMERA_STREAM_EXPOSED — an open RTSP video service</code>
+            <div class="lbl" style="margin-top:8px;">Reference:</div>
+            <code>OWASP IoT I6 · CIS 4.8</code>
+          </div>
+        </details>
+      </article>
+
+      <p class="note">Nothing here is invented — every sentence is built from the scan itself. The code name (CAMERA_STREAM_EXPOSED), the port and the reference are shown only when you ask “why”, so the first thing you read is plain language.</p>
+    </main>
+  </div>
+</div>
+
+<p class="note" style="margin:24px 32px 48px;">
+  Design template only — static HTML to judge the look (colour, type, layout, the door/lock language).
+  The real build is Python + Streamlit calling the existing backend functions; see <code>docs/design/ui-plan.md</code>.
+  Everything shown here uses real values from the <code>V2_smart_home</code> sample scan.
+</p>
+
+</body>
+</html>

@@ -36,10 +36,10 @@ python3 -m unittest discover -s tests -t .               # all tests (also run b
 | You need | Go to |
 |---|---|
 | Setup, all commands, how the guardrail works | [netcheck/README.md](netcheck/README.md) |
-| Proof for every requirement of the brief | [docs/evidence.md](docs/evidence.md) |
-| Our hotspot lab: score **5 → 65**, a /24 in 153.9 s | [docs/lab-log.md](docs/lab-log.md) |
-| Live demo commands (the 7 checks) | [docs/demo-cheatsheet.md](docs/demo-cheatsheet.md) |
-| Pitch script, numbers, jury Q&A | [docs/pitch.md](docs/pitch.md) |
+| Proof for every requirement of the brief | [docs/process/evidence.md](docs/process/evidence.md) |
+| Our hotspot lab: score **5 → 65**, a /24 in 153.9 s | [docs/process/lab-log.md](docs/process/lab-log.md) |
+| Live demo commands (the 7 checks) | [docs/demo/demo-cheatsheet.md](docs/demo/demo-cheatsheet.md) |
+| Pitch script, numbers, jury Q&A | [docs/demo/pitch.md](docs/demo/pitch.md) |
 | Hour 20: the whole Test Set run in one command | `tools/testset-run.sh <TESTSET_DIR> rc` |
-| Open questions for the organizers | [docs/organizer-questions.md](docs/organizer-questions.md) |
+| Open questions for the organizers | [docs/process/organizer-questions.md](docs/process/organizer-questions.md) |
 | The full plan, decisions and rules | [PLAN.md](PLAN.md), [CLAUDE.md](CLAUDE.md) |

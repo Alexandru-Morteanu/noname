@@ -8,7 +8,7 @@ Use this page to answer "how do you know it works?" for any requirement, in the 
 |---|---|---|
 | **1. Automated tests (CI)** | 145 unit tests, the Validation Set check, the mutation fuzzer (1410 changed copies of the Validation files, each with a known answer), a determinism check (two exports byte-identical) and a gitleaks secret scan, run by GitHub Actions on **every push** on Linux, macOS and Windows (+ Python 3.9) | GitHub → **Actions** tab → latest run on `main`, all green. Locally: `cd netcheck && python3 -m unittest discover -s tests -t .` (145 OK) and `python3 -m netcheck validate tests/fixtures/validation` (24/24, 8/8) |
 | **2. Real artifacts** | The official Validation Set + answer key, and **our own hotspot lab scans** (before / after / recheck), committed after `netcheck sanitize`, plus the lab log | `netcheck/tests/fixtures/validation/`, `netcheck/tests/fixtures/lab/`, [lab-log.md](lab-log.md) |
-| **3. Live commands** | The same commands run in front of the jury, in the order of the 7 live checks | [demo-cheatsheet.md](demo-cheatsheet.md) |
+| **3. Live commands** | The same commands run in front of the jury, in the order of the 7 live checks | [../demo/demo-cheatsheet.md](../demo/demo-cheatsheet.md) |
 
 A test name below like `test_lab.LabBeforeAfterTest.test_after` lives in `netcheck/tests/test_lab.py`. Any single test runs with `cd netcheck && python3 -m unittest tests.test_lab -v`.
 

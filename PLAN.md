@@ -58,7 +58,7 @@ Done by re-reading `rules.py`, `nmap_xml.py`, `export.py` and `report.py` agains
 - **Two new P1 gaps** (they can cost Test Set points):
   - **G1:** `export` reads every `*.xml`, including hidden `._name.xml` files that macOS leaves on USB sticks. The Test Set comes on a USB stick, so this could add bogus `ERROR` rows to `scores.csv`. Fix: skip names starting with `.`.
   - **G2:** `export` only accepts a folder, but live check 1 re-runs **one** file. Fix: accept a file path too, and test that its rows equal the same file's rows from the folder export.
-- Open rule questions → [docs/organizer-questions.md](docs/organizer-questions.md) (with our default for each, so nobody waits).
+- Open rule questions → [docs/process/organizer-questions.md](docs/process/organizer-questions.md) (with our default for each, so nobody waits).
 
 ### 0.5 Who does what: Alexandru = UI, Daniil = LLM, Vlad = quality assurance and everything else
 **Rules:**
@@ -81,15 +81,15 @@ Done by re-reading `rules.py`, `nmap_xml.py`, `export.py` and `report.py` agains
 | 5 | `export`: LF line endings, one file or a folder, hidden `._` files skipped | Vlad | G1, G2 |
 | 6 | `recheck`: one device again after a fix (PR #9) | Vlad | A5 |
 | 7 | `ask` (Q&A), `report` (HTML), `inventory` (PR #11) | Daniil | — |
-| 8 | Hotspot lab: before/after on `RSH-NONAME`, score 5 → 65, fixtures + `test_lab.py`, [docs/lab-log.md](docs/lab-log.md) | Vlad | A1, A3 |
+| 8 | Hotspot lab: before/after on `RSH-NONAME`, score 5 → 65, fixtures + `test_lab.py`, [docs/process/lab-log.md](docs/process/lab-log.md) | Vlad | A1, A3 |
 | 9 | Lab second check: every finding on .43 traced to a service he started | Daniil | D1 |
-| 10 | Hour-20 tools and demo docs: `tools/testset-run.sh`, `tools/check_results.py`, [docs/demo-cheatsheet.md](docs/demo-cheatsheet.md), [docs/evidence.md](docs/evidence.md), one history per dataset | Vlad | A6, A7 |
+| 10 | Hour-20 tools and demo docs: `tools/testset-run.sh`, `tools/check_results.py`, [docs/demo/demo-cheatsheet.md](docs/demo/demo-cheatsheet.md), [docs/process/evidence.md](docs/process/evidence.md), one history per dataset | Vlad | A6, A7 |
 | 11 | gitleaks on the demo laptop (no leaks) and a pre-commit hook proven to block a fake key | Vlad | A2 |
 | 12 | Scan speed: a /24 in 153.9 s (NFR-07); the scan command left as tested | Vlad | A4 |
 | 13 | RO/EN for every CLI refusal, warning and error (NFR-09) | Vlad | A11 (B5) |
 | 14 | Mutation fuzzer `tools/mutate_check.py`: 1410 variants, expected rows derived from each mutation, never from our rules; a CI step | Vlad | A12, F |
 | 15 | "Most dangerous device" tie-break: points → number of high findings → lowest IP | Daniil | D2 |
-| 16 | Text quality: every code proofread in RO and EN; CIS v8.1 / OWASP IoT references checked and pinned ([docs/text-quality.md](docs/text-quality.md)) | Daniil | D3 |
+| 16 | Text quality: every code proofread in RO and EN; CIS v8.1 / OWASP IoT references checked and pinned ([docs/design/text-quality.md](docs/design/text-quality.md)) | Daniil | D3 |
 | 17 | Everyday comparisons, one line per code (`explain.ANALOGIES`) | Daniil | I8 |
 | 18 | Best next fix backend: `report.fix_plan` + `netcheck plan` | Daniil | I1-b |
 | 19 | "Ask my helper" card backend: `explain.helper_card` | Daniil | I3-b |
@@ -98,8 +98,8 @@ Done by re-reading `rules.py`, `nmap_xml.py`, `export.py` and `report.py` agains
 | 22 | "Why do we say this?" backend: `analysis.why.why` + `netcheck why` | Vlad | I4-b |
 | 23 | Device names backend: `history.set_name / get_name / forget_name / names_for` + `netcheck history name` | Vlad | I7-b |
 | 24 | Optional LLM polish for `ask` (`qa/polish.py`, `ask --polish`): off without `NETCHECK_LLM_API_KEY`, output verified, template fallback | Daniil | D4 |
-| 25 | One-page technical summary, first version ([docs/technical-summary.md](docs/technical-summary.md)) | Daniil | D5 |
-| 26 | Backup laptop runbook ([docs/backup-laptop-runbook.md](docs/backup-laptop-runbook.md)) + Windows `tools/testset-run.ps1`, drilled once | Daniil | D6 |
+| 25 | One-page technical summary, first version ([docs/demo/technical-summary.md](docs/demo/technical-summary.md)) | Daniil | D5 |
+| 26 | Backup laptop runbook ([docs/demo/backup-laptop-runbook.md](docs/demo/backup-laptop-runbook.md)) + Windows `tools/testset-run.ps1`, drilled once | Daniil | D6 |
 
 #### Open: UI (Alexandru)
 Alexandru reads data only through the functions in §6.4 and the backends above (#18–#23). He **never re-implements a rule or a text**. If the UI needs data that doesn't exist yet, he asks its owner instead of computing it in the UI.
@@ -133,13 +133,13 @@ Alexandru reads data only through the functions in §6.4 and the backends above 
 | # | Task | Owner | Done when | Was |
 |---|---|---|---|---|
 | 45 | Venue subnet for live check 4, read from a phone (the scanner never joins the venue Wi-Fi) | Vlad | in the cheat sheet | A8 |
-| 46 | Ask the organizers the questions in [docs/organizer-questions.md](docs/organizer-questions.md) and write the answers in; question 19 (hosted LLM allowed?) goes to Daniil for #40 | Vlad | answered rows filled in | A14 |
+| 46 | Ask the organizers the questions in [docs/process/organizer-questions.md](docs/process/organizer-questions.md) and write the answers in; question 19 (hosted LLM allowed?) goes to Daniil for #40 | Vlad | answered rows filled in | A14 |
 | 47 | Unaided user tests by H17, once in each language: someone who didn't build it gets the jury question | Vlad | every hesitation reported to Alexandru | U7 |
 | 48 | Bonus: a non-technical person reads three codes in Romanian | Vlad | notes for the pitch | D3 |
 | 49 | UI QA: the Standard results page equals the CSV row by row; `Host` check and escaping tested; keyboard and contrast run | Vlad | findings reported to Alexandru, fixed | — |
 | 50 | G-core: validate 24/24 from a fresh clone on all 3 laptops; mutation fuzzer green. **Linux ✅ 2026-11-07** (fresh clone of `677f82a`, no install: 193 tests, 24/24, fuzzer 1410/1410, CSVs byte-identical to the answer key); macOS and Windows: ask Alexandru and Daniil to run the same 4 commands | Vlad | before H16 | — |
 | 51 | G-freeze: rehearse all 7 live checks; gitleaks clean | Vlad | H19 | — |
-| 52 | Pitch: assign the sections at H12, collect the numbers; everyone speaks about what they built. Draft ✅ [docs/pitch.md](docs/pitch.md) (script, checked numbers, demo path without the UI, jury Q&A) | Vlad | rehearsed twice | — |
+| 52 | Pitch: assign the sections at H12, collect the numbers; everyone speaks about what they built. Draft ✅ [docs/demo/pitch.md](docs/demo/pitch.md) (script, checked numbers, demo path without the UI, jury Q&A) | Vlad | rehearsed twice | — |
 | 53 | Tag `rc` at the H19 code freeze | Vlad | tag pushed | — |
 | 54 | Hour-20 run (§15.1), the driver | Vlad | `tools/testset-run.sh` output and `RUN.txt` kept | A13 |
 | 55 | Technical summary: refresh the numbers at H21 | Vlad | numbers match the run | D5 |
@@ -171,7 +171,7 @@ Each idea has one backend task and one UI task, each with one owner (§0.5). Ord
 | G-freeze | H19 | all 7 live checks rehearsed; gitleaks clean | #51 |
 | G-test | H20–21 | §15.1 step by step, `tools/testset-run.sh` | #54 |
 
-### 0.8 Brief → status → task (full proof per requirement: [docs/evidence.md](docs/evidence.md))
+### 0.8 Brief → status → task (full proof per requirement: [docs/process/evidence.md](docs/process/evidence.md))
 | Brief item | Status | Next task |
 |---|---|---|
 | FR-01 … FR-10, FR-15 | ✅ | — |
@@ -188,7 +188,7 @@ Each idea has one backend task and one UI task, each with one owner (§0.5). Ord
 | Live checks 3, 5 in the UI | 🟡 | #28 (the CLI already works) |
 | Live check 4 venue range | 🟡 | #45 |
 | Live check 7 on the laptop | ✅ | #11 |
-| Technical summary | ✅ draft | [docs/technical-summary.md](docs/technical-summary.md) (#25); LLM section → #40; numbers at H21 → #55 |
+| Technical summary | ✅ draft | [docs/demo/technical-summary.md](docs/demo/technical-summary.md) (#25); LLM section → #40; numbers at H21 → #55 |
 | Release `final` + jury access | ❌ | #56 |
 | Innovation (10%) | 🟡 | all idea backends ✅ (#17–#23); UIs → #31–#36 |
 | Bonus: CIS / OWASP mapping, Romanian tested with a non-technical person | 🟡 | references verified (#16); non-technical reader → #48 |
@@ -466,7 +466,7 @@ A missing or unparseable version, or a range, produces no finding by default (se
 - truncated, empty, binary, non-nmap, XXE or oversized file → ERROR, and the batch continues
 
 ### 7.6 Ambiguities: default now, confirm with the organizers
-Each one lives in one named place in the code; [docs/organizer-questions.md](docs/organizer-questions.md) has the question, our default and the exact location.
+Each one lives in one named place in the code; [docs/process/organizer-questions.md](docs/process/organizer-questions.md) has the question, our default and the exact location.
 
 | # | Question | Default |
 |---|---|---|
@@ -600,13 +600,13 @@ sudo -- nmap -sS -sU -sV --script http-title \
 
 ---
 
-## 13. Hotspot lab: done ✅ (2026-11-07, full record in [docs/lab-log.md](docs/lab-log.md))
+## 13. Hotspot lab: done ✅ (2026-11-07, full record in [docs/process/lab-log.md](docs/process/lab-log.md))
 
 - **Hotspot** `RSH-NONAME`, WPA2, `192.168.43.0/24`; Vlad's Linux laptop only scanned (on the hotspot only, `--exclude` itself).
 - **Target:** Daniil's Windows laptop with simulated services: SMB, fake FTP/SSH/Telnet from `tools/lab/fake_services.py`, a static "Admin Login" page. No real login, shell or data.
 - **Result:** 7 finding types; **score 5 → 65** after four fixes; `recheck` proved one more fix. A /24 took **153.9 s**.
 - **Proof:** `netcheck/tests/fixtures/lab/` (sanitized) and `netcheck/tests/test_lab.py` (CI).
-- **To rebuild it** (e.g. for a rehearsal): the same target steps (W1–W8 summary in `docs/lab-log.md`), then `scan --confirm` twice with `NETCHECK_HOME=~/.netcheck-lab`. A Mac with Docker can host extra targets: `redis` :6379, `eclipse-mosquitto:1.6` :1883.
+- **To rebuild it** (e.g. for a rehearsal): the same target steps (W1–W8 summary in `docs/process/lab-log.md`), then `scan --confirm` twice with `NETCHECK_HOME=~/.netcheck-lab`. A Mac with Docker can host extra targets: `redis` :6379, `eclipse-mosquitto:1.6` :1883.
 - **Setup D (one laptop), only if a hotspot isolates clients:** `docker network create --subnet 172.30.0.0/24 lab`, then `netcheck scan 172.30.0.0/24 --allow 172.30.0.0/24 --confirm`. Say so in the pitch.
 - **Clean up** after any lab: stop the listeners and containers, turn file sharing off.
 
@@ -644,7 +644,7 @@ Test layers:
 **`tools/testset-run.sh <TESTSET_DIR> rc` does steps 2–6 in one go:** a fresh clone of the tag, `inventory` (if present), the export twice with `cmp`, the format checks of `tools/check_results.py`, and `RUN.txt` with the commit, the exact command and the SHA-256 of both files. Steps 1, 7 and 8 stay human.
 
 1. **Freeze:** `main` = tag `rc`, CI green, gitleaks clean.
-2. **Fresh clone** of that exact commit into a new folder; run the setup. **Backup:** Daniil's Windows laptop has the same fresh clone ready (#26 / #44, runbook in [docs/backup-laptop-runbook.md](docs/backup-laptop-runbook.md), Windows mirror `tools/testset-run.ps1`); if the Linux laptop fails, the run moves there, and determinism (LF-only, no-BOM CSVs) makes the output byte-identical.
+2. **Fresh clone** of that exact commit into a new folder; run the setup. **Backup:** Daniil's Windows laptop has the same fresh clone ready (#26 / #44, runbook in [docs/demo/backup-laptop-runbook.md](docs/demo/backup-laptop-runbook.md), Windows mirror `tools/testset-run.ps1`); if the Linux laptop fails, the run moves there, and determinism (LF-only, no-BOM CSVs) makes the output byte-identical.
    - Use a **separate history** for the Test Set: `export NETCHECK_HOME=~/.netcheck-testset` before loading it into the UI, so it never mixes with the lab demo history (A6).
 3. Run `netcheck inventory <testset>` and read every service, state, product and version. Look for near-miss names, `open|filtered`, versions near a threshold, hosts with no MAC or vendor, and the unreadable file. Decide strictly by the catalog text.
 4. Run `netcheck export <testset> -o results/` and **write down the exact command**.
@@ -653,7 +653,7 @@ Test layers:
 7. **Upload** `findings.csv`, `scores.csv` and the Standard Results screenshot before the form closes.
 8. **Tag `final` on the same commit, immediately**, then create the GitHub Release (#56). No code changes after this. If a rule is wrong we live with it; **never edit a CSV**.
 
-### 15.2 The seven live checks (cheat sheet in `docs/demo-cheatsheet.md`)
+### 15.2 The seven live checks (cheat sheet in `docs/demo/demo-cheatsheet.md`)
 | # | Check | Ready |
 |---|---|---|
 | 1 | Re-run one Test Set file | `netcheck export <file> -o rerun/` gives the same rows as the upload |
@@ -714,7 +714,7 @@ Lab setup, architecture, assumptions (§7.6 decisions), limitations, LLM use, pr
 ---
 
 ## 17. Questions for mentors or organizers at hour 0
-> The full, maintained list with our defaults and where to change each one is [docs/organizer-questions.md](docs/organizer-questions.md). The short list below is kept for history.
+> The full, maintained list with our defaults and where to change each one is [docs/process/organizer-questions.md](docs/process/organizer-questions.md). The short list below is kept for history.
 
 1. Where is the HTTP page title in the standard files (A8)?
 2. Samba `3.X - 4.X`: outdated or not (A3)? One or two OUTDATED rows when the same old Samba is on 139 and 445 (A4)?
@@ -738,7 +738,7 @@ Lab setup, architecture, assumptions (§7.6 decisions), limitations, LLM use, pr
 
 **Submission (from the brief)**
 - [ ] Rules-of-engagement form signed by everyone (hour 0)
-- [x] Lab: ≥ 3 targets, ≥ 5 finding types, scans saved as nmap XML (`docs/lab-log.md`)
+- [x] Lab: ≥ 3 targets, ≥ 5 finding types, scans saved as nmap XML (`docs/process/lab-log.md`)
 - [x] Validation Set reproduced: 24 rows, no extras, correct scores (CI)
 - [x] Guardrail refuses public and out-of-allowlist ranges; `--confirm` required
 - [x] Broken file → clear error, the run continues (CLI; UI → #28)
