@@ -1,0 +1,1482 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "netcheck API",
+    "version": "0.1.0",
+    "description": "Local JSON API for the netcheck UI: one endpoint per screen. Runs on 127.0.0.1 only (`netcheck api`). Every score, finding and text comes from the same code as the CLI and the CSV. Scan text (hostnames, titles) is returned as data: escape it in the UI. Live scans stay in the CLI."
+  },
+  "servers": [
+    {
+      "url": "/",
+      "description": "the netcheck api server this page came from (127.0.0.1)"
+    }
+  ],
+  "paths": {
+    "/api/health": {
+      "get": {
+        "summary": "Is the server up?",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "server"
+        ]
+      }
+    },
+    "/api/files": {
+      "get": {
+        "summary": "Scan files the UI can open",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Files"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "files"
+        ]
+      }
+    },
+    "/api/home": {
+      "get": {
+        "summary": "Home screen",
+        "parameters": [
+          {
+            "name": "file",
+            "in": "query",
+            "required": true,
+            "description": "Scan file id from /api/files, e.g. `validation/V4_legacy.xml`.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "required": false,
+            "description": "Language of the texts.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "en",
+                "ro"
+              ],
+              "default": "en"
+            }
+          },
+          {
+            "name": "gateway",
+            "in": "query",
+            "required": false,
+            "description": "Gateway IP; improves the device-type guess.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "network",
+            "in": "query",
+            "required": false,
+            "description": "History group (default: from the scan / the latest).",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Home"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad or missing parameter.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such scan file.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The scan file cannot be analysed (damaged, empty, not nmap XML...).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "description": "Score, traffic light, most dangerous device, fix this first, next fixes, devices, change alert. Answers the jury question in one call.",
+        "tags": [
+          "screens"
+        ]
+      }
+    },
+    "/api/device": {
+      "get": {
+        "summary": "One device and its findings",
+        "parameters": [
+          {
+            "name": "file",
+            "in": "query",
+            "required": true,
+            "description": "Scan file id from /api/files, e.g. `validation/V4_legacy.xml`.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "ip",
+            "in": "query",
+            "required": true,
+            "description": "Device IP.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "required": false,
+            "description": "Language of the texts.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "en",
+                "ro"
+              ],
+              "default": "en"
+            }
+          },
+          {
+            "name": "gateway",
+            "in": "query",
+            "required": false,
+            "description": "Gateway IP; improves the device-type guess.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "network",
+            "in": "query",
+            "required": false,
+            "description": "History group (default: from the scan / the latest).",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeviceDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad or missing parameter.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such scan file.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The scan file cannot be analysed (damaged, empty, not nmap XML...).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "screens"
+        ]
+      }
+    },
+    "/api/finding": {
+      "get": {
+        "summary": "Fix screen for one finding",
+        "parameters": [
+          {
+            "name": "file",
+            "in": "query",
+            "required": true,
+            "description": "Scan file id from /api/files, e.g. `validation/V4_legacy.xml`.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "ip",
+            "in": "query",
+            "required": true,
+            "description": "Device IP.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "code",
+            "in": "query",
+            "required": true,
+            "description": "Finding code, e.g. TELNET_OPEN.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "port",
+            "in": "query",
+            "required": false,
+            "description": "Port; leave out for UNKNOWN_DEVICE.",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "required": false,
+            "description": "Language of the texts.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "en",
+                "ro"
+              ],
+              "default": "en"
+            }
+          },
+          {
+            "name": "gateway",
+            "in": "query",
+            "required": false,
+            "description": "Gateway IP; improves the device-type guess.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FindingDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad or missing parameter.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such scan file.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The scan file cannot be analysed (damaged, empty, not nmap XML...).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "description": "Explanation, steps, comparison, why (I4), helper card (I3).",
+        "tags": [
+          "screens"
+        ]
+      }
+    },
+    "/api/history": {
+      "get": {
+        "summary": "History screen",
+        "parameters": [
+          {
+            "name": "network",
+            "in": "query",
+            "required": false,
+            "description": "History group (default: from the scan / the latest).",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "required": false,
+            "description": "Language of the texts.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "en",
+                "ro"
+              ],
+              "default": "en"
+            }
+          },
+          {
+            "name": "gateway",
+            "in": "query",
+            "required": false,
+            "description": "Gateway IP; improves the device-type guess.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/History"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad or missing parameter.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such scan file.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "screens"
+        ]
+      }
+    },
+    "/api/receipt": {
+      "get": {
+        "summary": "Proof receipt of a recheck (I2)",
+        "parameters": [
+          {
+            "name": "ref",
+            "in": "query",
+            "required": false,
+            "description": "Recheck id (default: the latest).",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "required": false,
+            "description": "Language of the texts.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "en",
+                "ro"
+              ],
+              "default": "en"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Receipt"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad or missing parameter.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such scan file.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The scan file cannot be analysed (damaged, empty, not nmap XML...).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "screens"
+        ]
+      }
+    },
+    "/api/names": {
+      "get": {
+        "summary": "Device names (I7)",
+        "parameters": [
+          {
+            "name": "network",
+            "in": "query",
+            "required": false,
+            "description": "History group (default: from the scan / the latest).",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Names"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "device names"
+        ]
+      },
+      "post": {
+        "summary": "Name a device (I7)",
+        "description": "JSON body from a localhost page only (Content-Type: application/json).",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NameRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NameSet"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad IP or empty name.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not JSON, or not from a localhost page.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "device names"
+        ]
+      },
+      "delete": {
+        "summary": "Forget a device name (I7)",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NameRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NameForgotten"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Not JSON, or not from a localhost page.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "device names"
+        ]
+      }
+    },
+    "/api/openapi.json": {
+      "get": {
+        "summary": "This description",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "OpenAPI 3.0 document",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "server"
+        ]
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Bilingual": {
+        "type": "object",
+        "properties": {
+          "en": {
+            "type": "string"
+          },
+          "ro": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "en",
+          "ro"
+        ],
+        "description": "The same text in English and Romanian."
+      },
+      "Error": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "enum": [
+              false
+            ]
+          },
+          "error": {
+            "$ref": "#/components/schemas/Bilingual"
+          }
+        },
+        "required": [
+          "ok",
+          "error"
+        ],
+        "description": "A problem the user can read, in both languages (e.g. a damaged scan file)."
+      },
+      "Health": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "service": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "ok",
+          "service",
+          "version"
+        ]
+      },
+      "ScanFile": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Pass this as `file` to the other endpoints."
+          },
+          "folder": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "size": {
+            "type": "integer",
+            "description": "Bytes."
+          }
+        },
+        "required": [
+          "id",
+          "folder",
+          "name",
+          "size"
+        ]
+      },
+      "Files": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "files": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScanFile"
+            }
+          }
+        },
+        "required": [
+          "ok",
+          "files"
+        ]
+      },
+      "Band": {
+        "type": "object",
+        "properties": {
+          "level": {
+            "type": "string",
+            "enum": [
+              "good",
+              "medium",
+              "high"
+            ]
+          },
+          "label": {
+            "$ref": "#/components/schemas/Bilingual"
+          }
+        },
+        "required": [
+          "level",
+          "label"
+        ],
+        "description": "Traffic light. Never `good` while a high-severity finding is open."
+      },
+      "FixRow": {
+        "type": "object",
+        "properties": {
+          "ip": {
+            "type": "string"
+          },
+          "port": {
+            "type": "integer",
+            "nullable": true
+          },
+          "protocol": {
+            "type": "string",
+            "nullable": true
+          },
+          "code": {
+            "type": "string"
+          },
+          "severity": {
+            "type": "string"
+          },
+          "where": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "first_step": {
+            "type": "string"
+          },
+          "effort": {
+            "type": "string"
+          },
+          "points_gained": {
+            "type": "integer"
+          },
+          "score_before": {
+            "type": "integer"
+          },
+          "score_after": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ip",
+          "port",
+          "protocol",
+          "code",
+          "severity",
+          "where",
+          "title",
+          "first_step",
+          "effort",
+          "points_gained",
+          "score_before",
+          "score_after"
+        ],
+        "description": "One step of the fix plan (I1), biggest gain first."
+      },
+      "FindingText": {
+        "type": "object",
+        "properties": {
+          "ip": {
+            "type": "string"
+          },
+          "port": {
+            "type": "integer",
+            "nullable": true
+          },
+          "protocol": {
+            "type": "string",
+            "nullable": true
+          },
+          "code": {
+            "type": "string"
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "high",
+              "medium",
+              "low",
+              "info"
+            ]
+          },
+          "points": {
+            "type": "integer"
+          },
+          "title": {
+            "type": "string"
+          },
+          "explanation": {
+            "type": "string",
+            "description": "At most two sentences, plain words."
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "1 to 5 ordered fix steps."
+          },
+          "analogy": {
+            "type": "string",
+            "description": "Everyday comparison (I8)."
+          },
+          "effort": {
+            "type": "string"
+          },
+          "references": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "CIS / OWASP references."
+          }
+        },
+        "required": [
+          "ip",
+          "port",
+          "protocol",
+          "code",
+          "severity",
+          "points",
+          "title",
+          "explanation",
+          "steps",
+          "analogy",
+          "effort",
+          "references"
+        ]
+      },
+      "FixFirst": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/FindingText"
+          },
+          {
+            "$ref": "#/components/schemas/FixRow"
+          }
+        ],
+        "nullable": true,
+        "description": "The worst problem on the most dangerous device (same as the CLI), with its score preview from today's score. Null when there is nothing to fix."
+      },
+      "Device": {
+        "type": "object",
+        "properties": {
+          "ip": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string",
+            "description": "The user's name for it (I7), else hostname, vendor or device type."
+          },
+          "named_by_user": {
+            "type": "boolean"
+          },
+          "device_type": {
+            "type": "string"
+          },
+          "device_type_label": {
+            "type": "string"
+          },
+          "vendor": {
+            "type": "string",
+            "nullable": true
+          },
+          "hostname": {
+            "type": "string",
+            "nullable": true
+          },
+          "mac_masked": {
+            "type": "string",
+            "description": "Only the manufacturer part; never a full MAC.",
+            "nullable": true
+          },
+          "risk_points": {
+            "type": "integer"
+          },
+          "worst_severity": {
+            "type": "string",
+            "nullable": true
+          },
+          "findings": {
+            "type": "integer"
+          },
+          "open_ports": {
+            "type": "integer"
+          },
+          "unknown": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ip",
+          "name",
+          "named_by_user",
+          "device_type",
+          "device_type_label",
+          "vendor",
+          "hostname",
+          "mac_masked",
+          "risk_points",
+          "worst_severity",
+          "findings",
+          "open_ports",
+          "unknown"
+        ]
+      },
+      "Port": {
+        "type": "object",
+        "properties": {
+          "protocol": {
+            "type": "string"
+          },
+          "port": {
+            "type": "integer"
+          },
+          "service": {
+            "type": "string"
+          },
+          "product": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "protocol",
+          "port",
+          "service",
+          "product",
+          "version"
+        ]
+      },
+      "NewThings": {
+        "type": "object",
+        "properties": {
+          "nothing_new": {
+            "type": "boolean"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "new_devices": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
+          "new_ports": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          }
+        },
+        "required": [
+          "nothing_new",
+          "summary",
+          "new_devices",
+          "new_ports"
+        ],
+        "description": "New devices and newly opened ports in plain words (FR-13, I5).",
+        "nullable": true
+      },
+      "Home": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "file": {
+            "type": "string"
+          },
+          "scanned_at": {
+            "type": "integer",
+            "nullable": true
+          },
+          "score": {
+            "type": "integer",
+            "description": "Standard network score, 0-100."
+          },
+          "band": {
+            "$ref": "#/components/schemas/Band"
+          },
+          "most_dangerous_ip": {
+            "type": "string",
+            "nullable": true
+          },
+          "fix_first": {
+            "$ref": "#/components/schemas/FixFirst"
+          },
+          "next_fixes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FixRow"
+            },
+            "description": "The next three fixes."
+          },
+          "total_fixes": {
+            "type": "integer"
+          },
+          "devices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Device"
+            },
+            "description": "Worst first."
+          },
+          "alert": {
+            "$ref": "#/components/schemas/NewThings"
+          }
+        },
+        "required": [
+          "ok",
+          "file",
+          "scanned_at",
+          "score",
+          "band",
+          "most_dangerous_ip",
+          "fix_first",
+          "next_fixes",
+          "total_fixes",
+          "devices",
+          "alert"
+        ]
+      },
+      "DeviceDetail": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Device"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "ok": {
+                "type": "boolean"
+              },
+              "ports": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/Port"
+                }
+              },
+              "finding_list": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/FindingText"
+                },
+                "description": "Worst first."
+              }
+            },
+            "required": [
+              "ok",
+              "ports",
+              "finding_list"
+            ]
+          }
+        ]
+      },
+      "Why": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "ip": {
+            "type": "string"
+          },
+          "port": {
+            "type": "integer",
+            "nullable": true
+          },
+          "protocol": {
+            "type": "string",
+            "nullable": true
+          },
+          "severity": {
+            "type": "string"
+          },
+          "points": {
+            "type": "integer"
+          },
+          "rule": {
+            "type": "string",
+            "description": "The catalog rule in plain words."
+          },
+          "device": {
+            "type": "object"
+          },
+          "entries": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            },
+            "description": "The scan lines the rule looked at."
+          },
+          "checks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "ok": {
+                  "type": "boolean"
+                },
+                "text": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "ok",
+                "text"
+              ]
+            },
+            "description": "Each condition, with the scan's value."
+          }
+        },
+        "required": [
+          "code",
+          "ip",
+          "port",
+          "protocol",
+          "severity",
+          "points",
+          "rule",
+          "device",
+          "entries",
+          "checks"
+        ],
+        "description": "\"Why do we say this?\" (I4)."
+      },
+      "FindingDetail": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/FindingText"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "ok": {
+                "type": "boolean"
+              },
+              "why": {
+                "$ref": "#/components/schemas/Why"
+              },
+              "helper_card": {
+                "type": "object",
+                "properties": {
+                  "ip": {
+                    "type": "string"
+                  },
+                  "port": {
+                    "type": "integer",
+                    "nullable": true
+                  },
+                  "code": {
+                    "type": "string"
+                  },
+                  "severity": {
+                    "type": "string"
+                  },
+                  "plain": {
+                    "type": "object"
+                  },
+                  "technical": {
+                    "type": "object"
+                  },
+                  "share_text": {
+                    "type": "string",
+                    "description": "Plain text for the QR code."
+                  }
+                },
+                "required": [
+                  "ip",
+                  "port",
+                  "code",
+                  "severity",
+                  "plain",
+                  "technical",
+                  "share_text"
+                ],
+                "description": "I3."
+              }
+            },
+            "required": [
+              "ok",
+              "why",
+              "helper_card"
+            ]
+          }
+        ]
+      },
+      "HistoryScan": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "file": {
+            "type": "string"
+          },
+          "scanned_at": {
+            "type": "integer"
+          },
+          "score": {
+            "type": "integer"
+          },
+          "findings": {
+            "type": "integer"
+          },
+          "change": {
+            "type": "integer",
+            "description": "Score change since the scan before.",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "file",
+          "scanned_at",
+          "score",
+          "findings",
+          "change"
+        ]
+      },
+      "History": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "network": {
+            "type": "string",
+            "nullable": true
+          },
+          "scans": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HistoryScan"
+            }
+          },
+          "trend": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            }
+          },
+          "last_change": {
+            "type": "object",
+            "nullable": true,
+            "description": "Diff of the last two scans, with new_things."
+          },
+          "rechecks": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "ok",
+          "network",
+          "scans",
+          "trend",
+          "last_change",
+          "rechecks"
+        ]
+      },
+      "Receipt": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "receipt": {
+            "type": "object",
+            "description": "I2 proof receipt."
+          },
+          "check": {
+            "type": "object",
+            "properties": {
+              "fingerprint_ok": {
+                "type": "boolean"
+              },
+              "before": {
+                "type": "string"
+              },
+              "after": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "fingerprint_ok",
+              "before",
+              "after"
+            ]
+          },
+          "verdict": {
+            "$ref": "#/components/schemas/Bilingual"
+          }
+        },
+        "required": [
+          "ok",
+          "receipt",
+          "check",
+          "verdict"
+        ]
+      },
+      "Names": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "names": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "{ip: name}"
+          }
+        },
+        "required": [
+          "ok",
+          "names"
+        ]
+      },
+      "NameSet": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "ip": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string",
+            "description": "As stored: cleaned, max 40 chars."
+          }
+        },
+        "required": [
+          "ok",
+          "ip",
+          "name"
+        ]
+      },
+      "NameForgotten": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "forgotten": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ok",
+          "forgotten"
+        ]
+      },
+      "NameRequest": {
+        "type": "object",
+        "properties": {
+          "ip": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "network": {
+            "type": "string",
+            "description": "Optional: only on this network."
+          }
+        },
+        "required": [
+          "ip"
+        ]
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "screens",
+      "description": "One call per UI screen: Home, device, fix, history, proof receipt"
+    },
+    {
+      "name": "files",
+      "description": "The scan files the UI can open"
+    },
+    {
+      "name": "device names",
+      "description": "Names people give their devices (I7)"
+    },
+    {
+      "name": "server",
+      "description": "Health and this description"
+    }
+  ]
+}

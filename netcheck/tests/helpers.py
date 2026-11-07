@@ -1,5 +1,5 @@
-from netcheck.nmap_xml import parse_scan_bytes
-from netcheck.rules import analyze
+from netcheck.parse.nmap_xml import parse_scan_bytes
+from netcheck.analysis.rules import analyze
 
 
 def port(portid, name, proto="tcp", state="open", product="", version="", tunnel="", title=None, script=None):

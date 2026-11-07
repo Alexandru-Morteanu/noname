@@ -4,9 +4,9 @@ import os
 import unittest
 from unittest import mock
 
-from netcheck.devices import mask_mac
-from netcheck.nmap_xml import ScanFileError, parse_scan_bytes
-from netcheck.scope import ScopeError, build_allowlist, check_target, parse_network
+from netcheck.parse.devices import mask_mac
+from netcheck.parse.nmap_xml import ScanFileError, parse_scan_bytes
+from netcheck.scan.scope import ScopeError, build_allowlist, check_target, parse_network
 from tests.helpers import host, port, scan_xml
 
 
@@ -84,11 +84,33 @@ class GuardrailTest(unittest.TestCase):
 
     def test_allowlist_precedence(self):
         detected = parse_network("192.168.1.0/24")
-        with mock.patch.dict(os.environ, {"NETCHECK_ALLOWLIST": "10.1.0.0/24"}):
-            self.assertEqual([str(n) for n in build_allowlist([], detected)], ["10.1.0.0/24"])
-            self.assertEqual([str(n) for n in build_allowlist(["172.20.10.0/28"], detected)], ["172.20.10.0/28"])
+        lab = [parse_network("172.18.0.0/16")]
+        with mock.patch.dict(os.environ, {"NETCHECK_ALLOWLIST": "192.168.1.0/28"}):
+            self.assertEqual([str(n) for n in build_allowlist([], detected, lab)], ["192.168.1.0/28"])
+            self.assertEqual([str(n) for n in build_allowlist(["172.18.0.0/24"], detected, lab)], ["172.18.0.0/24"])
         with mock.patch.dict(os.environ, {}, clear=True):
-            self.assertEqual(build_allowlist([], detected), [detected])
+            self.assertEqual(build_allowlist([], detected, lab), [detected])
+
+    def test_allowlist_cannot_add_a_network_we_are_not_on(self):
+        detected = parse_network("172.20.10.0/28")
+        for entry in ("10.0.0.0/24", "192.168.1.0/24", "172.20.10.0/24"):  # venue-like, other team, wider
+            with self.assertRaises(ScopeError, msg=entry):
+                build_allowlist([entry], detected, [parse_network("172.17.0.0/16")])
+        with mock.patch.dict(os.environ, {"NETCHECK_ALLOWLIST": "10.0.0.0/24"}):
+            with self.assertRaises(ScopeError):
+                build_allowlist([], detected)
+
+    def test_loopback_refused(self):
+        with self.assertRaises(ScopeError):
+            check_target("127.0.0.1", [parse_network("10.0.0.0/8")])
+        with self.assertRaises(ScopeError):
+            build_allowlist(["127.0.0.0/8"], parse_network("172.20.10.0/28"))
+
+    def test_largest_target_is_a_slash_24(self):
+        allow = [parse_network("10.0.0.0/8")]
+        self.assertEqual(str(check_target("10.0.5.0/24", allow)), "10.0.5.0/24")
+        with self.assertRaises(ScopeError):
+            check_target("10.0.4.0/23", allow)
 
 
 class PrivacyTest(unittest.TestCase):

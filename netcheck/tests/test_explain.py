@@ -4,11 +4,11 @@ import re
 import unittest
 from pathlib import Path
 
-from netcheck.explain import LANGS, REFS, TEXTS, explain_all, explain_finding
-from netcheck.models import Finding
-from netcheck.nmap_xml import load_scan
+from netcheck.explain.explain import LANGS, REFS, TEXTS, explain_all, explain_finding
+from netcheck.core.models import Finding
+from netcheck.parse.nmap_xml import load_scan
 from netcheck.report import analysis_to_dict, first_fix, most_dangerous_host, render_analysis
-from netcheck.rules import CATALOG, analyze
+from netcheck.analysis.rules import CATALOG, analyze
 
 FIXTURES = Path(__file__).parent / "fixtures" / "validation"
 # a sentence ends with . ! ? followed by whitespace + capital/quote, or end of text
@@ -68,6 +68,58 @@ class CatalogTextTest(unittest.TestCase):
         a = analyze(load_scan(FIXTURES / "V1_home_basic.xml"))
         ex = explain_all(a, "ro")[("192.168.1.1", 80, "HTTP_ADMIN_CLEARTEXT")]
         self.assertIn("Router Login", ex.text)
+
+
+class ReferenceAccuracyTest(unittest.TestCase):
+    """D3: the OWASP IoT 2018 and CIS v8.1 names we cite must be the official ones.
+
+    Verified against owasp.org (IoT Top 10 2018) and csf.tools (CIS v8.1).
+    These guard against silently drifting back to wrong titles (e.g. OWASP I7 is
+    "Insecure Data Transfer and Storage", not "Insecure Data Transfer"; CIS 7 is
+    "Continuous Vulnerability Management").
+    """
+
+    # OWASP IoT Top 10 2018 - exact official names
+    OWASP_2018 = {
+        "I2": "Insecure Network Services",
+        "I3": "Insecure Ecosystem Interfaces",
+        "I5": "Use of Insecure or Outdated Components",
+        "I6": "Insufficient Privacy Protection",
+        "I7": "Insecure Data Transfer and Storage",
+        "I8": "Lack of Device Management",
+        "I9": "Insecure Default Settings",
+    }
+
+    def test_owasp_references_use_official_2018_names(self):
+        for code, refs in REFS.items():
+            for ref in refs:
+                if ref.startswith("OWASP IoT "):
+                    tag = ref[len("OWASP IoT "):]  # e.g. "I7 Insecure Data Transfer and Storage"
+                    num, name = tag.split(" ", 1)
+                    self.assertIn(num, self.OWASP_2018, f"{code}: unknown OWASP item {num}")
+                    self.assertEqual(name, self.OWASP_2018[num],
+                                     f"{code}: OWASP {num} name is not the official 2018 title")
+
+    def test_no_legacy_owasp_2014_wording(self):
+        # the 2014 list had "Insecure Network Services" as I3 and different I-names;
+        # a bare "Insecure Data Transfer" (no "and Storage") is the giveaway of a stale ref
+        for code, refs in REFS.items():
+            for ref in refs:
+                self.assertNotRegex(ref, r"Insecure Data Transfer$", f"{code}: stale OWASP I7 wording")
+
+    def test_cis_control_level_names_are_current(self):
+        joined = " | ".join(r for refs in REFS.values() for r in refs)
+        # control-level names we cite must match CIS v8.1 exactly
+        if "Access Control" in joined:
+            self.assertIn("Access Control Management", joined)
+        if "Vulnerability Management" in joined:
+            self.assertIn("Continuous Vulnerability Management", joined)
+        if "Network Infrastructure" in joined:
+            self.assertIn("Network Infrastructure Management", joined)
+        # and the old bare forms must be gone
+        self.assertNotRegex(joined, r"CIS 6 Access Control(?!\sManagement)")
+        self.assertNotRegex(joined, r"CIS 7 Vulnerability Management")
+        self.assertNotRegex(joined, r"CIS 12 Network Infrastructure(?!\sManagement)")
 
 
 class FirstFixTest(unittest.TestCase):

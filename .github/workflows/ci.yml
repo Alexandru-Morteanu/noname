@@ -1,0 +1,56 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: tests (${{ matrix.os }}, Python ${{ matrix.python }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        python: ["3.12"]
+        include:
+          - os: ubuntu-latest
+            python: "3.9"   # oldest version we support
+    defaults:
+      run:
+        shell: bash
+        working-directory: netcheck
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Unit tests
+        run: python -m unittest discover -s tests -t . -v
+      - name: Validation Set (24/24 rows, 8/8 scores)
+        run: python -m netcheck validate tests/fixtures/validation
+      - name: Mutation fuzzer (A12, each variant has a known answer)
+        run: python -I ../tools/mutate_check.py
+      - name: Determinism (two exports are byte-identical)
+        run: |
+          python -m netcheck export tests/fixtures/validation -o "$RUNNER_TEMP/run1"
+          python -m netcheck export tests/fixtures/validation -o "$RUNNER_TEMP/run2"
+          cmp "$RUNNER_TEMP/run1/findings.csv" "$RUNNER_TEMP/run2/findings.csv"
+          cmp "$RUNNER_TEMP/run1/scores.csv" "$RUNNER_TEMP/run2/scores.csv"
+
+  secrets:
+    name: gitleaks
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read   # the action lists the PR's commits on pull_request events
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # scan the whole history, not just the last commit
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
