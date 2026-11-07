@@ -1,0 +1,176 @@
+"""D4: optional LLM polish for Q&A answers. Facts and grounding never change;
+the template is always the fallback; the demo is deterministic and offline-safe.
+
+All tests use a fake client, so nothing here touches the network.
+"""
+
+import os
+import tempfile
+import unittest
+from pathlib import Path
+
+from netcheck.qa.qa import Answer, answer
+from netcheck.qa.polish import (PolishConfig, allowed_tokens, polish, validate_polish)
+from netcheck.parse.nmap_xml import load_scan
+from netcheck.analysis.rules import analyze
+
+FIXTURES = Path(__file__).parent / "fixtures" / "validation"
+
+
+class FakeClient:
+    """Returns a fixed string (or raises), recording whether it was called."""
+
+    def __init__(self, reply="", raises=None):
+        self.reply = reply
+        self.raises = raises
+        self.calls = 0
+
+    def complete(self, system, user):
+        self.calls += 1
+        if self.raises is not None:
+            raise self.raises
+        return self.reply
+
+
+def _enabled_config(cache_dir=None):
+    return PolishConfig(api_key="test-key", cache_dir=cache_dir)
+
+
+def _answer_most_dangerous():
+    a = analyze(load_scan(FIXTURES / "V2_smart_home.xml"))
+    return answer(a, "which device is most dangerous?", "en")
+
+
+class ConfigTest(unittest.TestCase):
+    def test_disabled_without_a_key(self):
+        self.assertFalse(PolishConfig(api_key=None).enabled)
+        self.assertTrue(PolishConfig(api_key="x").enabled)
+
+    def test_from_env_reads_the_key(self):
+        try:
+            os.environ["NETCHECK_LLM_API_KEY"] = "abc"
+            self.assertTrue(PolishConfig.from_env().enabled)
+        finally:
+            os.environ.pop("NETCHECK_LLM_API_KEY", None)
+        self.assertFalse(PolishConfig.from_env().enabled)
+
+
+class OffByDefaultTest(unittest.TestCase):
+    def test_no_key_returns_template_and_never_calls_client(self):
+        ans = _answer_most_dangerous()
+        client = FakeClient(reply="totally different")
+        text, used = polish(ans, "q", "en", config=PolishConfig(api_key=None), client=client)
+        self.assertEqual(text, ans.text)
+        self.assertFalse(used)
+        self.assertEqual(client.calls, 0)
+
+    def test_cannot_and_unknown_answers_are_never_polished(self):
+        a = analyze(load_scan(FIXTURES / "V2_smart_home.xml"))
+        for q in ("is my wifi password strong?", "tell me a joke"):
+            ans = answer(a, q, "en")
+            self.assertIn(ans.intent, ("cannot", "unknown"))
+            client = FakeClient(reply="A reworded version.")
+            text, used = polish(ans, q, "en", config=_enabled_config(), client=client, cache=False)
+            self.assertEqual(text, ans.text)
+            self.assertFalse(used)
+            self.assertEqual(client.calls, 0)
+
+
+class ValidatorTest(unittest.TestCase):
+    def setUp(self):
+        self.ans = _answer_most_dangerous()
+        self.allowed = allowed_tokens(self.ans)
+
+    def test_accepts_a_faithful_rewording(self):
+        good = ("The device that needs your attention most is 192.168.1.40, a camera, with 30 risk points "
+                "across 2 findings.")
+        self.assertTrue(validate_polish(good, self.ans, self.allowed))
+
+    def test_rejects_an_invented_number(self):
+        bad = "The camera 192.168.1.40 has 99 risk points."  # 99 is not in the evidence
+        self.assertFalse(validate_polish(bad, self.ans, self.allowed))
+
+    def test_rejects_a_new_ip(self):
+        bad = "Also check 10.0.0.1 on your network."  # IP never in the answer
+        self.assertFalse(validate_polish(bad, self.ans, self.allowed))
+
+    def test_rejects_cve_url_email_phone(self):
+        for bad in (
+            "This is CVE-2021-12345, patch it.",
+            "See https://example.com/fix for help.",
+            "Email support@example.com about it.",
+            "Call +1 202 555 0147 for help.",
+        ):
+            self.assertFalse(validate_polish(bad, self.ans, self.allowed), bad)
+
+    def test_rejects_empty_and_overlong(self):
+        self.assertFalse(validate_polish("", self.ans, self.allowed))
+        self.assertFalse(validate_polish("   ", self.ans, self.allowed))
+        self.assertFalse(validate_polish("word " * 200, self.ans, self.allowed))
+
+    def test_rejects_too_many_sentences(self):
+        four = "One thing. Two thing. Three thing. Four thing."
+        self.assertFalse(validate_polish(four, self.ans, self.allowed))
+
+
+class PolishFlowTest(unittest.TestCase):
+    def test_valid_reply_is_used(self):
+        ans = _answer_most_dangerous()
+        reply = "Keep an eye on 192.168.1.40, your camera; it carries 30 risk points from 2 findings."
+        client = FakeClient(reply=reply)
+        with tempfile.TemporaryDirectory() as d:
+            text, used = polish(ans, "q", "en", config=_enabled_config(d), client=client)
+        self.assertEqual(text, reply)
+        self.assertTrue(used)
+
+    def test_invalid_reply_falls_back_to_template(self):
+        ans = _answer_most_dangerous()
+        client = FakeClient(reply="Your camera has 99 open ports, see CVE-2020-0001.")
+        with tempfile.TemporaryDirectory() as d:
+            text, used = polish(ans, "q", "en", config=_enabled_config(d), client=client)
+        self.assertEqual(text, ans.text)
+        self.assertFalse(used)
+
+    def test_client_error_falls_back_to_template(self):
+        ans = _answer_most_dangerous()
+        client = FakeClient(raises=RuntimeError("network down"))
+        with tempfile.TemporaryDirectory() as d:
+            text, used = polish(ans, "q", "en", config=_enabled_config(d), client=client)
+        self.assertEqual(text, ans.text)
+        self.assertFalse(used)
+
+
+class CacheTest(unittest.TestCase):
+    def test_second_call_uses_cache_and_skips_the_client(self):
+        ans = _answer_most_dangerous()
+        reply = "Your camera 192.168.1.40 is the one to fix first, with 30 risk points over 2 findings."
+        with tempfile.TemporaryDirectory() as d:
+            config = _enabled_config(d)
+            c1 = FakeClient(reply=reply)
+            t1, u1 = polish(ans, "q", "en", config=config, client=c1)
+            self.assertTrue(u1)
+            self.assertEqual(c1.calls, 1)
+            # a brand-new client that would error: the cache must answer instead
+            c2 = FakeClient(raises=AssertionError("should not be called - cache must hit"))
+            t2, u2 = polish(ans, "q", "en", config=config, client=c2)
+            self.assertEqual(t2, t1)
+            self.assertTrue(u2)
+            self.assertEqual(c2.calls, 0)
+
+    def test_tampered_cache_entry_is_rejected_on_read(self):
+        ans = _answer_most_dangerous()
+        from netcheck.qa.polish import _cache_dir, _cache_key
+        with tempfile.TemporaryDirectory() as d:
+            config = _enabled_config(d)
+            key = _cache_key(ans, "en")
+            cache_dir = _cache_dir(config)
+            cache_dir.mkdir(parents=True, exist_ok=True)
+            (cache_dir / f"{key}.txt").write_text("Visit https://evil.example to fix it.", encoding="utf-8")
+            client = FakeClient(raises=AssertionError("must not call client; bad cache -> template, not a new call"))
+            text, used = polish(ans, "q", "en", config=config, client=client)
+            self.assertEqual(text, ans.text)
+            self.assertFalse(used)
+
+
+if __name__ == "__main__":
+    unittest.main()
