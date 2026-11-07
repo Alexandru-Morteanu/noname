@@ -712,7 +712,21 @@ def build_parser() -> argparse.ArgumentParser:
     return ap
 
 
+def _force_utf8_output() -> None:
+    """Romanian text (ș, ț, ă, â, î) must print on any console, including a Windows
+    code page like cp1251 that cannot encode it (NFR-09). Reconfigure stdout/stderr
+    to UTF-8 when possible; ignore if the stream does not support it."""
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if reconfigure is not None:
+            try:
+                reconfigure(encoding="utf-8")
+            except (ValueError, OSError):
+                pass
+
+
 def main(argv=None) -> int:
+    _force_utf8_output()
     # Load a local, git-ignored .env (if any) before anything reads the environment.
     # Real environment variables always win; a missing/bad .env is ignored.
     load_dotenv()
