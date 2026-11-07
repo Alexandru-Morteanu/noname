@@ -24,6 +24,7 @@ run once per clone, from the repository root: `git config core.hooksPath tools/g
 |---|---|---|
 | `netcheck detect` | FR-01 | Active interface, own IP, subnet, gateway — no input needed |
 | `netcheck scan [TARGET] [--allow CIDR] --confirm` | FR-02, FR-03, FR-04 | Guarded live scan; without `--confirm` it is a dry run |
+| `netcheck recheck IP --confirm [--json]` | innovation | "I fixed it": scans **one** device again through the same guardrail and compares it with that device in the last full scan: resolved / still open / new. Stored apart (`$NETCHECK_HOME/rechecks`), so the network score, trend and alerts never change. A device that does not answer is never marked resolved. |
 | `netcheck analyze FILE [--lang ro] [--json]` | FR-03, FR-05–FR-09 | Offline analysis: score, most dangerous device + what to do first, devices (masked MAC, vendor, hostname, type guess), ports, findings with evidence, plain explanation and 1–5 fix steps |
 | `netcheck export FOLDER\|FILE -o OUT` | FR-15 | `findings.csv` + `scores.csv` for every `*.xml` in the folder (hidden files skipped), or for one file (live re-run) |
 | `netcheck validate FOLDER` | — | Compares the folder with its `expected_findings.csv` / `expected_scores.csv` |
@@ -34,7 +35,6 @@ run once per clone, from the repository root: `git config core.hooksPath tools/g
 | `netcheck sanitize RAW.xml CLEAN.xml` | NFR-02, NFR-10 | Copy of a lab scan with MACs (only the manufacturer part kept) and hostnames (device-1, …) masked; checks the findings and score are unchanged; never overwrites |
 | `netcheck ask "QUESTION" FILE [--lang ro] [--json]` | FR-12 | Grounded Q&A over one scan: answers from the scan only (most dangerous device, first fix, score, a device or port, the findings) and says plainly when the scan cannot answer. Deterministic, no LLM needed |
 | `netcheck report FILE [-o OUT.html] [--lang ro]` | FR-14 | One-page, self-contained HTML report (score, devices, findings, fixes) a user can open and Print → Save as PDF for their IT supplier |
-| `netcheck recheck IP --confirm [--allow CIDR]` | Innovation | Rescans one device as a `/32` through the same guardrail and compares it with that device in the last full scan ("Resolved ✓" / "still open"); stored as a device-only record that never changes the network score, trend or alerts |
 | `netcheck inventory FOLDER\|FILE` | dev aid | Lists every distinct service / state / product / version / page title across the scan files (used to spot new services before writing a rule) |
 
 `--lang ro` (or `NETCHECK_LANG=ro`) switches explanations, fixes and labels to Romanian. `analyze --json`
@@ -92,6 +92,20 @@ needed; if one is added later, this text stays the fallback.
 Stored only in `~/.netcheck/history/` as one JSON file per scan, owner-only permissions, MACs
 masked, the same file is stored once. Scans are grouped by the range in the nmap command line
 (`--network` to override) and devices are matched by IP address, because phones randomise MACs.
+
+**One history per dataset.** The Validation Set and the Test Set all use `192.168.1.0/24`, so in
+one shared history they would be paired by subnet and show fake differences and alerts. Give each
+dataset its own folder and pick before/after pairs explicitly:
+
+```bash
+export NETCHECK_HOME=~/.netcheck-lab          # our hotspot lab (scan, recheck, history)
+NETCHECK_HOME=~/.netcheck-validation python3 -m netcheck history add V6a_before.xml V6b_after.xml --network validation-home
+NETCHECK_HOME=~/.netcheck-validation python3 -m netcheck history diff 1 2 --network validation-home
+```
+
+`netcheck export` never writes any history, so a Test Set run cannot change the lab demo.
+`netcheck recheck` results are stored apart (`$NETCHECK_HOME/rechecks`) and never change a
+network's score, trend or alerts. The live demo commands are in `docs/demo-cheatsheet.md`.
 
 ## Safety of scan files (NFR-03)
 

@@ -39,6 +39,11 @@ def scans_dir() -> Path:
     return netcheck_home() / "scans"
 
 
+def rechecks_dir() -> Path:
+    """Device-only rechecks live apart, so they never change a network's score, trend or alerts."""
+    return netcheck_home() / "rechecks"
+
+
 def file_sha256(path: Path) -> str:
     h = hashlib.sha256()
     with Path(path).open("rb") as fh:
@@ -117,7 +122,7 @@ def _order(rec: dict):
     return (rec.get("scanned_at", 0), rec.get("imported_at", 0), rec.get("id", ""))
 
 
-def load_all(network: Optional[str] = None, include_device_only: bool = False) -> List[dict]:
+def load_all(network: Optional[str] = None) -> List[dict]:
     d = history_dir()
     if not d.is_dir():
         return []
@@ -128,8 +133,6 @@ def load_all(network: Optional[str] = None, include_device_only: bool = False) -
         except (OSError, ValueError):
             continue  # skip damaged entries, never crash
         if isinstance(rec, dict) and rec.get("schema") == SCHEMA:
-            if not include_device_only and rec.get("device_only"):
-                continue  # device-only recheck records never join network diffs/trends/alerts
             if network is None or rec.get("network") == network:
                 records.append(rec)
     return sorted(records, key=_order)
@@ -176,6 +179,8 @@ def clear_history() -> int:
     """
     removed = 0
     targets = list(history_dir().glob("*.json")) + list(history_dir().glob("*.tmp")) if history_dir().is_dir() else []
+    if rechecks_dir().is_dir():
+        targets += list(rechecks_dir().glob("*.json")) + list(rechecks_dir().glob("*.tmp"))
     if scans_dir().is_dir():
         targets += list(scans_dir().glob("scan_*.xml"))
     for p in targets:
@@ -246,94 +251,68 @@ def _fsort(f: dict):
     return (ip_sort_key(f["ip"]), f["port"] is None, f["port"] or 0, f["code"])
 
 
-@dataclass
-class RecheckResult:
-    """Innovation ('I fixed it, with proof'): one device rescanned and compared with the
-    same device in an earlier full scan. It is advisory only - it never changes the
-    network score, the trend or the alerts, and never makes other devices look removed."""
-    ip: str
-    before: Optional[dict]          # the device snapshot in the baseline, or None (new device)
-    after: dict                     # the device snapshot now
-    resolved: List[dict] = field(default_factory=list)   # findings gone on this device
-    still_open: List[dict] = field(default_factory=list)  # findings still present
-    new_findings: List[dict] = field(default_factory=list)
-    baseline_id: Optional[str] = None
-
-    def as_dict(self) -> dict:
-        return {
-            "ip": self.ip,
-            "baseline_id": self.baseline_id,
-            "resolved": self.resolved,
-            "still_open": self.still_open,
-            "new_findings": self.new_findings,
-            "before": self.before,
-            "after": self.after,
-        }
+def last_scan_with(ip: str, network: Optional[str] = None) -> Optional[dict]:
+    """The most recent full scan in the history that saw this device."""
+    for rec in reversed(load_all(network)):
+        if any(h["ip"] == ip for h in rec["hosts"]):
+            return rec
+    return None
 
 
-def _host_of(record: dict, ip: str) -> Optional[dict]:
-    return next((h for h in record.get("hosts", []) if h["ip"] == ip), None)
+def recheck_record(analysis: Analysis, sha256: str, ip: str, base: dict) -> dict:
+    """One device scanned again after a fix, compared with that device in `base` (a full scan).
 
-
-def _findings_of(record: dict, ip: str) -> List[dict]:
-    return [f for f in record.get("findings", []) if f["ip"] == ip]
-
-
-def recheck_against(ip: str, device_analysis: Analysis, baseline: Optional[dict]) -> RecheckResult:
-    """Compare one freshly scanned device with the same IP in an earlier full scan.
-
-    `device_analysis` is the analysis of a /32 rescan (one host). The network score of
-    that tiny scan is meaningless here and deliberately ignored.
+    If the device did not answer, nothing is marked resolved: its earlier findings are
+    "unconfirmed", because a switched-off device proves nothing.
     """
-    after_host = next((h for h in device_analysis.scan.hosts if h.ip == ip), None)
-    after_snapshot = {
-        "ip": ip,
-        "open_ports": [] if after_host is None else [
-            {"protocol": p.protocol, "port": p.portid, "service": p.service.name}
-            for p in sorted(after_host.open_ports, key=lambda p: (p.protocol, p.portid))
-        ],
-    }
-    now = {(f.ip, f.port, f.code): {"ip": f.ip, "port": f.port, "code": f.code,
-                                    "severity": f.severity, "points": f.points}
-           for f in device_analysis.findings_for(ip)}
-
-    before_host = _host_of(baseline, ip) if baseline else None
-    before = {_fkey(f): f for f in (_findings_of(baseline, ip) if baseline else [])}
-
-    resolved = sorted((f for k, f in before.items() if k not in now), key=_fsort)
-    still_open = sorted((f for k, f in now.items() if k in before), key=_fsort)
-    new_findings = sorted((f for k, f in now.items() if k not in before), key=_fsort)
-    return RecheckResult(
-        ip=ip, before=before_host, after=after_snapshot,
-        resolved=resolved, still_open=still_open, new_findings=new_findings,
-        baseline_id=baseline["id"] if baseline else None,
-    )
-
-
-def latest_full_scan(network: Optional[str] = None) -> Optional[dict]:
-    """The most recent full-network scan (device-only recheck records are excluded by load_all)."""
-    full = load_all(network)
-    return full[-1] if full else None
-
-
-def save_recheck(result: RecheckResult, network: str) -> dict:
-    """Store a device-only record. It is tagged so it never participates in network
-    diffs, trends or alerts (load_all keeps it, callers filter on `device_only`)."""
-    scanned_at = int(time.time())
-    record = {
+    snap = snapshot(analysis, sha256, network=base["network"])
+    host = next((h for h in snap["hosts"] if h["ip"] == ip), None)
+    now = [f for f in snap["findings"] if f["ip"] == ip]
+    before = [f for f in base["findings"] if f["ip"] == ip]
+    now_keys = {_fkey(f) for f in now}
+    before_keys = {_fkey(f) for f in before}
+    return {
         "schema": SCHEMA,
-        "id": f"{time.strftime('%Y%m%d-%H%M%S', time.localtime(scanned_at))}-recheck-{result.ip.replace('.', '-')}",
-        "network": network,
-        "device_only": True,
-        "ip": result.ip,
-        "scanned_at": scanned_at,
-        "imported_at": scanned_at,
-        "baseline_id": result.baseline_id,
-        "recheck": result.as_dict(),
+        "kind": "recheck",
+        "id": f"recheck-{snap['id']}",
+        "ip": ip,
+        "network": base["network"],
+        "of": base["id"],
+        "of_scanned_at": base["scanned_at"],
+        "file": snap["file"],
+        "sha256": sha256,
+        "scanned_at": snap["scanned_at"],
+        "imported_at": snap["imported_at"],
+        "reachable": host is not None,
+        "host": host,
+        "findings": sorted(now, key=_fsort),
+        "resolved": sorted((f for f in before if _fkey(f) not in now_keys), key=_fsort) if host else [],
+        "still_open": sorted((f for f in now if _fkey(f) in before_keys), key=_fsort),
+        "new_findings": sorted((f for f in now if _fkey(f) not in before_keys), key=_fsort),
+        "unconfirmed": [] if host else sorted(before, key=_fsort),
     }
+
+
+def add_recheck(record: dict) -> dict:
     _private_dir(netcheck_home())
-    _write_json(_private_dir(history_dir()) / f"{record['id']}.json", record)
+    _write_json(_private_dir(rechecks_dir()) / f"{record['id']}.json", record)
     return record
+
+
+def load_rechecks(ip: Optional[str] = None) -> List[dict]:
+    d = rechecks_dir()
+    if not d.is_dir():
+        return []
+    records = []
+    for p in d.glob("*.json"):
+        try:
+            rec = json.loads(p.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if isinstance(rec, dict) and rec.get("schema") == SCHEMA and rec.get("kind") == "recheck":
+            if ip is None or rec.get("ip") == ip:
+                records.append(rec)
+    return sorted(records, key=_order)
 
 
 def diff(old: dict, new: dict) -> Diff:

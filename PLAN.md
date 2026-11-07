@@ -32,7 +32,7 @@ We continue from Alexandru's repo `github.com/Alexandru-Morteanu/noname` (packag
 > **Dextar is building these now on branch `feature/qa-report-recheck`. Do not start them elsewhere:**
 > - **FR-12** grounded Q&A assistant → new `qa/` sub-package + `netcheck ask` command.
 > - **FR-14** one-page HTML report → `report/` + `netcheck report` command (print-to-PDF friendly).
-> - **Innovation** `netcheck recheck <ip> --confirm` (CLI side of "I fixed it, with proof") — device-only history record.
+> - ~~**Innovation** `netcheck recheck <ip> --confirm`~~ — **already built by Vlad (A5, PR #9, merged)**: device-only history record, `--json` for the UI. Do not rebuild it; call `history.recheck_record` / `load_rechecks` or `recheck --json`.
 > - *(dev aid)* `netcheck inventory FOLDER` to list services/states/versions/titles.
 >
 > **Still free for C / the UI owner: the whole `web/` sub-package (FR-11).** The UI is NOT being built here.
@@ -87,9 +87,9 @@ Rule for everything below: **nobody verifies their own work alone.** Every PR is
 | A2 | Install gitleaks on the demo laptop; `gitleaks detect` on the repo | clean result, command in the cheat sheet | C runs it once |
 | A3 | (`netcheck sanitize` is built, with tests.) Before/after pair: `lab_before.xml` → stop Redis, fake telnet, fake FTP → `lab_after.xml`; `netcheck sanitize`; commit both into `tests/fixtures/lab/` | `netcheck diff` shows exactly those findings resolved and the expected score rise | B recomputes the expected score by hand first; C greps the committed files for full MAC addresses |
 | A4 | (`--exclude <own IP>` is built, with tests.) Time the real scan (`-v --stats-every 10s`), then tune: `--host-timeout` ≈ 300 s (never shorter than the slowest host measured) and `-T4` if it helps | a /24 hotspot scan < 5 min (NFR-07), no host silently dropped | B compares the dry-run command flag by flag with the standard files' `args` |
-| A5 | `netcheck recheck <ip> --confirm` (innovation, CLI side): scans one device as a `/32` through the same guardrail, compares it with **that device** in the last full scan, prints "Resolved ✓" / "still open"; stored as a **device-only record** that never changes the network score, trend or alerts | unit test: a recheck never makes other devices look removed | B reviews the PR |
-| A6 | History hygiene: one `NETCHECK_HOME` per dataset (lab demo, Validation Set, Test Set), before/after pairs chosen explicitly (`history diff A B`, `--network <name>`); `export` never writes history (already true) | documented in the README and the cheat sheet | C follows it on Windows |
-| A7 | Demo cheat sheet `docs/demo-cheatsheet.md` for the 7 live checks | every command copy-pasteable | C runs every command word for word |
+| A5 | (Built, with tests.) `netcheck recheck <ip> --confirm` (innovation, CLI side): scans one device as a `/32` through the same guardrail, compares it with **that device** in the last full scan, prints "Resolved ✓" / "still open"; stored as a **device-only record** that never changes the network score, trend or alerts | unit test: a recheck never makes other devices look removed | B reviews the PR |
+| A6 | (Done: README + `docs/demo-cheatsheet.md`.) History hygiene: one `NETCHECK_HOME` per dataset (lab demo, Validation Set, Test Set), before/after pairs chosen explicitly (`history diff A B`, `--network <name>`); `export` never writes history (already true) | documented in the README and the cheat sheet | C follows it on Windows |
+| A7 | (Written; UI command and lab fixture path to be filled in.) Demo cheat sheet `docs/demo-cheatsheet.md` for the 7 live checks | every command copy-pasteable | C runs every command word for word |
 | A8 | Venue subnet for the guardrail demo, read from a phone's Wi-Fi details (the scanner never joins the venue Wi-Fi) | written in the cheat sheet | — |
 | A9 | Release: tag `final` **and** a GitHub Release; jury access to the private repo as the organizers say (question 21) | done before H22 | B checks the tag is the uploaded commit |
 | A10 | *Stretch:* refuse live scans when the Wi-Fi name does not start with `RSH-` | — | — |
@@ -174,7 +174,7 @@ Rule for everything below: **nobody verifies their own work alone.** Every PR is
 | Deliverable: pitch (≥ 2 speakers) | ❌ | §15.3, sections assigned at H12 |
 | Deliverable: tagged release `final` by H22 | ❌ | A9 |
 | Deliverable: signed rules of engagement | ❌ | everyone, hour 0 |
-| Innovation (10%) | 🟡 | "one fix at a time, with proof": `netcheck recheck` **in progress (Dextar)** + UI "I fixed it" → C3 |
+| Innovation (10%) | 🟡 | "one fix at a time, with proof": `netcheck recheck` ✅ (Vlad, PR #9) + UI "I fixed it" → C3 |
 | Bonus: CIS / OWASP mapping | 🟡 | references in `explain.py`; verify → C5 |
 | Bonus: measured before/after | ❌ | A3 numbers into the pitch |
 | Bonus: Romanian tested with a non-technical person | ❌ | C5 |
@@ -338,11 +338,11 @@ tools/git-hooks/pre-commit     gitleaks on staged changes
 | `netcheck validate FOLDER` | Compare with `expected_findings.csv` / `expected_scores.csv` | user |
 | `netcheck diff OLD.xml NEW.xml` | What changed between two files (nothing stored) | user |
 | `netcheck history add\|list\|diff\|clear` | FR-10/13, NFR-02: local history, diff, alerts, delete my history | user |
-| `netcheck recheck IP --confirm` | Innovation: one device, device-only history record (in progress, Dextar) | nmap child under `sudo` |
+| `netcheck recheck IP [--network N] [--json] --confirm` | Innovation: one device, device-only record in `$NETCHECK_HOME/rechecks` (**built by Vlad, PR #9**) | nmap child under `sudo` |
 | `netcheck ask "question" FILE` | FR-12: grounded Q&A, deterministic first, optional LLM (in progress, Dextar) | user |
 | `netcheck report FILE -o OUT.html` | FR-14: one-page HTML report, print-to-PDF (in progress, Dextar) | user |
 | `netcheck inventory FOLDER` | dev aid: services, states, versions, titles (in progress, Dextar) | user |
-| *planned:* `netcheck sanitize IN OUT` | A3: mask MACs and hostnames in a copy | user |
+| `netcheck sanitize IN OUT` | A3: mask MACs and hostnames in a copy (built, PR #6) | user |
 | *planned:* `netcheck serve` | C1: the UI on `127.0.0.1` | user |
 
 `export` reads `*.xml` (case-insensitive) in sorted order; `--pattern` adapts it at hour 20 **without code changes**.

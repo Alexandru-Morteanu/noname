@@ -60,6 +60,22 @@ STRINGS = {
                    "ro": "Aceasta este prima scanare a acestei rețele în istoric - încă nu avem cu ce compara."},
     "history": {"en": "HISTORY", "ro": "ISTORIC"},
     "history_empty": {"en": "History is empty.", "ro": "Istoricul este gol."},
+    # recheck: one device again, after a fix
+    "recheck": {"en": "RECHECK {ip} - compared with the scan of {when}",
+                "ro": "VERIFICARE {ip} - comparat cu scanarea din {when}"},
+    "recheck_resolved": {"en": "Resolved", "ro": "Rezolvat"},
+    "recheck_still_open": {"en": "Still open", "ro": "Încă deschis"},
+    "recheck_new": {"en": "New since that scan", "ro": "Nou față de acea scanare"},
+    "recheck_all_clear": {"en": "This device has no findings left.", "ro": "Acest dispozitiv nu mai are nicio problemă."},
+    "recheck_unreachable": {
+        "en": "The device did not answer, so nothing can be confirmed as fixed. Is it switched on and on the hotspot?",
+        "ro": "Dispozitivul nu a răspuns, deci nu putem confirma nicio reparație. Este pornit și conectat la hotspot?"},
+    "recheck_note": {
+        "en": "A recheck looks at this one device only; the network score and its history stay as they were.",
+        "ro": "O verificare privește doar acest dispozitiv; scorul rețelei și istoricul ei rămân neschimbate."},
+    "recheck_no_base": {
+        "en": "There is no earlier scan of {ip} in the history, so there is nothing to compare with. Run a full scan first: netcheck scan --confirm",
+        "ro": "Nu există o scanare anterioară a lui {ip} în istoric, deci nu avem cu ce compara. Fă întâi o scanare completă: netcheck scan --confirm"},
 }
 
 
