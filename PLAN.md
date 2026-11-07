@@ -51,9 +51,9 @@ Zero dependencies, Python 3.9+. Setup: `pip install -e .` inside `netcheck/`.
 **Everyone, first hour:** run `python3 -m netcheck validate tests/fixtures/validation` and `python3 -m unittest discover -s tests -t .` on your own OS. Must say 24/24, 8/8.
 
 **A: Vlad (Linux, scanner, safety, repo)**
-1. Repo hygiene: delete `.DS_Store` and the duplicate Validation files at the repo root, add `.DS_Store` to `.gitignore`, add PLAN.md + CLAUDE.md.
-2. CI (GitHub Actions, Linux/macOS/Windows: unittest + validate) and gitleaks (pre-commit + CI).
-3. Guardrail tightening: refuse loopback (`127/8`), cap at /24 instead of 1024 addresses, two-networks gate (§8.1), test that `subprocess` is never called on refusal.
+1. ~~Repo hygiene: delete `.DS_Store` and the duplicate Validation files at the repo root, add `.DS_Store` to `.gitignore`, add PLAN.md + CLAUDE.md.~~ Done.
+2. ~~CI (GitHub Actions, Linux/macOS/Windows: unittest + validate) and gitleaks (pre-commit + CI).~~ Done: `.github/workflows/ci.yml` (also a determinism check), `tools/git-hooks/pre-commit`.
+3. ~~Guardrail tightening: refuse loopback (`127/8`), cap at /24 instead of 1024 addresses, two-networks gate (§8.1), test that `subprocess` is never called on refusal.~~ Done, plus two holes found in review: (a) Linux detection took the first default route, so on venue Wi-Fi + hotspot the default allowlist could be the venue network; now any second real network refuses the scan unless `--interface` names the hotspot, and nmap is pinned with `-e`. (b) `--allow` / `NETCHECK_ALLOWLIST` could add any private range (e.g. the venue's 10.x); now they can only narrow the detected subnet or pick a local Docker lab network.
 4. Scanner: two phases (ARP discovery, then live hosts only), `-e <iface>`, `--host-timeout`; time a real hotspot scan (NFR-07).
 5. `netcheck sanitize` for lab fixtures; lab captures + before/after pair into `tests/fixtures/lab/`.
 6. Demo cheat sheet for the 7 live checks.
