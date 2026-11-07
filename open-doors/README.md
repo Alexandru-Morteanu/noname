@@ -1,0 +1,55 @@
+# Open Doors
+
+*Close the doors for a safe house.* The web UI (FR-11, FR-14) for **netcheck**, R Systems Hackathon 2026.
+
+Your network is a house, every open service is a door, and the bulb shows the score. Everything on
+screen comes from netcheck itself: each API route runs `python3 -m netcheck … --json` on this laptop,
+so the UI never computes a score or invents a finding.
+
+## Run
+
+```bash
+cd open-doors
+npm install          # once
+npm run dev          # http://127.0.0.1:3000 (localhost only)
+```
+
+Smoke test (server running, read-only): `npm run smoke` checks the 8 Validation Set scores, validate
+24/24 + 8/8, the V6a → V6b before/after, path traversal and scan-input refusals.
+
+Production build: `npm run build && npm start`. Requires Node 20+ and Python 3.9+; live scans also need `nmap`.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `NETCHECK_DIR` | `../netcheck` | the netcheck package folder |
+| `PYTHON` | `python3` | interpreter used for `-m netcheck` |
+| `NETCHECK_HOME` | `~/.netcheck` | history, live scans, uploads, exports (passed to netcheck) |
+| `PORT` | `3000` | dev server port |
+
+## Screens → netcheck
+
+| Screen | What it shows | netcheck |
+|---|---|---|
+| **Casa** (Home) | house with one door per finding, score + traffic light, most dangerous device, what to fix first, last before/after | `analyze --json`, `history diff --json` |
+| **Camere** (Rooms) | devices: IP, masked MAC, vendor, hostname, type guess, open ports | `analyze --json` (FR-03/04) |
+| **Uși** (Doors) | findings in risk order: evidence, plain explanation, 1–5 steps (tick list, local only) | `analyze --json` (FR-06/07/08) |
+| **Istoric** (History) | score trend, compare two stored scans or two files, alerts, add / clear history | `history list/diff/add/clear`, `diff --json` (FR-10/13, NFR-02) |
+| **Scanare** (Scan) | detected network, guardrail dry run (REFUSED demo), confirmed live scan | `detect --json`, `scan [--allow] [--confirm]` (FR-01/02/04) |
+| **Rezultate** (Results) | upload a set (Test Set), `findings.csv` + `scores.csv`, download, validate | `export`, `validate` (FR-15) |
+| **Raport** (Report) | one-page A4 report, optional before/after; print/PDF or download `.html` | `analyze`, `diff` (FR-14) |
+
+A door only closes when a **new scan** shows it closed; ticking the steps never closes it.
+
+## Safety
+
+- Server listens on 127.0.0.1 only. Commands run via `spawn` with an argument list (no shell).
+- Scan files are chosen as `<source>/<name>` from fixed folders (`validation`, `lab`, `live`,
+  `upload:<set>`); names are checked with a strict pattern and symlinks are refused.
+- Scan targets must be plain IPv4/CIDR; netcheck's own guardrail still decides (private ranges,
+  allowlist, ≤1024 addresses, `--confirm`).
+- Live scans run nmap through `sudo`. A web server cannot type the password, so the UI then shows
+  the exact command to run in a terminal; the result appears under *Live scans* and in history.
+- Uploads: `.xml` (≤20 MB) and `expected_*.csv` only, stored owner-only under `$NETCHECK_HOME/uploads/`.
+- The report is self-contained HTML with a strict Content-Security-Policy; MACs stay masked.
+
+Design notes: `../docs/superpowers/specs/2026-11-07-open-doors-ui-design.md`.

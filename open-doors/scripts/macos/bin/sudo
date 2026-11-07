@@ -1,0 +1,4 @@
+#!/bin/sh
+# Put first on PATH only for the live-scan process: netcheck runs "sudo -- nmap ...";
+# this adds -A so sudo asks through SUDO_ASKPASS (a macOS dialog) instead of a terminal.
+exec /usr/bin/sudo -A "$@"

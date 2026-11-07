@@ -1,0 +1,253 @@
+@import "tailwindcss";
+
+/*
+ * Two themes, as in the design: lights off (dark, default) and lights on (warm paper).
+ * Tailwind colour names map onto these variables, so every page follows the switch.
+ */
+:root,
+.od-dark {
+  --bg: #0a0c10;
+  --bg2: #0d1016;
+  --card: #12161e;
+  --card2: #191e28;
+  --code: #0e1117;
+  --nav: rgba(10, 12, 16, 0.72);
+  --line: rgba(255, 255, 255, 0.08);
+  --line2: rgba(255, 255, 255, 0.17);
+  --fg: #f1f3f7;
+  --muted: #a6afbd;
+  --faint: #868f9e;
+  --accent: #ffb547;
+  --accent-ink: #1a1206;
+  --accent-text: #ffc46b;
+  --accent-soft: rgba(255, 181, 71, 0.13);
+  --safe: #8db4ff;
+  --safe-soft: rgba(141, 180, 255, 0.12);
+  --danger: #ff8a7a;
+  --chain: #8b93a3;
+  --grid: rgba(255, 255, 255, 0.045);
+  --shadow: 0 40px 90px -30px rgba(0, 0, 0, 0.7);
+  color-scheme: dark;
+}
+.od-light {
+  --bg: #f5f2ea;
+  --bg2: #ede8dc;
+  --card: #ffffff;
+  --card2: #f6f2e9;
+  --code: #f3efe6;
+  --nav: rgba(245, 242, 234, 0.8);
+  --line: rgba(20, 22, 27, 0.1);
+  --line2: rgba(20, 22, 27, 0.2);
+  --fg: #15171c;
+  --muted: #4d5361;
+  --faint: #626977;
+  --accent: #e07a10;
+  --accent-ink: #1a1206;
+  --accent-text: #9a4700;
+  --accent-soft: rgba(224, 122, 16, 0.12);
+  --safe: #1f4fd1;
+  --safe-soft: rgba(31, 79, 209, 0.09);
+  --danger: #b42318;
+  --chain: #7a818e;
+  --grid: rgba(20, 22, 27, 0.05);
+  --shadow: 0 40px 90px -36px rgba(70, 45, 10, 0.28);
+  color-scheme: light;
+}
+
+@theme inline {
+  --color-night: var(--bg);
+  --color-night-2: var(--bg2);
+  --color-surface: var(--card);
+  --color-surface-2: var(--card2);
+  --color-code: var(--code);
+  --color-line: var(--line);
+  --color-line-2: var(--line2);
+  --color-ink: var(--fg);
+  --color-cream: var(--fg);
+  --color-muted: var(--muted);
+  --color-faint: var(--faint);
+  --color-warm: var(--accent);
+  --color-amber: var(--accent);
+  --color-accent: var(--accent);
+  --color-accent-text: var(--accent-text);
+  --color-accent-ink: var(--accent-ink);
+  --color-coral: var(--danger);
+  --color-lemon: var(--faint);
+  --color-safe: var(--safe);
+  --color-slate: var(--faint);
+  --font-sans: "Geist Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Geist Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-serif: "Instrument Serif", Georgia, serif;
+  --font-mono: "Geist Mono Variable", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+html {
+  background: var(--bg);
+}
+
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* The design's soft theme change */
+body,
+body * {
+  transition-property: background-color, border-color, color, fill, stroke, box-shadow;
+  transition-duration: 0.45s;
+  transition-timing-function: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+::selection {
+  background: var(--accent-soft);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+/* Background grid used behind page headers */
+.od-grid {
+  background-image: linear-gradient(var(--grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 72px 72px;
+  background-position: center top;
+  mask-image: radial-gradient(ellipse 75% 70% at 50% 20%, #000 25%, transparent 75%);
+}
+
+/* Italic serif accent word in headings */
+.od-serif {
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-weight: 400;
+  letter-spacing: -0.01em;
+}
+
+/* Mono eyebrow labels */
+.od-eyebrow {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+
+.od-btn {
+  transition: transform 0.2s ease, background-color 0.45s ease, color 0.45s ease, border-color 0.45s ease,
+    box-shadow 0.3s ease !important;
+}
+.od-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+.od-btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+details summary {
+  list-style: none;
+  cursor: pointer;
+}
+details summary::-webkit-details-marker {
+  display: none;
+}
+.od-chev {
+  transition: transform 0.25s ease !important;
+}
+details[open] .od-chev {
+  transform: rotate(90deg);
+}
+
+/* ---- the house: doors swing on a hinge ---- */
+
+.od-leaf {
+  transform-origin: 0 50%;
+  transition: transform 0.8s cubic-bezier(0.2, 0.8, 0.2, 1), background-color 0.45s ease, border-color 0.45s ease !important;
+}
+
+/* ---- the bulb ---- */
+.od-dark .od-glass {
+  fill: rgba(255, 255, 255, 0.035);
+  stroke: rgba(255, 255, 255, 0.34);
+}
+.od-light .od-glass {
+  fill: #ffe6a1;
+  stroke: #e39a2d;
+}
+.od-dark .od-fil {
+  stroke: #6e7685;
+}
+.od-light .od-fil {
+  stroke: #d4470c;
+}
+.od-bulb {
+  transition: filter 0.7s ease !important;
+}
+.od-light .od-bulb {
+  filter: drop-shadow(0 0 16px rgba(255, 170, 60, 0.95)) drop-shadow(0 0 56px rgba(255, 190, 90, 0.6));
+}
+.od-halo {
+  transition: opacity 1s ease !important;
+}
+.od-dark .od-halo {
+  opacity: 0;
+}
+.od-light .od-halo {
+  opacity: 1;
+}
+
+.od-intro {
+  animation: od-intro 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+.od-pulse {
+  animation: od-pulse 1.8s ease-out infinite;
+}
+.od-scanbeam {
+  animation: od-scan 2.4s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+
+@keyframes od-intro {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes od-pulse {
+  0% {
+    transform: scale(1);
+    opacity: 0.75;
+  }
+  100% {
+    transform: scale(2.8);
+    opacity: 0;
+  }
+}
+@keyframes od-scan {
+  from {
+    left: -16%;
+  }
+  to {
+    left: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .od-leaf,
+  body,
+  body * {
+    transition: none !important;
+  }
+  .od-intro,
+  .od-pulse,
+  .od-scanbeam {
+    animation: none !important;
+  }
+}

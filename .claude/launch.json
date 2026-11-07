@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "open-doors",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["--prefix", "open-doors", "run", "dev"],
+      "port": 3000
+    }
+  ]
+}
