@@ -59,7 +59,7 @@ Zero dependencies, Python 3.9+. Setup: `pip install -e .` inside `netcheck/`.
 6. Demo cheat sheet for the 7 live checks.
 
 **B: Analyzer and quality**
-1. CSV line endings: write with `lineterminator="\n"` (today `\r\n`); confirm with organizers which is expected.
+1. ~~CSV line endings: write with `lineterminator="\n"` (today `\r\n`)~~ Done in PR #1 (matches the answer key byte for byte); still confirm with organizers which is expected.
 2. `netcheck inventory <folder>` (§6.2) for hour 0 and hour 20.
 3. Trap + mutation fixtures (§7.5) and hostile fixtures (§9: XXE, billion laughs, empty, binary, wrong root, oversized, `<script>` in banner/title).
 4. Determinism test (run twice, compare bytes) and a fresh-clone test.
