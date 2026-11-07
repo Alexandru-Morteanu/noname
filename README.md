@@ -3,10 +3,11 @@
 R Systems Hackathon 2026. netcheck finds the devices on a network **you own**, explains each risk in plain Romanian and English, gives 1–5 fix steps and the standard score, and keeps a history that **proves** the score went up after a fix.
 
 ```bash
-cd netcheck && pip install -e .                          # Python 3.9+, no other dependencies
+cd netcheck                                              # Python 3.9+, no dependencies, nothing to install
 python3 -m netcheck validate tests/fixtures/validation   # Validation Set: 24/24 rows, 8/8 scores
 python3 -m netcheck export <folder> -o out/              # findings.csv + scores.csv
 python3 -m unittest discover -s tests -t .               # all tests (also run by CI on every push)
+# optional `netcheck` command: pip install -e . inside a venv (Ubuntu's system Python refuses a global pip install)
 ```
 
 **Scanning only on our own hotspot.** The live scan refuses, before nmap starts:
@@ -38,6 +39,7 @@ python3 -m unittest discover -s tests -t .               # all tests (also run b
 | Proof for every requirement of the brief | [docs/evidence.md](docs/evidence.md) |
 | Our hotspot lab: score **5 → 65**, a /24 in 153.9 s | [docs/lab-log.md](docs/lab-log.md) |
 | Live demo commands (the 7 checks) | [docs/demo-cheatsheet.md](docs/demo-cheatsheet.md) |
+| Pitch script, numbers, jury Q&A | [docs/pitch.md](docs/pitch.md) |
 | Hour 20: the whole Test Set run in one command | `tools/testset-run.sh <TESTSET_DIR> rc` |
 | Open questions for the organizers | [docs/organizer-questions.md](docs/organizer-questions.md) |
 | The full plan, decisions and rules | [PLAN.md](PLAN.md), [CLAUDE.md](CLAUDE.md) |
