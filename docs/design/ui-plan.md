@@ -17,20 +17,30 @@ Non-technical people: a parent, a grandparent, a small-business owner. They do n
 is. The brief's test (Ease of use, 20%): **a juror, unaided, finds the most dangerous device and the
 first thing to do, in under 30 seconds.** Everything below serves that sentence first.
 
-## 1.5 Visual reference (approved direction)
+## 1.5 Visual reference (approved direction — the clean version)
 
-The agreed look is `docs/design/netcheck-home-screen-reference.pdf`, rebuilt as a live mockup in
-`docs/design/ui-mockup.html` (open in a browser). Key moves it locks in:
-- **Palette:** cool light-grey canvas, white cards, **royal blue** for every action, risk states in
-  **vermilion / amber / green**, one dark-navy card for the question box. Friendly geometric sans
-  (Poppins-like). Deliberately not the cream-terracotta or dark-acid-green AI defaults.
-- **The door/house metaphor is fully built:** a house with a roof and **room cards**, each door shown
-  **open (red) or locked (green)**; the unknown device sits "AT THE DOOR" in a dashed card.
-- **Home is one long, scannable page** (not a dashboard of equal tiles): change-alert banner → big
-  headline → score + fix-first hero → house → fix plan with a points progress bar → proof chart +
-  ask box → privacy footer.
-- Every risk state carries **icon + word + colour** (never colour alone), tabular numbers on scores.
-- The earlier draft is kept as `ui-mockup-v1.html` for comparison.
+The agreed look is the lean home screen rebuilt as a live mockup in `docs/design/ui-mockup.html`
+(open in a browser). The earlier, busier draft is kept as
+`docs/design/netcheck-home-screen-v1-detailed.pdf` / `ui-mockup-v1.html` for contrast — we moved
+**away** from it. The design principle the clean version locks in: **show only the most important
+things; cut every panel that isn't essential.** Concretely, compared with the busy draft it drops the
+score breakdown list, the "how is this counted?" footnote, the full numbered fix plan on Home, the
+points progress bar, and the proof-of-fixes chart on Home. Those still exist — but on their own
+screens, one click away — so Home stays a single, calm, scannable page.
+
+> Note: the clean reference PDF the user supplied is not stored in the repo (it was lost before it
+> was committed); `ui-mockup.html` is the faithful rebuild of it and is the canonical visual
+> reference now, together with the three documented screens below (home, fix, helper card).
+
+Key moves it locks in:
+- **Palette:** cool light-grey canvas, white cards with soft shadows (no heavy borders), **royal
+  blue** for the one primary action, risk states as **flat tints** — vermilion / amber / green —
+  never the cream-terracotta or dark-acid-green AI defaults. Friendly geometric sans (Poppins-like).
+- **One bold moment:** the "Fix this first" hero, with the score donut folded into its left side.
+  Nothing else on the page competes with it.
+- **The house is flat tinted room chips** (name + "Fix today · 2 open doors"), not bordered cards
+  with inner door lists. The unknown device is a dashed chip; the safe device is a green chip.
+- **Generous whitespace**; every risk state is still icon + word + colour; tabular score numbers.
 
 ## 2. Design principles for this UI (what keeps it un-bloated)
 
@@ -60,29 +70,30 @@ The agreed look is `docs/design/netcheck-home-screen-reference.pdf`, rebuilt as 
 ## 4. Screens
 
 ### 4.1 Home — "which device is most dangerous, and what first?"
-The jury question is answered above the fold; the rest of the page is scrollable detail. The approved
-layout (see the mockup) stacks:
-1. **Change-alert banner** (FR-13): a calm amber strip — "New since your last check: a device we
-   can't name joined your Wi-Fi at 192.168.1.99. Is it yours?" with "Yes, name it" / "No, what do I
-   do?". Shown only when the latest diff has a new device or newly opened port. From `history.diff`.
-2. **Eyebrow + headline:** date · N devices found, then one confident plain sentence — "Your Wi-Fi
-   has 7 open doors. Let's close them one at a time."
-3. **Hero, two columns:**
-   - **Score card** (left): the 0–100 donut with the plain band word + lock/alert icon, a one-line
-     "do the first fix and you'll reach 50", and a small breakdown (Fix today / Fix this week / Good
-     to fix counts) with the "how is this counted?" link. Band from `report.score_band`; the "any
-     high finding caps the shown band at Needs attention" display rule still applies.
-   - **"Fix this first" card** (right, I1): device name + IP + "most dangerous device", the plain
-     problem sentence and its everyday analogy, pills for the score preview (30 → 50), the time, and
-     what you'll need, then **Start the fix** / **Ask my helper** / **Read it to me**, and a "Why do
-     we say this?" link. From `report.fix_plan(...)[0]` + `explain_finding`.
-4. **"Your home, room by room"** (the house view, now a primary element — see §4.2b).
-5. **"Your fix plan: from 30 to 100"** — the full ordered plan with a points progress bar (see §4.4b).
-6. **Proof of your fixes** chart + **Ask about your network** box (see §4.4c and §5).
-7. **Privacy footer:** "Everything stays on this computer. Device addresses are partly hidden." plus
-   Import / Report / Delete-my-history.
+One calm, scannable page. Only the essentials; everything deeper is one click away. Top to bottom
+(see the mockup):
+1. **Slim top bar:** logo · scan picker ("Home Wi-Fi · today, 10:42") · EN/RO · a settings icon.
+2. **Change-alert banner** (FR-13): one short line — "New device on your Wi-Fi. Is it yours?" with a
+   single "Take a look" button. Shown only when the latest diff has a new device or opened port.
+   From `history.diff`.
+3. **Hero — the one bold moment** (score + "Fix this first" in a single card):
+   - **Score** (left): the 0–100 donut with "of 100" under it and the band pill below (At risk /
+     Needs attention / Good). Band from `report.score_band`; the "any high finding caps the shown
+     band at Needs attention" display rule still applies. No breakdown list, no footnote here.
+   - **Fix this first** (right, I1): the blue "FIX THIS FIRST" eyebrow, the one plain-language
+     headline ("Anyone on your Wi-Fi can watch your living-room camera."), one sentence that folds in
+     the effort **and** the score preview ("About 5 minutes, and your score goes from 30 to 50"), and
+     two buttons: **Start the fix** (→ the fix screen, §4.3) and **Ask my helper** (→ the helper
+     card, §4.3b). From `report.fix_plan(...)[0]` + `explain_finding`.
+4. **"Your home"** — the house of flat room chips (§4.2b), with "6 devices · most dangerous first".
+5. **"Then do these"** — only the **next three** fixes (title · time · +points) and a **"See all 7
+   fixes"** link to the full plan screen (§4.4b). From `report.fix_plan(...)[1:4]`.
+6. **Ask** — a single slim input ("Ask anything, like: is my printer safe?") + Ask button (§5).
+7. **One-line footer:** "Everything stays on this computer. Answers use only what the scan found."
 
-Everything above the house reads top-to-bottom: alert → what's wrong → who → what to do.
+That is the whole Home. The score breakdown, the full fix plan with its progress bar, and the
+proof-of-fixes trend are **not** on Home — they live on their own screens (§4.4b, §4.5), reachable
+from "See all 7 fixes" and the history view.
 
 ### 4.2 Devices — one row per device, worst first
 A calm list (not a card grid). Each row: device-type icon, friendly name, IP, masked MAC, a risk
@@ -90,58 +101,61 @@ badge (dot + word), and the count of findings. Sorted by `risk_points` desc. Cli
 device detail. Unknown devices get the "Do you recognise it?" prompt (idea I7, name-your-devices).
 Data: `analysis_to_dict.hosts`.
 
-### 4.2b "Your home, room by room" — the house view (primary, on Home)
-The signature element. A drawn house (roof + outline) holding one **room card per device**, ordered
-worst-first. Each room shows the friendly name, IP, a risk pill, and its **doors**: an **open door
-(red)** per open finding ("Live video, no password", "Settings page, no lock") and a **locked door
-(green)** for anything safe ("Secure settings page", "No open doors"). A **House / List** toggle
-switches to the plain list of §4.2 for anyone who prefers it. The **unknown device** sits apart in a
-dashed **"AT THE DOOR"** card with "Name it" / "Not mine" (idea I7). Data: `analysis_to_dict.hosts`
-+ the per-device findings; door labels are the plain finding titles.
+### 4.2b "Your home" — the house of room chips (on Home)
+The signature element, kept lean. A drawn roof over a grid of **flat colour-tinted chips**, one per
+device, worst-first. Each chip is just an icon, the friendly name, and a one-line status in its risk
+colour — "Camera · Fix today · 2 open doors", "Router · Fix this week · 2 open doors", "Ana's laptop
+· Safe · no open doors". No borders, no inner door lists, no per-finding rows (that detail lives on
+the device/fix screen). The **unknown device** is a dashed chip ("Unknown device · new · Is it
+yours?", idea I7). Tapping a chip opens that device's fix screen (§4.3). A **List** alternative is
+available from settings for anyone who prefers a plain table. Data: `analysis_to_dict.hosts` +
+per-device finding counts; the status line is "urgency · N open doors".
 
 
-### 4.3 Device / finding detail — the explanation surface (live checks 3 & 5)
-Opened from a device row or a finding. For each finding on that device:
-- **Plain title + two-sentence explanation** in the active language (`finding.explanation`).
-- **The everyday comparison** (I8), e.g. "like leaving your front door open" (`finding.analogy`).
-- **Numbered fix steps** (`finding.fix_steps`) — the one place numbered markers are correct, because
-  it is a real sequence.
-- **"Why do we say this?"** (I4): a disclosure that reveals the exact scan line next to the catalog
-  rule that fired, plus the OWASP/CIS reference and the masked evidence. Closed by default (glass box
-  on demand, not jargon first).
-- **"Ask my helper" card** (I3): a button that builds a two-layer card — a plain layer for the owner
-  and a technical layer (port, service, version, masked MAC) for an IT person — rendered as text with
-  a **QR code** (drawn client-side from a vendored JS lib, no CDN) so grandma can send it on WhatsApp.
-  Data: `explain.helper_card`.
+### 4.3 Fix screen — open by "Start the fix" or by tapping a device (reference screen 2)
+The main working screen, matching the reference. Top: "← Back to your home · Fix 1 of 7 ·
+Living-room camera · 192.168.1.40 · EN/RO". A "Fix today · +20 points" pill, then the plain-language
+fix title ("Put a password on the camera's live video"). Three stacked cards plus a side panel:
+- **"What's wrong, in plain words"** — the two-sentence explanation (`finding.explanation`) with the
+  everyday comparison in a callout (I8, `finding.analogy`) and a **"Read it to me"** button (I6).
+- **"Do these N steps"** — the numbered fix steps as a checklist with sub-hints, a "2 of 3 done ·
+  about 5 minutes" progress line, and "Stuck? Send this to someone who can help" (→ helper card).
+  From `finding.fix_steps`. The one place numbered markers are correct, because it is a real sequence.
+- **"Why do we say this? What the scan found"** (I4): plain fields — Device / Door (port) / State /
+  Service — then "Rule used: CAMERA_STREAM_EXPOSED … From the official finding catalog, not from AI."
+  and the source file. Data: `analysis.why.why(finding, scan)`.
+- **Side panel "Prove it's fixed"** (I2): a progress bar, "Step N of M", a line explaining the
+  recheck, and a blue **"Check if it's fixed"** button that runs `recheck` on that one device; on a
+  closed door it issues the proof receipt. Data: `recheck`, `history.proof_receipt`.
 
-### 4.4 Fix wizard + proof receipt (I2) — opened by "Show me how"
-- The fix steps as a checklist; the user ticks them off.
-- **"Check now"** runs `recheck` on that one device and shows a green tick when the finding is gone.
-- On success, a **proof receipt**: before/after score and time, what closed, and a SHA-256 fingerprint
-  of both scan files — "proof, not promise" (the brief's 4th pillar). Data: `history.proof_receipt`.
-- This is the only multi-step sequence in the product, so it is the only place a numbered stepper is used.
+### 4.3b "Ask my helper" card — two layers + QR (reference screen 3, I3)
+Opened from "Ask my helper" / "Stuck?". A single printable card:
+- Header "Help request" + date, a plain greeting headline, "From: [YOUR NAME]".
+- **"IN PLAIN WORDS"** (peach callout): the owner-facing sentence.
+- **"FOR THE HELPER"**: Device / Finding / Evidence / Suggested fix / Check after
+  (`sudo netcheck recheck 192.168.1.40 --confirm`) / Scan — the technical layer, **MAC masked**.
+- A **QR code** holding the text of the card (no web link — drawn client-side from a vendored JS lib,
+  no CDN) and "Send it from your phone" instructions.
+- Footer "No passwords included. Device addresses are partly hidden." and **Print / Copy text /
+  Bigger QR code**. Data: `explain.helper_card` (plain + technical layers, hostnames already
+  redacted from anything that leaves the machine).
 
-### 4.4b "Your fix plan: from 30 to 100" — the ordered plan (primary, on Home)
-The whole `fix_plan` as a list, worst-value-first, above a **points progress bar**: segments sized by
-the points each fix adds ("Now 30" → "1 · +20" → 2…7), under a scale marked "50: Needs attention"
-and "80: Good". Each row: a number, the plain-language fix title, device · urgency, the effort
-("5 min · camera app"), the gain ("+20 → 50"), and a **Start** button (the first filled blue, the
-rest outline). Clicking **Start** opens the fix wizard (§4.4). Data: `report.fix_plan`.
+### 4.4b "See all 7 fixes" — the full ordered plan (its own screen, I1)
+Reached from Home's "See all 7 fixes". The whole `fix_plan`, worst-value-first: each row is the
+plain-language fix title, device · urgency, the effort ("5 min · camera app"), the running gain
+("+20 → 50"), and a **Start** button that opens the fix screen (§4.3). Kept off Home to keep Home
+lean. (The busy draft's points progress bar is optional here, not on Home.) Data: `report.fix_plan`.
 
-### 4.4c "Proof of your fixes" — the trend + receipt (on Home)
-A small bar chart of recent scan scores (3 Nov / 6 Nov / Today) with a dashed **projected** bar
-("50?") for after the first fix, a green **receipt** callout for the last proven fix ("old Telnet
-login closed, checked by a new scan. +20 points. [Receipt]"), a one-line note explaining any drop
-("score dropped by 5 because a new unknown device appeared"), and "Compare any two scans" → §4.5.
-Data: `history.load_all`, `history.diff`, `history.proof_receipt`.
-
-### 4.5 History — before / after over time
-- A simple score-trend line (SVG, with the numbers written as text, not colour-only).
+### 4.5 History — before / after over time (its own screen)
+- A simple score-trend (bars or line, with the numbers written as text, not colour-only) — this is
+  where the "Proof of your fixes" chart lives, off Home.
 - A list of past scans; pick any two to compare.
 - The **diff** view: resolved (green, ✓) and new (amber, !) findings, new/removed devices, opened/
   closed ports, and **change alerts** (FR-13) for anything new. Data: `history.load_all`,
   `history.diff`. The **"something new"** plain-language summary (I5) sits at the top: "Your new
   camera opened a video stream anyone on your Wi-Fi can watch." Data: `report.new_things`.
+- A **receipt** callout for each proven fix ("old Telnet login closed, checked by a new scan. +20
+  points"). Data: `history.proof_receipt`.
 
 ### 4.6 Report (FR-14)
 The existing one-page HTML report (`report.html_report.render_report`) shown inline, with a
@@ -198,14 +212,17 @@ to confirm with the team: (a) Streamlit as the UI dependency is acceptable, pinn
 pass in Streamlit since we don't control all its markup.
 
 ## 9. Build order (mirrors PLAN §0.6 priority)
-1. Home shell + score card + fix-first hero + source picker — answers the jury question above the fold.
-2. The **house view** (room-by-room, open/locked doors) and the plain List toggle — the signature
-   screen; device/finding detail behind a room (explanations, live checks 3 & 5).
-3. The **fix plan** with the points progress bar (I1), and the change-alert banner (FR-13).
-4. Import (with the plain broken-file error), RO/EN, delete-my-history, History + diff, proof chart.
-5. Idea surfaces: I4 why, I3 helper card + QR, I5 something-new, I2 wizard + receipt, I7 names.
+1. Home shell: top bar + the **hero** (score folded in + "Fix this first") + the slim Ask input —
+   answers the jury question on its own.
+2. **"Your home"** — the flat room chips (worst-first, unknown-device dashed chip), and the **fix
+   screen** behind a chip / "Start the fix" (explanation, steps, "why do we say this", prove-it-fixed).
+   Covers live checks 3 & 5.
+3. "Then do these" (next 3) + "See all 7 fixes" screen (I1); the change-alert banner (FR-13).
+4. Import (plain broken-file error), RO/EN, delete-my-history, History + diff + proof.
+5. Idea surfaces: I3 helper card + QR (reference screen 3), I5 something-new, I2 prove-it-fixed
+   receipt, I7 names.
 6. If time: I6 read-aloud.
 
-The house view realises idea I9 as the core layout (not a deferred extra). A visual mockup of the full
-Home screen is in `docs/design/ui-mockup.html`; the approved reference is
-`docs/design/netcheck-home-screen-reference.pdf`.
+The live home mockup is `docs/design/ui-mockup.html` (the canonical visual reference for the clean
+direction, covering home / fix / helper-card screens). The earlier busier draft is `ui-mockup-v1.html`
+/ `netcheck-home-screen-v1-detailed.pdf`, kept only for contrast.
