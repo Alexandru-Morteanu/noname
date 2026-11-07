@@ -100,3 +100,11 @@ class RuleTrapsTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class NmapQuirksTest(unittest.TestCase):
+    def test_mqtt_subscribe_overwrites_service_name(self):
+        # nmap 7.99: <service name="mosquitto version 1.6.15"> + mqtt-subscribe script
+        script = '<script id="mqtt-subscribe" output="Topics and their most recent payloads"/>'
+        got, _ = findings(host(IP, [port(1883, "mosquitto version 1.6.15", script=script)]))
+        self.assertEqual(got, {(IP, 1883, "MQTT_EXPOSED")})

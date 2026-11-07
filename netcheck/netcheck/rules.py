@@ -91,6 +91,19 @@ def http_title(port: Port) -> Optional[str]:
     return out
 
 
+def service_name(port: Port) -> str:
+    """Service name as nmap reports it, with one known nmap quirk undone.
+
+    nmap's mqtt-subscribe script (run by -sV) overwrites the service name with the
+    broker banner, e.g. "mosquitto version 1.6.15". The script answering at all
+    proves the port speaks MQTT, so the name is "mqtt".
+    """
+    name = port.service.name
+    if "mqtt-subscribe" in port.scripts or name.startswith("mosquitto"):
+        return "mqtt"
+    return name
+
+
 def _version_parts(text: str) -> Optional[List[Optional[int]]]:
     """'8.4p1 Debian' -> [8, 4]; '3.X' -> [3, None]; '' -> None."""
     m = re.match(r"\s*v?((?:\d+|[xX*])(?:\.(?:\d+|[xX*]))*)", text)
@@ -158,6 +171,8 @@ def _pick_smb_port(ports: List[Port]) -> Optional[Port]:
 def _service_evidence(port: Port) -> str:
     desc = port.service.describe()
     ev = f"{port.label} open, service '{port.service.name}'"
+    if service_name(port) != port.service.name:
+        ev += f" (MQTT broker confirmed by nmap's mqtt-subscribe script)"
     return f"{ev} ({desc})" if desc else ev
 
 
@@ -187,7 +202,7 @@ def classify_host(host: Host) -> List[Finding]:
     smb_anchor = _pick_smb_port([p for p in open_ports if p.service.name in SMB_SERVICES])
 
     for port in open_ports:
-        name = port.service.name
+        name = service_name(port)
 
         for code, names, proto in SERVICE_RULES:
             if name in names and (proto is None or port.protocol == proto):
