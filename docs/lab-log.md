@@ -76,7 +76,7 @@ Resolved: SMB_EXPOSED 445, FTP_CLEARTEXT 2121, OUTDATED_SERVICE 2121, TELNET_OPE
 |---|---|
 | Before, whole `/24` (2 hosts up of 255) | **153.9 s** ✅ |
 | After, whole `/24` | **153.9 s** ✅ |
-| Recheck, one device | 137.1 s (mostly version detection and UDP retries; tuning is A4) |
+| Recheck, one device | 137.1 s (mostly version detection and UDP retries; accepted, no tuning) |
 
 ## What the real network taught us (traps handled correctly)
 - **5357/tcp** is Windows' own `http` service, titled "Service Unavailable": no admin keyword, so no finding.

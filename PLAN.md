@@ -93,7 +93,7 @@ Alexandru reads data only through the functions in §6.4 and the new ones below,
 | A2 | **Done**: gitleaks on the demo laptop, `gitleaks detect` → no leaks found; pre-commit hook enabled and proven to block a fake key | command in the cheat sheet | Daniil runs it |
 | A11 | **RO/EN for the CLI refusal and error messages** (NFR-09, was B5) via `i18n.py` | `REFUSED`, the dry run and the errors follow `--lang` | Daniil reads the Romanian |
 | A12 | **Mutation fuzzer** `tools/mutate_check.py`: hundreds of variants of the Validation files (state open/filtered, renamed service, service moved to another port, TCP↔UDP, versions at the limits, SMB 139/445, titles with and without keywords). **Expected rows are derived from the mutation itself, never by running our rules**, so it is not a tautology | e.g. "500 mutated files, all as expected" for the pitch; every surprise becomes a test or an organizer question | Daniil reviews the expected-result logic |
-| A4 | Speed: measure, then `--host-timeout` (≈ 300 s, never shorter than the slowest host) and `-T4` if it helps; the one-device recheck took 137 s | a /24 still < 5 min; recheck faster; no host silently dropped | Daniil |
+| A4 | **Done**: NFR-07 met. A /24 took 153.9 s on the real hotspot (`docs/lab-log.md`). The scan command stays as tested: no `-T4` or `--host-timeout` added untested. The 137 s one-device recheck is accepted | — | — |
 | I2-b | **Proof receipt** backend: `history.proof_receipt(scan_record, recheck_record)` → before/after times, what closed, what is still open, SHA-256 of both scan files | test on `tests/fixtures/lab/` | Alexandru uses it in U5 |
 | I4-b | **"Why do we say this?"** backend: `analysis.rules.why(finding, scan)` → the exact scan entry (port, state, service, product, version, title) and the catalog rule that fired, in plain words | test on the Validation Set | Daniil reads the wording |
 | I7-b | **Device names** backend: `history.names` (set / get / forget, keyed by IP, local in `$NETCHECK_HOME`, deleted by "delete my history") | test | Alexandru |
@@ -154,7 +154,7 @@ Each idea has **one backend owner** (data, in Python, tested) and the **UI part 
 | NFR-01 no secrets | ✅ | CI + demo laptop (A2 done) |
 | NFR-02 one-click delete | 🟡 | UI button → U2 |
 | NFR-03 hostile input | 🟡 | oversized test → A12 (fuzzer covers it); UI escaping + `Host` check → U1 |
-| NFR-07 performance | ✅ | recheck speed → A4 |
+| NFR-07 performance | ✅ | a /24 in 153.9 s; command left as tested (A4 done) |
 | NFR-08 accessibility | ❌ | U4 |
 | NFR-09 RO + EN everywhere | 🟡 | CLI messages → A11; texts → D3 |
 | Live check 2 (unaided UI) | ❌ | U1 |
