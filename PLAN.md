@@ -1,6 +1,6 @@
 # netcheck: Team Plan for "Secure Networks, Simply Explained"
 
-R Systems Hackathon 2026 · merged from Vlad's and Dextar's drafts · status: **v1, agreed before any code**
+R Systems Hackathon 2026 · merged from Vlad's and Daniil's (Dextar) drafts · status: **v1, agreed before any code**
 
 The brief (`R Systems Hackathon 2026 - Participant Brief.pdf`) is the contract. The official finding catalog released at hour 0 overrides anything here. The scan-scope rule in [CLAUDE.md](CLAUDE.md) overrides everything.
 
@@ -15,7 +15,7 @@ The brief (`R Systems Hackathon 2026 - Participant Brief.pdf`) is the contract. 
   - a local **history** with before/after diffs;
   - a **server-rendered UI** whose first screen answers "Which device is the most dangerous, and what should I do first?"
 - **Correctness is the product.** The rules engine and CSV export come first, the guardrail second, explanations third, UI and history fourth, extras last.
-- **Three owners, three streams of equal weight.** Each stream publishes its interface in hour 1 and works against fixtures, so nobody waits on anybody (§4).
+- **Three owners: Alexandru the UI, Vlad scan/safety/history/quality, Daniil explanations/answers.** One owner per task, nobody duplicates (§0.5, §4).
 
 ---
 
@@ -23,21 +23,10 @@ The brief (`R Systems Hackathon 2026 - Participant Brief.pdf`) is the contract. 
 
 We continue from Alexandru's repo `github.com/Alexandru-Morteanu/noname` (package in `netcheck/`). It already matches this plan on almost everything that scores. **The code is the source of truth for names**; where this plan describes something the code already does differently but acceptably, the code wins (listed in §0.3).
 
-> ### ⚠️ Work in progress — claimed, do NOT duplicate (updated 2026-11-07)
->
-> The package was reorganised into pipeline-stage sub-packages (merged to `main`, PR #7):
-> `core/ discovery/ scan/ parse/ analysis/ history/ explain/ export/ report/ web/`.
-> Import from the new paths (e.g. `from netcheck.analysis.rules import analyze`).
->
-> **Dextar is building these now on branch `feature/qa-report-recheck`. Do not start them elsewhere:**
-> - **FR-12** grounded Q&A assistant → new `qa/` sub-package + `netcheck ask` command.
-> - **FR-14** one-page HTML report → `report/` + `netcheck report` command (print-to-PDF friendly).
-> - ~~**Innovation** `netcheck recheck <ip> --confirm`~~ — **already built by Vlad (A5, PR #9, merged)**: device-only history record, `--json` for the UI. Do not rebuild it; call `history.recheck_record` / `load_rechecks` or `recheck --json`.
-> - *(dev aid)* `netcheck inventory FOLDER` to list services/states/versions/titles.
->
-> **Still free for C / the UI owner: the whole `web/` sub-package (FR-11).** The UI is NOT being built here.
-> It reads `report.analysis_to_dict`, the new `qa.answer()` and the `history` functions, so it never
-> re-implements a rule. The Q&A/report/recheck work above exposes plain functions the UI can call.
+> ### Status (updated after the lab, 2026-11-07)
+> The package is organised in pipeline-stage sub-packages (PR #7): `core/ discovery/ scan/ parse/ analysis/ history/ explain/ export/ report/ qa/ web/`.
+> Built and merged: Q&A `ask`, HTML `report`, `inventory` (Daniil, PR #11); `recheck` (Vlad, PR #9).
+> **The UI (`web/`, FR-11) belongs to Alexandru only.** Vlad and Daniil own everything else. The task lists are in §0.5 and the ideas in §0.6.
 
 ### 0.2 Already done (do not rebuild)
 | Module | Covers |
@@ -71,129 +60,116 @@ Done by re-reading `rules.py`, `nmap_xml.py`, `export.py` and `report.py` agains
   - **G2:** `export` only accepts a folder, but live check 1 re-runs **one** file. Fix: accept a file path too, and test that its rows equal the same file's rows from the folder export.
 - Open rule questions → [docs/organizer-questions.md](docs/organizer-questions.md) (with our default for each, so nobody waits).
 
-### 0.5 Who does what, from H2 (each task has a second check by someone else)
-Rule for everything below: **nobody verifies their own work alone.** Every PR is reviewed by someone from another stream, CI must be green, and `validate` must stay 24/24.
+### 0.5 Who does what (updated after the lab: Alexandru = the whole UI, Vlad + Daniil = everything else)
+**Rule: one owner per task, nobody builds the same thing twice.** If you want to touch something on someone else's list, ask them first. Every task has a second check by someone else. Every PR goes through CI (docs-only PRs are merged right away, §4.4).
 
-**Done so far (H0–H2):** repo hygiene, CI on Linux/macOS/Windows with gitleaks, pre-commit hook, guardrail (one-network gate, allowlist cannot leave the attached networks, loopback refused, /24 cap), LF CSVs, hidden files skipped, single-file export, extra catalog ports in the scan, MQTT service-name quirk.
+**Already done (do not rebuild):**
 
-**Everyone, now:** on your own OS run `python3 -m netcheck validate tests/fixtures/validation` and `python3 -m unittest discover -s tests -t .` (24/24, 8/8, all tests OK). Install gitleaks, then run `git config core.hooksPath tools/git-hooks` once.
+| Area | What exists | Who |
+|---|---|---|
+| Analyzer and CSV | parser, rules, score, `export` (LF, single file, hidden files skipped), Validation Set 24/24 | Alexandru, Vlad |
+| Live scan and safety | `detect`, guardrail (one network, allowlist, `RSH-` Wi-Fi, /24, `--exclude`), `scan`, `sanitize` | Vlad |
+| History and proof | `history`, `diff`, alerts, one `NETCHECK_HOME` per dataset, **`recheck`** (device-only) | Alexandru, Vlad |
+| Explanations and answers | RO/EN texts and fix steps, **`ask`** (Q&A), **`report`** (HTML), **`inventory`** | Alexandru, Daniil, Vlad |
+| Lab | before/after on `RSH-NONAME` (5 → 65), fixtures + `test_lab.py`, `docs/lab-log.md` | Vlad, Daniil |
+| Hour 20 and demo | `tools/testset-run.sh`, `tools/check_results.py`, `docs/demo-cheatsheet.md`, `docs/evidence.md` | Vlad |
 
-**Why this split:** each person owns what their laptop is needed for, plus one end-to-end area. Vlad has the Linux scanner, so everything that touches the live network and the history the demo relies on. Alexandru wrote the analyzer, so correctness, the CLI texts and the data-heavy UI pages. C owns the UI that 20% of the score is judged on, and has the Windows laptop for the SMB/RDP target and the Windows checks.
+#### U: Alexandru (macOS): the whole UI (FR-11, NFR-08), and only the UI
+Alexandru reads data only through the functions in §6.4 and the new ones below, and **never re-implements a rule or a text**. If the UI needs data that doesn't exist yet, he asks its owner (V or D) instead of computing it in the UI.
 
-#### A: Vlad (Linux scanner laptop): live scan, lab, safety, history, release
 | # | Task | Done when | Second check |
 |---|---|---|---|
-| A1 | **Done 2026-11-07** (`docs/lab-log.md`): **Lab session**: hotspot named `RSH-<team-number>` (WPA2/WPA3, strong password, data limit) → `netcheck detect` (no WARNING) → `ping` the Mac and the Windows laptop → targets started (B0, C0) → dry run (read the command) → real scan with `--confirm` → `netcheck analyze` | ≥ 3 targets and ≥ 5 finding types in one scan; `-sV` names the fake banners `telnet`, `ftp`, `ssh` (if not, change the banner, not the rules) | B and C confirm every finding matches a service they started |
-| A2 | Install gitleaks on the demo laptop; `gitleaks detect` on the repo | clean result, command in the cheat sheet | C runs it once |
-| A3 | **Done**: score 5 → 65, files in `tests/fixtures/lab/`, pinned by `tests/test_lab.py`. Before/after pair: `lab_before.xml` → stop Redis, fake telnet, fake FTP → `lab_after.xml`; `netcheck sanitize`; commit both into `tests/fixtures/lab/` | `netcheck diff` shows exactly those findings resolved and the expected score rise | B recomputes the expected score by hand first; C greps the committed files for full MAC addresses |
-| A4 | (`--exclude <own IP>` is built, with tests.) Time the real scan (`-v --stats-every 10s`), then tune: `--host-timeout` ≈ 300 s (never shorter than the slowest host measured) and `-T4` if it helps | a /24 hotspot scan < 5 min (NFR-07), no host silently dropped | B compares the dry-run command flag by flag with the standard files' `args` |
-| A5 | (Built, with tests.) `netcheck recheck <ip> --confirm` (innovation, CLI side): scans one device as a `/32` through the same guardrail, compares it with **that device** in the last full scan, prints "Resolved ✓" / "still open"; stored as a **device-only record** that never changes the network score, trend or alerts | unit test: a recheck never makes other devices look removed | B reviews the PR |
-| A6 | (Done: README + `docs/demo-cheatsheet.md`.) History hygiene: one `NETCHECK_HOME` per dataset (lab demo, Validation Set, Test Set), before/after pairs chosen explicitly (`history diff A B`, `--network <name>`); `export` never writes history (already true) | documented in the README and the cheat sheet | C follows it on Windows |
-| A7 | (Written; UI command and lab fixture path to be filled in.) Demo cheat sheet `docs/demo-cheatsheet.md` for the 7 live checks | every command copy-pasteable | C runs every command word for word |
-| A8 | Venue subnet for the guardrail demo, read from a phone's Wi-Fi details (the scanner never joins the venue Wi-Fi) | written in the cheat sheet | — |
-| A9 | Release: tag `final` **and** a GitHub Release; jury access to the private repo as the organizers say (question 21) | done before H22 | B checks the tag is the uploaded commit |
-| A10 | (Built, with tests.) Refuse live scans of the connected network when the Wi-Fi name does not start with `RSH-`; if the name cannot be read (cable, USB tethering, macOS hiding it) print a warning | `scan` on a non-`RSH-` Wi-Fi is refused before nmap | B reviews |
+| U1 | `netcheck serve` + Home:<br>• stdlib or pinned Flask on `127.0.0.1`, `Host` check against DNS rebinding, escaping, CSP<br>• file/network picker at the top<br>• score with icon + word; any high finding shows at most "Needs attention"<br>• "Fix this first" card | someone outside the team answers "most dangerous device, what first?" in < 30 s, unaided | Vlad tests the `Host` check; Daniil times the outsider |
+| U2 | Devices, Finding detail (explanation, steps, evidence), Import with a plain error for a broken file, delete my history, change alerts, RO/EN switch | live checks 3 and 5 work in the UI | Daniil |
+| U3 | Standard results page (same rows as `findings.csv`) and History page (list, diff, pick two scans) | for the Validation Set the page equals the CSV row by row | Vlad compares row by row |
+| U4 | Accessibility (NFR-08): ≥ 16 px, WCAG AA contrast, icon + word (never colour alone), full keyboard use | all pages pass a contrast checker and a keyboard-only run | Daniil |
+| U5 | UI side of the ideas (§0.6): I1 fix plan, I2 wizard + receipt, I3 helper card with QR, I4 "Why do we say this?", I5 "something new", I7 name devices | each idea works on the lab fixtures | the backend owner of each idea |
+| U6 | *If time:* I6 read aloud (browser speech, check a Romanian voice exists on the demo laptop), I9 house map | — | — |
+| U7 | Screenshot for the upload (from Standard results); unaided user tests in both languages by H17 | done | Daniil |
 
-#### B: Alexandru (macOS): analyzer correctness, CLI texts, data pages, technical summary
+#### V: Vlad (Linux, scanner and demo laptop): scan, safety, history, quality tools, release (keeps the A numbers)
 | # | Task | Done when | Second check |
 |---|---|---|---|
-| B0 | Host the Mac lab targets for A1: Docker `redis` :6379, `eclipse-mosquitto:1.6` :1883, `nginx` :8080 titled "Admin Login", fake SSH banner `SSH-2.0-OpenSSH_7.2p2` | visible in Vlad's scan | Vlad |
-| B1 | `netcheck inventory <folder>`: every distinct `(protocol, state, service, product, version, tunnel)` and title | runs on the Validation Set | C reads its output once |
-| B2 | Trap + mutation fixtures (§7.5), about 10 files | expected rows committed only where B and C agree | **C derives the expected rows independently** from §7.2; every disagreement becomes an organizer question |
-| B3 | Oversized-file test (> 20 MB) and a `<script>` banner/title fixture for C's UI | tests green | C shows it as plain text in the UI |
-| B4 | "Most dangerous device": total points → **number of high findings** → lowest IP (today a device with two medium findings ties with one high and the IP decides) | test: one high beats two mediums | Vlad reviews |
-| B5 | Guardrail and CLI error messages in Romanian and English (NFR-09) via `i18n.py` | `REFUSED`, dry run and errors follow `--lang` | Vlad runs the guardrail demo in both languages |
-| B6 | Fresh-clone test on all three OSes (with Vlad on Linux and C on Windows) | `validate` 24/24 everywhere | the person on that OS |
-| B7 | UI pages **Standard results** (from the same function as the CSV) and **History** (scan list, diff, pick any two scans), inside C's app | for the Validation Set the page equals `findings.csv` row by row | C compares row by row |
-| B8 | Grounded Q&A (FR-12): deterministic answers first, optional LLM with the validator (§10) | adversarial list passes | Vlad tries to break it |
-| B9 | One-page technical summary | real numbers filled in at H21 | Vlad and C read it |
-| B10 | Hour-20 backup laptop: the Mac with a fresh clone of the `rc` commit | `export` on the Validation Set gives the same bytes as on Linux (`cmp`) | Vlad |
+| A2 | Install gitleaks on the demo laptop; `gitleaks detect` clean | command in the cheat sheet | Daniil runs it |
+| A11 | **RO/EN for the CLI refusal and error messages** (NFR-09, was B5) via `i18n.py` | `REFUSED`, the dry run and the errors follow `--lang` | Daniil reads the Romanian |
+| A12 | **Mutation fuzzer** `tools/mutate_check.py`: hundreds of variants of the Validation files (state open/filtered, renamed service, service moved to another port, TCP↔UDP, versions at the limits, SMB 139/445, titles with and without keywords). **Expected rows are derived from the mutation itself, never by running our rules**, so it is not a tautology | e.g. "500 mutated files, all as expected" for the pitch; every surprise becomes a test or an organizer question | Daniil reviews the expected-result logic |
+| A4 | Speed: measure, then `--host-timeout` (≈ 300 s, never shorter than the slowest host) and `-T4` if it helps; the one-device recheck took 137 s | a /24 still < 5 min; recheck faster; no host silently dropped | Daniil |
+| I2-b | **Proof receipt** backend: `history.proof_receipt(scan_record, recheck_record)` → before/after times, what closed, what is still open, SHA-256 of both scan files | test on `tests/fixtures/lab/` | Alexandru uses it in U5 |
+| I4-b | **"Why do we say this?"** backend: `analysis.rules.why(finding, scan)` → the exact scan entry (port, state, service, product, version, title) and the catalog rule that fired, in plain words | test on the Validation Set | Daniil reads the wording |
+| I7-b | **Device names** backend: `history.names` (set / get / forget, keyed by IP, local in `$NETCHECK_HOME`, deleted by "delete my history") | test | Alexandru |
+| A8 | Venue subnet for live check 4, read from a phone (the scanner never joins the venue Wi-Fi) | in the cheat sheet | — |
+| A9 | Tag `final` + GitHub Release on the uploaded commit; jury access to the private repo (organizer question 21) | before H22 | Daniil |
+| A13 | Hour-20 run (§15.1), the driver | `tools/testset-run.sh` output and `RUN.txt` kept | Daniil reviews |
+| A14 | Ask the organizers the questions in `docs/organizer-questions.md` and write the answers in | answered rows filled in | — |
 
-#### C: Daniil (Windows): the UI, texts, accessibility
+#### D: Daniil (Windows): explanations, answers, ranking, technical summary
 | # | Task | Done when | Second check |
 |---|---|---|---|
-| C0 | Host the Windows lab targets for A1: file sharing (SMB), Remote Desktop if Windows Pro, fake telnet :2323 and fake FTP :21 (`220 (vsFTPd 2.3.4)`) Python listeners, no real login | visible in Vlad's scan | Vlad |
-| C1 | **UI skeleton + Home**: Flask (pinned) or stdlib, bound to `127.0.0.1`, **reject requests whose `Host` is not `127.0.0.1` / `localhost`** (DNS rebinding), CSP, autoescape. Home: a **file/network picker at the top**, score with icon + word, **any high finding shows at most "Needs attention"** (display only, the standard score is unchanged), "Fix this first" card from `report.first_fix` | someone outside the team answers "which device is the most dangerous, and what do I do first?" in < 30 s, unaided | Vlad tests the Host check |
-| C2 | Devices, Finding detail, Import (with a plain-language error for a broken file), delete history (one click + confirm), change alerts, RO/EN switch on every page | live checks 3 and 5 work in the UI | B |
-| C3 | "I fixed it" (innovation, UI side): shows the exact `netcheck recheck <ip> --confirm` command (the UI stays unprivileged) and, after the recheck, marks the finding "Resolved ✓" with the proof | works on the lab before/after | Vlad |
-| C4 | Accessibility (NFR-08): contrast checker, one keyboard-only run, ≥ 16 px | all pages pass | B |
-| C5 | Texts: proofread `explain.py` in RO and EN; a non-technical person reads three codes aloud in Romanian; check every CIS / OWASP IoT reference against the official documents | notes kept for the pitch (bonus signal) | B reads the English |
-| C6 | Report page (FR-14) | one printable page | — |
-| C7 | Unaided user tests, timed, in both languages | by H17 | — |
+| D1 | Lab second check: confirm that every finding on .43 was a service he started (PowerShell history: `Get-Content (Get-PSReadLineOption).HistorySavePath`) | box ticked in `docs/lab-log.md` | — |
+| D2 | **"Most dangerous device" tie-break**: total points → number of high findings → lowest IP (`report.most_dangerous_host`); today two medium findings tie with one high | test: one high beats two medium | Vlad |
+| D3 | **Text quality** (explanations are 15%):<br>• proofread every code in RO and EN, at a 12-year-old level;<br>• device-specific first steps (no "for a router" on a PC);<br>• check every CIS / OWASP reference against the official documents;<br>• a non-technical person reads three codes in Romanian (bonus) | notes for the pitch | Vlad reads the English |
+| I8 | **Everyday comparisons**: one line per code, RO + EN ("Telnet is like shouting your password across the room") in `explain` | every code has one; text tests pass | Vlad |
+| I1-b | **Best next fix** backend: `report.fix_plan(analysis, lang)` → per fix: the findings it closes, points gained, **score after**, effort ("about 2 min, no tools"), ordered by gain for least effort | test on the lab and the Validation Set | Alexandru uses it in U5 |
+| I3-b | **"Ask my helper" card** backend: `explain.helper_card(finding, host, lang)` → a plain layer (for grandma) + a technical layer (port, service, version, masked MAC), text only; the QR is drawn by the UI | test: no raw MAC, both languages | Vlad |
+| I5-b | **"Something new"** backend: plain sentences for the new devices and newly opened ports of a `history.diff` ("Your new camera opened a video stream anyone on your Wi-Fi can watch") | test on V6a/V6b and a crafted diff | Alexandru |
+| D4 | Optional LLM polish for `ask` (§10 Layer 2), only after the above; the template answer stays the fallback | — | Vlad |
+| D5 | One-page technical summary (draft at H18, numbers at H21) | in `docs/` | Vlad |
+| D6 | Hour-20: reviewer of the run, and the **backup laptop** (Windows, fresh clone of the `rc` commit, `export` on the Validation Set compared with `cmp`) | ready by H19 | Vlad |
 
-**Shared:** pitch (sections assigned at H12, everyone speaks about the part they built), rehearsals, signed rules of engagement at hour 0.
+**Shared:** pitch (sections assigned at H12, everyone speaks about what they built), rehearsals, signed rules of engagement.
 
-### 0.6 Gates: nothing moves on until the gate passes
+### 0.6 The ideas (from Daniil's review), and who builds which half
+Each idea has **one backend owner** (data, in Python, tested) and the **UI part by Alexandru**. Ordered by value for the jury.
+
+| # | Idea | What the user sees | Backend | UI | Effort |
+|---|---|---|---|---|---|
+| I1 | Best next fix + score preview | "Close this → score 45 → 65 · about 2 min, no tools"; biggest gain for least effort first | Daniil (I1-b) | Alexandru | ~2 h |
+| I2 | Fix wizard + proof receipt | checkboxes → "Check now" (`recheck`) → green tick → a receipt with times, what closed and SHA-256 of both scans | Vlad (I2-b) | Alexandru | ~3 h |
+| I4 | "Why do we say this?" (glass box) | the exact scan entry next to the rule that fired | Vlad (I4-b) | Alexandru | ~2 h |
+| I8 | Everyday comparisons | one memorable line per finding | Daniil (I8) | shown in detail | ~1 h |
+| I3 | "Ask my helper" card | two layers (grandma / IT person) + a QR to send on WhatsApp, no internet | Daniil (I3-b) | Alexandru (QR from a **vendored** JS library, no CDN) | ~2 h |
+| I5 | "I just plugged in something new" | only the new devices and what they opened, in plain words | Daniil (I5-b) | Alexandru | ~2 h |
+| I7 | Name your devices | "Do you recognise it?" → name it → names in every later scan | Vlad (I7-b) | Alexandru | ~1–2 h |
+| I6 | Read aloud in Romanian | a speaker button (browser speech, offline) | — | Alexandru, if time | ~1 h |
+| I9 | House map | each device a room, each open port a door | — | Alexandru, if time | ~4 h |
+| F | Mutation fuzzer (quality) | pitch line: "N mutated files, all as expected" | Vlad (A12) | — | ~2 h |
+
+**Order:** the Musts first (U1–U4, A11, D2, D3). Then I1, I2, I4, I8, which are the strongest for innovation and explanation quality. Then I3, I5, I7. I6 and I9 only if time is left. Everything must be merged by **H16 (feature freeze)**.
+
+### 0.7 Gates: nothing moves on until the gate passes
 | Gate | When | Passes when | Checked by |
 |---|---|---|---|
-| G-lab | end of the lab session | ≥ 5 finding types, before/after pair committed (sanitized) | Vlad + Alexandru + C |
-| G-core | before the mentor check (H16) | validate 24/24 from a fresh clone on all 3 laptops; trap set green (agreed by B and C) | Alexandru + C |
-| G-ui | before the mentor check (H16) | UI shows the same rows as the CSV; the unaided jury question is answered in < 30 s | C + an outsider |
+| G-lab | done ✅ | ≥ 5 finding types, before/after committed (sanitized) | Vlad + Daniil |
+| G-core | before H16 | validate 24/24 from a fresh clone on all 3 laptops; mutation fuzzer green | Vlad + Daniil |
+| G-ui | before H16 | UI shows the same rows as the CSV; the unaided jury question is answered in < 30 s | Alexandru + an outsider |
 | G-freeze | H19 | all 7 live checks rehearsed by someone who did not build that part; gitleaks clean | everyone |
-| G-test | H20–21 | §15.1 followed step by step, one driver + one reviewer, export run twice and compared with `cmp` | Vlad (driver) + Alexandru (reviewer) |
+| G-test | H20–21 | §15.1 step by step, `tools/testset-run.sh`, driver + reviewer | Vlad (driver) + Daniil (reviewer) |
 
-### 0.7 Brief → plan → code: every requirement checked (H2)
-✅ done and verified · 🟡 partly done · ❌ not started. The last column points to §0.5.
-
-| Brief item | Status | Evidence / next step |
+### 0.8 Brief → status → owner (full proof per requirement: [docs/evidence.md](docs/evidence.md))
+| Brief item | Status | Next step → owner |
 |---|---|---|
-| FR-01 detect network | ✅ | `netcheck detect` on the Linux laptop; macOS/Windows parsers unit-tested (Windows not on real hardware yet → B6) |
-| FR-02 enforce scope, `--confirm` | ✅ | `scope.py` + one-network gate; refusals tested before any process starts |
-| FR-03 devices: IP, masked MAC, vendor, hostname, type guess | ✅ | `report.py`, `devices.py`; scanner laptop excluded → A4 |
-| FR-04 top-1000 TCP + UDP 53,123,161,1900,5353, versions | ✅ | `scanner.py` (+ catalog ports nmap's top-1000 misses); timing → A4 |
-| FR-05 offline XML analysis | ✅ | Validation Set |
-| FR-06 catalog rules with port + evidence | ✅ | 24/24; trap set → B2 |
-| FR-07 ≤ 2 sentences, RO + EN, no unexplained jargon | 🟡 | tested for length and both languages; plain-language proofreading → C5 |
-| FR-08 1–5 ordered steps | ✅ | `explain.py` + tests |
-| FR-09 standard score | ✅ | Validation Set 8/8 |
-| FR-10 history + diff + trend | 🟡 | CLI done and proven on our lab (5 → 65); UI page → B7 |
-| FR-11 simple UI | ❌ | **critical path**, owned by C / UI stream → C1–C4, B7. NOT built by the Q&A/report work. |
-| FR-12 grounded Q&A (Should) | 🟡 | **in progress (Dextar, `feature/qa-report-recheck`):** deterministic `qa/` module + `netcheck ask` |
-| FR-13 change alerts (Should) | 🟡 | CLI done; UI → C2 |
-| FR-14 report (Could) | 🟡 | **in progress (Dextar, `feature/qa-report-recheck`):** `netcheck report` one-page HTML |
-| FR-15 one-command export | ✅ | folder or single file, hidden files skipped, LF |
-| NFR-01 no secrets | 🟡 | gitleaks in CI + hook; demo laptop → A2 |
-| NFR-02 masked MACs, local history, one-click delete | 🟡 | masked in CLI/JSON/history; `history clear`; UI button → C2 |
-| NFR-03 hostile input | 🟡 | parser + tests; oversized test → B3; UI escaping + Host check → C1 |
-| NFR-04 least privilege | ✅ | only the nmap child runs under `sudo` |
-| NFR-05 determinism | ✅ | CI compares two exports byte for byte |
-| NFR-06 grounded AI | ✅ | template text filled from the scan only; any LLM goes through §10 |
-| NFR-07 performance | ✅ | offline ≪ 30 s; live /24 on the hotspot 153.9 s (`docs/lab-log.md`); recheck tuning → A4 |
-| NFR-08 accessibility | ❌ | C4 |
-| NFR-09 RO + EN for **all** user-facing text | 🟡 | explanations yes; CLI messages → B5 |
-| NFR-10 README setup, Validation Set + own lab scans as fixtures | ✅ | `tests/fixtures/validation/`, `tests/fixtures/lab/`, `tools/lab/fake_services.py` |
-| Lab minimum (hotspot `RSH-<n>`, 3 targets, 5 types, XML, before/after) | ✅ | `RSH-NONAME`, 7 finding types, before/after pair (`docs/lab-log.md`) |
-| Live check 1 re-run | ✅ | `export <file>` = the same rows (tested) |
-| Live check 2 unaided UI task | ❌ | C1 |
-| Live check 3 explanations | 🟡 | CLI `analyze`; UI → C2 |
-| Live check 4 guardrail | ✅ | public, venue-style and too-wide ranges refused; RO/EN → B5 |
-| Live check 5 broken file | 🟡 | CLI ✅; UI → C2 |
-| Live check 6 own before/after | ✅ | `~/.netcheck-lab` history on the demo laptop + `tests/fixtures/lab/` as spare |
-| Live check 7 no secrets | 🟡 | A2 |
-| Deliverable: technical summary | ❌ | B9 |
-| Deliverable: pitch (≥ 2 speakers) | ❌ | §15.3, sections assigned at H12 |
-| Deliverable: tagged release `final` by H22 | ❌ | A9 |
-| Deliverable: signed rules of engagement | ❌ | everyone, hour 0 |
-| Innovation (10%) | 🟡 | "one fix at a time, with proof": `netcheck recheck` ✅ (Vlad, PR #9) + UI "I fixed it" → C3 |
-| Bonus: CIS / OWASP mapping | 🟡 | references in `explain.py`; verify → C5 |
-| Bonus: measured before/after | ✅ | 5 → 65 (+60) on our hotspot; recheck proved one more fix |
-| Bonus: Romanian tested with a non-technical person | ❌ | C5 |
+| FR-01 … FR-10, FR-15 | ✅ | — |
+| FR-11 simple UI | ❌ | **critical path** → Alexandru U1–U3 |
+| FR-12 Q&A, FR-13 alerts (CLI), FR-14 report | ✅ | UI for alerts → U2 |
+| NFR-01 no secrets | 🟡 | gitleaks on the demo laptop → A2 |
+| NFR-02 one-click delete | 🟡 | UI button → U2 |
+| NFR-03 hostile input | 🟡 | oversized test → A12 (fuzzer covers it); UI escaping + `Host` check → U1 |
+| NFR-07 performance | ✅ | recheck speed → A4 |
+| NFR-08 accessibility | ❌ | U4 |
+| NFR-09 RO + EN everywhere | 🟡 | CLI messages → A11; texts → D3 |
+| Live check 2 (unaided UI) | ❌ | U1 |
+| Live checks 3, 5 in the UI | 🟡 | U2 (CLI already works) |
+| Live check 4 venue range | 🟡 | A8 |
+| Live check 7 on the laptop | 🟡 | A2 |
+| Technical summary | ❌ | D5 |
+| Release `final` + jury access | ❌ | A9 |
+| Innovation (10%) | 🟡 | `recheck` ✅; I1–I5 (§0.6) |
+| Bonus: CIS / OWASP mapping, Romanian tested with a non-technical person | 🟡 | D3 |
+| Bonus: measured before/after | ✅ | 5 → 65 on our hotspot |
 
-### 0.8 Schedule from H2 (replaces §5 from here on)
-| Hours | A: Vlad | B: Alexandru | C: Daniil |
-|---|---|---|---|
-| **2–3** | A1 lab session; A2 gitleaks | B0 Mac targets; then B1 inventory | C0 Windows targets; then C1 UI skeleton |
-| **3–6** | A3 before/after + sanitize; A4 timing and tuning | B2 trap set (C does the second check); B3 | C1 Home with picker and "Fix this first" |
-| **6–10** | A5 recheck; A6 history hygiene | B4 ranking; B5 RO/EN CLI messages | C2 Devices, Detail, Import, delete, alerts, RO/EN |
-| **10–14** | A7 cheat sheet; A8 venue subnet; A10 stretch | B7 Standard results + History pages; B6 fresh clone | C3 "I fixed it"; C4 accessibility; C5 texts |
-| **14–16** | gates G-lab, G-core, G-ui; pitch sections assigned at H12 | B8 Q&A | C6 report |
-| **16** | **mentor check**, feature freeze | | |
-| **16–19** | rehearse the guardrail and history demos | B9 technical summary; B10 backup laptop | C7 unaided user tests |
-| **19** | code freeze, tag `rc`, full rehearsal (G-freeze) | | |
-| **20–21** | Test Set per §15.1 (driver) | reviewer + backup laptop | screenshot + upload |
-| **21–22** | A9 tag `final` + GitHub Release, jury access | | |
+**Fixed checkpoints:** H16 mentor check + **feature freeze** · H19 code freeze, tag `rc` · H20 Test Set · H21 upload + tag `final` · H22 release deadline.
 
-**Git workflow (agreed):** everyone works on their own branch (`vlad/…`, `alexandru/…`, `<name>/…`), pushes it, opens a PR, and merges into `main` only when CI is green (a PR that touches no code, only docs, is merged right after the push). Before merging, bring the latest `main` into the branch and rerun the tests. Branches are kept.
+**Git workflow (agreed):** everyone works on their own branch (`vlad/…`, `alexandru/…`, `daniil/…`), pushes it, opens a PR and merges into `main` only when CI is green (a PR that touches no code, only docs, is merged right after the push). Before merging, bring the latest `main` into the branch and rerun the tests. Branches are kept.
 
 ---
 
@@ -241,9 +217,9 @@ Should: FR-12 (grounded Q&A), FR-13 (change alerts). Could: FR-14 (one-page repo
 | Texts | Python in `explain.py` (explanations, steps, references) and `i18n.py` (interface strings), RO and EN | |
 | History | One JSON file per scan in `~/.netcheck/history` (`NETCHECK_HOME`), owner-only permissions, MACs masked | No database to install |
 | Network info | The OS's own tools (`ip`, `route`/`ifconfig`, PowerShell), parsed in `netinfo.py` | No dependencies |
-| Web UI | Flask (the first dependency, pinned) or stdlib `http.server`, C decides in C1; server-rendered, autoescape, `127.0.0.1`, `Host` check | "A template UI is enough" |
+| Web UI | Flask (the first dependency, pinned) or stdlib `http.server`, Alexandru decides in U1; server-rendered, autoescape, `127.0.0.1`, `Host` check | "A template UI is enough" |
 | Tests and CI | `unittest`; GitHub Actions on Linux/macOS/Windows plus Python 3.9; gitleaks in CI and as a pre-commit hook | Determinism and no-secrets proven on every push |
-| Scanner laptop | **Vlad's Linux laptop**: lab scans, live demo, Test Set run (backup: Alexandru's Mac, B10) | nmap + root without Npcap |
+| Scanner laptop | **Vlad's Linux laptop**: lab scans, live demo, Test Set run (backup: Daniil's Windows laptop, D6) | nmap + root without Npcap |
 | Name | `netcheck` (`python -m netcheck …`) | |
 | Docs language | English in the repo; user-facing text in RO and EN | |
 
@@ -251,29 +227,28 @@ Should: FR-12 (grounded Q&A), FR-13 (change alerts). Could: FR-14 (one-page repo
 
 ## 4. Team, ownership and how we avoid bottlenecks
 
-### 4.1 Three owners, one end-to-end area each (task lists in §0.5)
+### 4.1 Three owners (task lists in §0.5)
 
-| Stream | Owner | Owns end to end |
+| Stream | Owner | Owns |
 |---|---|---|
-| **A: Live scan, lab, safety, history, release** | **Vlad** (Linux, the scanner and demo laptop) | `netinfo`, `scope`, `scanner`, `recheck`, `sanitize`; the hotspot lab and every capture; `history` hygiene for the demo; repo, CI, gitleaks; demo cheat sheet; the `final` release |
-| **B: Analyzer correctness and data** | **Alexandru** (macOS) | `nmap_xml`, `rules`, `export`, `report` ranking; trap and hostile tests; `inventory`; RO/EN CLI messages; the Standard results and History UI pages; Q&A; technical summary; hour-20 backup laptop |
-| **C: Experience** | **Daniil** (Windows) | the web UI (Home, Devices, Detail, Import, settings, "I fixed it", report); accessibility; proofreading the RO/EN texts and the references; unaided user tests |
-| **Shared** | everyone | lab targets on their own laptop (Mac: Docker + fake SSH; Windows: SMB/RDP + fake telnet/FTP); second checks; pitch; rehearsals |
+| **U: UI** | **Alexandru** (macOS) | everything in `web/`: pages, accessibility, the UI half of every idea, the upload screenshot |
+| **V: scan, safety, history, quality, release** | **Vlad** (Linux, the scanner and demo laptop) | `discovery/`, `scan/`, `history/`, `parse/sanitize`, CLI messages, mutation fuzzer, speed, `tools/`, cheat sheet, hour-20 run, `final` release |
+| **D: explanations, answers, ranking** | **Daniil** (Windows) | `explain/` texts and comparisons, `qa/`, `report/` (ranking, fix plan, HTML report), helper card, technical summary, hour-20 backup laptop |
+| **Shared** | everyone | second checks, pitch, rehearsals |
 
 Each person may use Claude Code; CLAUDE.md applies to everyone.
 
 ### 4.2 Interfaces between the streams
-The contract is the code itself: the data model in §6.3 and the functions in §6.4. The UI reads `analyze --json` / `report.analysis_to_dict` and the `history` functions, so C never re-implements a rule. Before the analyzer existed, the plan was to start from a sample JSON. That is no longer needed.
+The contract is the code itself: the data model in §6.3 and the functions in §6.4, plus the backend functions of §0.5 (I1-b … I7-b). The UI calls them and never re-implements a rule or a text.
 
 ### 4.3 Dependency map: nobody blocks anybody
 
 | Needs | From | Until it lands, work against |
 |---|---|---|
-| C: UI data | B: analyzer | already done: `analyze --json` on the Validation Set |
-| B7: History page | A6: history hygiene | the existing `history` functions on V6a/V6b |
-| C3: "I fixed it" | A5: `recheck` | the lab before/after pair (A3) |
-| B2: trap set | C: second check | C derives rows from §7.2 independently |
-| A3: before/after | B0, C0: lab targets | — (do them first, in H2–3) |
+| U1–U3: UI data | done | `analyze --json`, `report.analysis_to_dict`, `history`, `ask`, `recheck --json` |
+| U5: idea pages | I1-b, I2-b, I3-b, I4-b, I5-b, I7-b | a stub with the agreed return shape; the backend owner posts the shape in their PR first |
+| D3 / I8: texts | — | — |
+| A12: fuzzer | — | the Validation Set |
 
 ### 4.4 Working rules
 - Own branch → PR → merge into `main` when CI is green, after bringing the latest `main` into the branch and rerunning the tests. **Exception:** a PR that touches no code (only PLAN.md, docs or other static files) is merged right after the push, without waiting for CI; `main` is still brought in first. Merge at least every 2 h. Branches are kept.
@@ -302,7 +277,7 @@ Superseded by **§0.8** (schedule from H2). Fixed checkpoints stay: **H3** lab r
                                                                          │
            export (CSV)     report + explain (RO/EN text)     history (JSON) ─► diff / alerts
                                                                          │
-                                         UI (C1, reads the same functions) / report page
+                                         UI (U1, reads the same functions) / report page
 ```
 
 The live scan only produces nmap XML, so lab scans, the Validation Set and the Test Set all go through **one code path**. The analyzer, history and UI run unprivileged (NFR-04). The UI renders from the same functions as the CSV and the CLI, so they cannot disagree.
@@ -320,7 +295,7 @@ netcheck/                      project folder: pyproject.toml, README.md
     explain/explain.py, i18n.py  6  RO/EN texts and fix steps (FR-07/08, NFR-09)
     export/export.py           7  CSV export and answer-key validation (FR-15)
     report/report.py              terminal + JSON rendering shared by the CLI and the UI
-    web/                       8  UI (C1, to come)
+    web/                       8  UI (Alexandru, U1, to come)
     core/models.py, textutil.py   data model and text cleaning
   tests/                       unittest; fixtures/validation (official), lab/ and traps/ to come
 docs/                          organizer-questions.md; demo-cheatsheet.md, technical-summary.md to come
@@ -339,11 +314,11 @@ tools/git-hooks/pre-commit     gitleaks on staged changes
 | `netcheck diff OLD.xml NEW.xml` | What changed between two files (nothing stored) | user |
 | `netcheck history add\|list\|diff\|clear` | FR-10/13, NFR-02: local history, diff, alerts, delete my history | user |
 | `netcheck recheck IP [--network N] [--json] --confirm` | Innovation: one device, device-only record in `$NETCHECK_HOME/rechecks` (**built by Vlad, PR #9**) | nmap child under `sudo` |
-| `netcheck ask "question" FILE` | FR-12: grounded Q&A, deterministic first, optional LLM (in progress, Dextar) | user |
-| `netcheck report FILE -o OUT.html` | FR-14: one-page HTML report, print-to-PDF (in progress, Dextar) | user |
-| `netcheck inventory FOLDER` | dev aid: services, states, versions, titles (in progress, Dextar) | user |
+| `netcheck ask "question" FILE` | FR-12: grounded Q&A, deterministic, never invents (built, Daniil, PR #11) | user |
+| `netcheck report FILE -o OUT.html` | FR-14: one-page HTML report, print-to-PDF (built, Daniil, PR #11) | user |
+| `netcheck inventory FOLDER` | services, states, versions, titles for hour 0/20 review (built, Daniil, PR #11) | user |
 | `netcheck sanitize IN OUT` | A3: mask MACs and hostnames in a copy (built, PR #6) | user |
-| *planned:* `netcheck serve` | C1: the UI on `127.0.0.1` | user |
+| *planned:* `netcheck serve` | U1 (Alexandru): the UI on `127.0.0.1` | user |
 
 `export` reads `*.xml` (case-insensitive) in sorted order; `--pattern` adapts it at hour 20 **without code changes**.
 Exit codes (as implemented): `0` ok (even with ERROR files, and for a dry run without `--confirm`) · `1` error · `2` bad arguments · `3` refused by the guardrail.
@@ -499,8 +474,8 @@ sudo -- nmap -sS -sU -sV --script http-title \
 ## 9. Security and privacy (NFR-01 to NFR-04)
 
 - **Secrets:** configuration only through environment variables; gitleaks in CI and as a pre-commit hook; `gitleaks detect` on the demo laptop (A2).
-- **Hostile input (as built):** the parser guard of §7.1; tests for XXE, billion laughs, external DTD, empty, truncated, binary, wrong root, control and bidi characters. **Missing:** an oversized file and a `<script>` banner/title fixture (B3).
-- **UI hardening (C1):**
+- **Hostile input (as built):** the parser guard of §7.1; tests for XXE, billion laughs, external DTD, empty, truncated, binary, wrong root, control and bidi characters. **Missing:** an oversized file and a `<script>` banner/title fixture (A12, the fuzzer).
+- **UI hardening (U1, Alexandru):**
   - Jinja autoescape (or explicit escaping), never `|safe` on scan data;
   - a CSP header without inline scripts;
   - a CSRF token on POST (import, delete);
@@ -510,7 +485,7 @@ sudo -- nmap -sS -sU -sV --script http-title \
 - **Privacy (as built):**
   - history is one JSON file per scan in `~/.netcheck/history`, owner-only, local only;
   - MACs are stored and shown masked; devices are matched by **IP**, because phones randomise MACs (no MAC hash is kept);
-  - **"Delete my history"**: `netcheck history clear` (CLI) and one button with confirmation in the UI (C2);
+  - **"Delete my history"**: `netcheck history clear` (CLI) and one button with confirmation in the UI (U2);
   - lab fixtures are committed only after `netcheck sanitize` (A3).
 - **The LLM never receives** MACs, hostnames or raw banners: only code, port, service, product/version, device type and severity.
 
@@ -518,22 +493,22 @@ sudo -- nmap -sS -sU -sV --script http-title \
 
 ## 10. Explanations, fixes and the assistant (FR-07, FR-08, FR-12, NFR-06, NFR-09)
 
-### Layer 1: template text (as built in `explain.py` and `i18n.py`; C proofreads, C5)
+### Layer 1: template text (as built in `explain.py` and `i18n.py`; Daniil proofreads, D3)
 - Per code and language: a title, **at most 2 sentences** of explanation, **1–5 ordered steps** (highest-value step first), and OWASP IoT Top 10 / CIS Controls v8 references (checked against the official documents before the pitch).
 - Written for a parent or grandparent, at roughly a 12-year-old level; a technical word is explained the first time it appears; no acronyms in the first sentence.
 - Placeholders are filled **by code** from the scan only (IP, hostname, product, version, page title).
 - Tests already check both languages, the two-sentence limit and that the text uses only scan values.
-- **CLI messages** (guardrail, dry run, errors) also go through `i18n.py` in RO and EN (B5).
+- **CLI messages** (guardrail, dry run, errors) also go through `i18n.py` in RO and EN (A11, Vlad).
 
-### Layer 2: optional LLM polish (B8, after the Musts)
+### Layer 2: optional LLM polish (Daniil, D4, after the Musts)
 - **Input:** the small evidence object only (§9).
 - **Validation before display:** every number in the output appears in the evidence; no CVE IDs, URLs or phone numbers; sentence and step limits hold. On failure, show the template.
 - Cache keyed by hash(evidence, language), so the demo works offline and reads the same way twice.
 - The key comes only from `NETCHECK_LLM_API_KEY`. Without it, everything runs on templates.
 
-### Layer 3: question assistant (FR-12, B8)
+### Layer 3: question assistant (FR-12, built: `netcheck ask`, Daniil)
 - **Deterministic first:** "Which device is the most dangerous, and what should I do first?" is answered by code (`report.most_dangerous_host`, `report.first_fix`).
-- **"Most dangerous" is defined once:** highest total points on the device → more high-severity findings → lowest IP (B4; the code today goes straight from points to the IP).
+- **"Most dangerous" is defined once:** highest total points on the device → more high-severity findings → lowest IP (D2, Daniil; the code today goes straight from points to the IP).
 - **Free-form questions** go to the LLM with the structured evidence of the selected scan; banners and hostnames are delimited as data. The model returns evidence references; code checks each one exists, otherwise a fixed message.
 - **When the scan cannot answer** ("is my password strong?"), say so and suggest what would.
 - **Adversarial test list:** a port not in the scan, a CVE request, a request to scan another network, a question in Romanian, a prompt injection inside a banner.
@@ -561,17 +536,17 @@ sudo -- nmap -sS -sU -sV --script http-title \
 
 | Page | Contents | Owner |
 |---|---|---|
-| **Home** | A **file/network picker at the top** (the jury must know what they are looking at); standard score with traffic light + **icon + word** (80–100 Good · 50–79 Needs attention · < 50 At risk, and **any high finding shows at most "Needs attention"**: display only, the standard score never changes); a **"Fix this first"** card (device, problem in one sentence, first step, button for all steps); counts by severity; change alerts. The jury's answer is visible **without scrolling**, and the full steps are at most 2 clicks away. | C1 |
-| **Devices** | One row per device sorted by risk: device type, vendor, masked MAC, IP, hostname, risk badge, number of findings | C2 |
-| **Device / finding detail** | Explanation, why it matters, numbered steps, evidence (escaped), CIS/OWASP reference, "I fixed it" (C3) | C2, C3 |
-| **History** | Score trend (simple SVG with the values written as text), scan list, diff, pick any two scans | B7 |
-| **Standard results** | Per-file score and findings for a whole folder, from the same function as the CSV; the upload screenshot comes from here | B7 |
-| **Import & settings** | Import an XML file (plain-language error for a broken one), RO/EN switch (on every page, remembered), delete my history | C2 |
-| **Report** (FR-14) | One printable page (print CSS → PDF) for an IT supplier | C6 |
+| **Home** | A **file/network picker at the top** (the jury must know what they are looking at); standard score with traffic light + **icon + word** (80–100 Good · 50–79 Needs attention · < 50 At risk, and **any high finding shows at most "Needs attention"**: display only, the standard score never changes); a **"Fix this first"** card (device, problem in one sentence, first step, button for all steps); counts by severity; change alerts. The jury's answer is visible **without scrolling**, and the full steps are at most 2 clicks away. | U1 |
+| **Devices** | One row per device sorted by risk: device type, vendor, masked MAC, IP, hostname, risk badge, number of findings | U2 |
+| **Device / finding detail** | Explanation, why it matters, numbered steps, evidence (escaped), CIS/OWASP reference, "Why do we say this?" (I4), "I fixed it" (I2) | U2, U5 |
+| **History** | Score trend (simple SVG with the values written as text), scan list, diff, pick any two scans | U3 |
+| **Standard results** | Per-file score and findings for a whole folder, from the same function as the CSV; the upload screenshot comes from here | U3 |
+| **Import & settings** | Import an XML file (plain-language error for a broken one), RO/EN switch (on every page, remembered), delete my history | U2 |
+| **Report** (FR-14) | One printable page (print CSS → PDF) for an IT supplier: **built** as `netcheck report` (Daniil); the UI links to it | U2 |
 
 - **Accessibility:** body text ≥ 16 px; WCAG AA contrast (4.5:1); colour never the only signal; full keyboard use with a visible focus outline; semantic landmarks; `lang` set to the active language.
 - **Security:** §9 UI hardening, including the `Host` check.
-- **Unaided test by H17** (C7): someone who didn't build it gets the jury question. Say nothing, time them, fix every hesitation. Once per language.
+- **Unaided test by H17** (U7): someone who didn't build it gets the jury question. Say nothing, time them, fix every hesitation. Once per language.
 
 ---
 
@@ -594,7 +569,7 @@ sudo -- nmap -sS -sU -sV --script http-title \
 | Windows laptop (Python listener) | fake FTP :21 "220 (vsFTPd 2.3.4)", no login | FTP_CLEARTEXT + OUTDATED |
 | macOS laptop (Python listener) | fake SSH "SSH-2.0-OpenSSH_7.2p2" | SSH_OPEN + OUTDATED |
 
-- **Who hosts what:** Alexandru's Mac runs the Docker targets and the fake SSH (B0); the Windows laptop runs SMB/RDP and the fake telnet/FTP (C0); Vlad's Linux laptop only scans.
+- **Who hosts what:** In the real lab (2026-11-07) Daniil's Windows laptop ran SMB and the fake FTP/SSH/telnet + the admin page, and Vlad's Linux laptop only scanned (`docs/lab-log.md`). A Mac with Docker can host targets the same way.
 - **Spread the targets over two IPs**: Docker containers appear as their host laptop's IP, not as separate devices.
 - **Setup D (Docker network on one laptop), only if the hotspot isolates clients:** create the network as a /24, since Docker defaults to /16 and the guardrail allows at most a /24: `docker network create --subnet 172.30.0.0/24 lab`, then `netcheck scan 172.30.0.0/24 --allow 172.30.0.0/24 --confirm`. Say so in the pitch.
 - **Verify in hour 1–3** that `-sV` really names the fake banners `telnet`, `ftp` and `ssh`, and that the macOS/Windows firewalls let the ports through.
@@ -640,7 +615,7 @@ Test layers:
 **`tools/testset-run.sh <TESTSET_DIR> rc` does steps 2–6 in one go:** a fresh clone of the tag, `inventory` (if present), the export twice with `cmp`, the format checks of `tools/check_results.py`, and `RUN.txt` with the commit, the exact command and the SHA-256 of both files. Steps 1, 7 and 8 stay human.
 
 1. **Freeze:** `main` = tag `rc`, CI green, gitleaks clean.
-2. **Fresh clone** of that exact commit into a new folder; run the setup. **Backup:** Alexandru's Mac has the same fresh clone ready (B10); if the Linux laptop fails, the run moves there, and determinism makes the output identical.
+2. **Fresh clone** of that exact commit into a new folder; run the setup. **Backup:** Daniil's Windows laptop has the same fresh clone ready (D6); if the Linux laptop fails, the run moves there, and determinism makes the output identical.
    - Use a **separate history** for the Test Set: `export NETCHECK_HOME=~/.netcheck-testset` before loading it into the UI, so it never mixes with the lab demo history (A6).
 3. Run `netcheck inventory <testset>` and read every service, state, product and version. Look for near-miss names, `open|filtered`, versions near a threshold, hosts with no MAC or vendor, and the unreadable file. Decide strictly by the catalog text.
 4. Run `netcheck export <testset> -o results/` and **write down the exact command**.
@@ -677,7 +652,7 @@ Rehearse twice with a timer, once with a deliberate failure (LLM offline, hotspo
 **"One fix at a time, with proof."** The Home card shows the single most valuable fix. The user presses "I fixed it", and netcheck re-scans **only that device and port** (through the guardrail). It marks the fix "Resolved ✓" with the evidence stored in history. This ties the brief's *Action* and *Proof* pillars together.
 Supporting points for the pitch: the two-networks safety gate, and grounded Q&A.
 
-### 15.5 One-page technical summary (B; draft at H18, numbers at H21)
+### 15.5 One-page technical summary (Daniil, D5; draft at H18, numbers at H21)
 Lab setup, architecture, assumptions (§7.6 decisions), limitations, LLM use, privacy measures.
 
 ---

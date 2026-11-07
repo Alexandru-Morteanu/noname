@@ -84,7 +84,7 @@ Resolved: SMB_EXPOSED 445, FTP_CLEARTEXT 2121, OUTDATED_SERVICE 2121, TELNET_OPE
 - **UDP `open|filtered`** ports (53, 123, 161, 1900, 5353) are ignored, as the catalog says.
 - **The phone (gateway)** has a private MAC and no hostname but answers DNS. It is literally an UNKNOWN_DEVICE by the catalog rule, and reported as such.
 - **The device-type guess** changed from "Windows computer" to "Computer / laptop" after SMB was closed, because the guess is based on visible services.
-- **Text to improve (C5):** the first Telnet fix step mentions "for a router: type http://…" also on a PC; a device-specific variant would read better.
+- **Text to improve (D3, Daniil):** the first Telnet fix step mentions "for a router: type http://…" also on a PC; a device-specific variant would read better.
 
 ## Second check
 - [ ] Daniil confirms that every finding on 192.168.43.43 is a service he started, and nothing he started is missing.
