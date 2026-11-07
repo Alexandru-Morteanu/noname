@@ -38,6 +38,7 @@ from .parse.nmap_xml import ScanFileError, load_scan
 from .parse.inventory import collect as inventory_collect
 from .qa import answer as qa_answer, answer_to_dict as qa_answer_to_dict
 from .qa import PolishConfig, polish as qa_polish, scan_fact_tokens as qa_scan_facts, expand as qa_expand
+from .qa import compose as qa_compose
 from .qa.qa import _route_context as _qa_route_context
 from .report import analysis_to_dict, fix_plan, paint, progress_text, render_analysis, render_diff, render_fix_plan, render_history, render_receipt, render_recheck, render_why
 from .report.html_report import render_report
@@ -400,22 +401,31 @@ def cmd_ask(args) -> int:
     ans = qa_answer(analysis, args.question, lang=args.lang, gateway=args.gateway,
                     use_router=config.enabled, use_multiquery=use_multiquery)
     used_llm = False
+    composed = False
     text = ans.text
-    if args.polish:
+    hostnames = [h.hostname for h in analysis.scan.hosts if h.hostname]
+    facts = qa_scan_facts(analysis)
+
+    # Idea A composer: a multi-part merged answer is rewritten into one fluent paragraph
+    # (default-on with a key; its own grounded-output gate + fallback to the union text).
+    if config.enabled and ans.intent == "multi" and not args.single:
+        text, composed = qa_compose(ans, args.question, lang=args.lang, config=config,
+                                    redact=hostnames, scan_facts=facts)
+        used_llm = composed
+
+    # --polish: warm rewording for a single-intent answer (the composer already handles
+    # multi). Needs a key; the built-in answer is always the fallback.
+    if args.polish and not composed:
         if not config.enabled:
             _err("--polish needs NETCHECK_LLM_API_KEY; showing the built-in answer", args.lang)
         else:
-            # privacy: never send device hostnames off the machine (teammate #41)
-            hostnames = [h.hostname for h in analysis.scan.hosts if h.hostname]
-            # grounding: validate the rewording against the whole scan's facts, not
-            # only this one answer sentence (so a legitimately-implied number is kept)
-            facts = qa_scan_facts(analysis)
             text, used_llm = qa_polish(ans, args.question, lang=args.lang, config=config,
                                        redact=hostnames, scan_facts=facts)
     if args.json:
         payload = qa_answer_to_dict(ans)
         payload["display_text"] = text
         payload["polished"] = used_llm
+        payload["composed"] = composed
         payload["multiquery"] = use_multiquery
         if use_multiquery:
             # transparency for the UI/demo: show the reformulations the LLM produced.
