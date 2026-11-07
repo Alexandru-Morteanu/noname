@@ -5,6 +5,7 @@
   netcheck recheck IP --confirm        one device again after a fix: resolved / still open (device-only)
   netcheck analyze FILE                FR-03/05/06/07/08/09  offline analysis with RO/EN explanations and fixes
   netcheck plan FILE                   I1  best next fix: ordered fix plan with a score preview
+  netcheck why FILE [IP]               I4  "why do we say this?": each finding traced to the scan
   netcheck export FOLDER -o OUT        FR-15  findings.csv + scores.csv for a folder
   netcheck validate FOLDER             compare with expected_findings.csv / expected_scores.csv
   netcheck diff OLD.xml NEW.xml        FR-10/13  what changed between two scan files
@@ -33,9 +34,10 @@ from .parse.nmap_xml import ScanFileError, load_scan
 from .parse.inventory import collect as inventory_collect
 from .qa import answer as qa_answer, answer_to_dict as qa_answer_to_dict
 from .qa import PolishConfig, polish as qa_polish
-from .report import analysis_to_dict, fix_plan, paint, render_analysis, render_diff, render_fix_plan, render_history, render_receipt, render_recheck
+from .report import analysis_to_dict, fix_plan, paint, render_analysis, render_diff, render_fix_plan, render_history, render_receipt, render_recheck, render_why
 from .report.html_report import render_report
 from .analysis.rules import analyze
+from .analysis.why import why
 from .parse.sanitize import SanitizeError, sanitize_file
 from .scan.scanner import MAX_RATE, ScanError, build_command, display_command, find_nmap, run_scan, top_tcp_ports
 from .scan.scope import ScopeError, build_allowlist, check_target
@@ -372,12 +374,29 @@ def cmd_plan(args) -> int:
     try:
         analysis = analyze(load_scan(args.file))
     except ScanFileError as exc:
-        _err(f"{Path(args.file).name}: cannot be analysed - {exc}")
+        _err(t("cannot_analyse", args.lang, name=Path(args.file).name, reason=_msg(exc, args.lang)), args.lang)
         return EXIT_ERROR
     if args.json:
         print(json.dumps(fix_plan(analysis, args.lang, args.gateway), indent=2, ensure_ascii=False))
     else:
         print(render_fix_plan(analysis, args.lang, args.gateway))
+    return EXIT_OK
+
+
+def cmd_why(args) -> int:
+    """I4-b: "Why do we say this?" - each finding next to the scan lines and the rule that fired."""
+    try:
+        scan = load_scan(args.file)
+    except ScanFileError as exc:
+        _err(t("cannot_analyse", args.lang, name=Path(args.file).name, reason=_msg(exc, args.lang)), args.lang)
+        return EXIT_ERROR
+    findings = [f for f in analyze(scan).findings
+                if (not args.ip or f.ip == args.ip) and (not args.code or f.code == args.code.upper())]
+    answers = [why(f, scan, args.lang) for f in findings]
+    if args.json:
+        print(json.dumps(answers, indent=2, ensure_ascii=False))
+    else:
+        print("\n\n".join(render_why(w, args.lang) for w in answers) or t("why_nothing", args.lang))
     return EXIT_OK
 
 
@@ -602,6 +621,13 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--gateway", help="gateway IP, improves the device-type guess")
     p.add_argument("--json", action="store_true", help="machine-readable plan for the UI")
     p.set_defaults(func=cmd_plan)
+
+    p = sub.add_parser("why", parents=[lang], help='"Why do we say this?": each finding traced to the scan (I4)')
+    p.add_argument("file", help="the scan file")
+    p.add_argument("ip", nargs="?", help="only this device")
+    p.add_argument("--code", help="only this finding code, e.g. HTTP_ADMIN_CLEARTEXT")
+    p.add_argument("--json", action="store_true", help="machine-readable, for the UI")
+    p.set_defaults(func=cmd_why)
 
     p = sub.add_parser("report", parents=[lang], help="one-page HTML report, printable to PDF (FR-14)")
     p.add_argument("file", help="the scan file to report on")
