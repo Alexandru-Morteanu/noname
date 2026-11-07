@@ -115,5 +115,32 @@ class CliInRomanianTest(unittest.TestCase):
             self.assertIn("Istoricul tău a fost șters", out.getvalue())
 
 
+    def test_history_in_romanian(self):
+        lab = Path(__file__).parent / "fixtures" / "lab"
+        with tempfile.TemporaryDirectory() as home:
+            with mock.patch.dict(os.environ, {"NETCHECK_HOME": home}):
+                out, err = io.StringIO(), io.StringIO()
+                with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                    self.assertEqual(cli.main(["history", "diff", "--lang", "ro"]), cli.EXIT_ERROR)
+                    cli.main(["history", "add", str(lab / "lab_before.xml"), "--lang", "ro"])
+                    cli.main(["history", "list", "--lang", "ro"])
+                    self.assertEqual(cli.main(["history", "diff", "1", "9", "--lang", "ro"]), cli.EXIT_ERROR)
+        self.assertIn("eroare: e nevoie de cel puțin două scanări", err.getvalue())
+        self.assertIn("nu există scanarea '9' în istoric", err.getvalue())
+        self.assertIn("lab_before.xml: scor 5 - salvat în istoric", out.getvalue())
+        self.assertIn("Scanat", out.getvalue())
+
+
+class LongCommandLineTest(unittest.TestCase):
+    def test_network_is_read_after_a_thousand_ports(self):
+        """A live scan lists ~1000 ports before the target; the history must still find the subnet."""
+        from netcheck.analysis.rules import analyze
+        from netcheck.history import snapshot
+        from netcheck.parse.nmap_xml import load_scan
+        scan = load_scan(Path(__file__).parent / "fixtures" / "lab" / "lab_before.xml")
+        self.assertGreater(len(scan.nmap_args), 3000)
+        self.assertEqual(snapshot(analyze(scan), "a" * 64)["network"], "192.168.43.0/24")
+
+
 if __name__ == "__main__":
     unittest.main()

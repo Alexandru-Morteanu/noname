@@ -439,7 +439,8 @@ def render_history(records: List[dict], lang: str = "en", color: Optional[bool] 
         by_net.setdefault(r["network"], []).append(r)
     for net, recs in by_net.items():
         out.append(c(f"{t('history', lang)}  {net}", "bold"))
-        rows = [["#", "ID", "Scanned", "File", "Score", "Findings", "Change"]]
+        rows = [["#", "ID", t("hist_col_scanned", lang), t("hist_col_file", lang), t("score_trend", lang),
+                 t("hist_col_findings", lang), t("hist_col_change", lang)]]
         prev = None
         for i, r in enumerate(recs, 1):
             change = ""

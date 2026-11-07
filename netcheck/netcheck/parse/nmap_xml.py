@@ -21,6 +21,7 @@ from ..core.models import Host, Port, ScanResult, Script, Service
 from ..core.textutil import clean
 
 MAX_FILE_BYTES = 20 * 1024 * 1024  # 20 MB is far above any /24 scan
+MAX_ARGS_CHARS = 16000  # nmap's command line: our live scans list ~1000 ports (about 4000 characters)
 
 
 class ScanFileError(LocalizedError):
@@ -96,7 +97,7 @@ def _build(root: ET.Element, name: str) -> ScanResult:
     return ScanResult(
         file=name,
         hosts=hosts,
-        nmap_args=clean(root.get("args")),
+        nmap_args=clean(root.get("args"), MAX_ARGS_CHARS),  # the target comes last, after ~1000 ports
         nmap_version=clean(root.get("version"), 20),
         start=start,
     )

@@ -65,8 +65,8 @@ def _load_analysis(path):
 
 def _store_and_compare(analysis, sha, lang, network=None, gateway=None, quiet_first=False) -> None:
     record, added = add_record(snapshot(analysis, sha, network, gateway))
-    status = "saved to history" if added else "already in history"
-    print(f"{analysis.scan.file}: score {analysis.score} - {status} as {record['id']} (network {record['network']})")
+    print(t("hist_saved" if added else "hist_already", lang, file=analysis.scan.file, score=analysis.score,
+            id=record["id"], network=record["network"]))
     prev = previous_of(record)
     if prev is None:
         if not quiet_first:
@@ -90,17 +90,16 @@ def cmd_detect(args) -> int:
     if args.json:
         print(json.dumps(d, indent=2))
         return EXIT_OK
-    print(f"Interface : {d['interface']}")
-    print(f"Address   : {d['address']}")
-    print(f"Subnet    : {d['network']}  ({d['hosts_in_subnet']} possible devices)")
-    print(f"Gateway   : {d['gateway'] or '-'}")
-    print(f"Default scan allowlist: {d['network']}")
+    print(t("det_interface", args.lang, value=d["interface"]))
+    print(t("det_address", args.lang, value=d["address"]))
+    print(t("det_subnet", args.lang, value=d["network"], count=d["hosts_in_subnet"]))
+    print(t("det_gateway", args.lang, value=d["gateway"] or "-"))
+    print(t("det_allowlist", args.lang, value=d["network"]))
     if d["lab_networks"]:
-        print(f"Local lab networks (Docker/VMs): {', '.join(d['lab_networks'])}")
+        print(t("det_lab", args.lang, value=", ".join(d["lab_networks"])))
     if d["other_networks"]:
-        print(paint("WARNING: ", "high", sys.stdout.isatty())
-              + f"also connected to {', '.join(d['other_networks'])} - live scans are refused until you "
-              "disconnect it or pick the hotspot with --interface")
+        print(paint(t("label_warning", args.lang), "high", sys.stdout.isatty())
+              + t("det_other", args.lang, value=", ".join(d["other_networks"])))
     return EXIT_OK
 
 
@@ -489,14 +488,14 @@ def cmd_history_diff(args) -> int:
         if args.old and args.new:
             old, new = find_record(args.old, network), find_record(args.new, network)
         elif args.old or args.new:
-            raise HistoryError("give two scans (OLD NEW) or none for the last two")
+            raise HistoryError("hist_two_or_none")
         else:
             records = load_all(network)
             if len(records) < 2:
-                raise HistoryError("need at least two scans of the same network in the history")
+                raise HistoryError("hist_need_two")
             old, new = records[-2], records[-1]
     except HistoryError as exc:
-        _err(str(exc))
+        _err(_msg(exc, args.lang), args.lang)
         return EXIT_ERROR
     d = diff(old, new)
     if args.json:
