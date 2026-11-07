@@ -10,3 +10,5 @@ dist/
 /scores.csv
 /out/
 /scans/
+# raw lab captures contain real MACs/hostnames - commit only sanitized copies
+/lab_scans/
