@@ -65,11 +65,11 @@ def write_csvs(results: List[FileResult], out_dir: Path) -> Tuple[Path, Path]:
     findings_path = out_dir / "findings.csv"
     scores_path = out_dir / "scores.csv"
     with findings_path.open("w", newline="", encoding="utf-8") as fh:
-        w = csv.writer(fh)
+        w = csv.writer(fh, lineterminator="\n")
         w.writerow(FINDINGS_HEADER)
         w.writerows(finding_rows(results))
     with scores_path.open("w", newline="", encoding="utf-8") as fh:
-        w = csv.writer(fh)
+        w = csv.writer(fh, lineterminator="\n")
         w.writerow(SCORES_HEADER)
         w.writerows(score_rows(results))
     return findings_path, scores_path
