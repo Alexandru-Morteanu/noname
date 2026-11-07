@@ -9,7 +9,8 @@ from unittest import mock
 
 from netcheck import cli
 from netcheck.discovery.netinfo import (NetDetectError, NetInfo, choose_network, is_virtual, parse_linux_addrs,
-                              parse_linux_routes, parse_macos_ifconfig, parse_macos_route, parse_windows_lines)
+                              parse_linux_routes, parse_macos_ifconfig, parse_macos_route, parse_netsh_wlan,
+                              parse_networksetup, parse_nmcli_wifi, parse_windows_lines)
 from netcheck.scan.scanner import ScanError, build_command
 
 LINUX_ADDRS = """\
@@ -148,3 +149,55 @@ class ScanRefusedBeforeNmapTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class HotspotNameTest(unittest.TestCase):
+    """A10: a live scan of the connected network needs the Wi-Fi to be the team hotspot RSH-<n>."""
+
+    def test_parsers(self):
+        nmcli = "no:Venue\\:Guest:wlp62s0\nyes:RSH-NONAME:wlp62s0\nyes:Other:wlan1\n"
+        self.assertEqual(parse_nmcli_wifi(nmcli, "wlp62s0"), "RSH-NONAME")
+        self.assertEqual(parse_nmcli_wifi("yes:Cafe\\:Free:wlan0\n", "wlan0"), "Cafe:Free")
+        self.assertIsNone(parse_nmcli_wifi(nmcli, "eth0"))
+        self.assertEqual(parse_networksetup("Current Wi-Fi Network: RSH-7\n"), "RSH-7")
+        self.assertIsNone(parse_networksetup("You are not associated with an AirPort network.\n"))
+        netsh = ("\r\nThere is 1 interface on the system:\r\n\r\n    Name                   : Wi-Fi\r\n"
+                 "    State                  : connected\r\n    SSID                   : RSH-7\r\n"
+                 "    BSSID                  : aa:bb:cc:dd:ee:ff\r\n\r\n")
+        self.assertEqual(parse_netsh_wlan(netsh, "Wi-Fi"), "RSH-7")
+        self.assertIsNone(parse_netsh_wlan(netsh, "Ethernet"))
+
+    def scan(self, argv, info, ssid):
+        out = io.StringIO()
+        with mock.patch.object(cli, "detect_network", return_value=info), \
+                mock.patch.object(cli, "wifi_ssid", return_value=ssid) as read_ssid, \
+                mock.patch.object(cli, "find_nmap", return_value="nmap"), \
+                mock.patch.object(cli, "top_tcp_ports", return_value="22,80"), \
+                mock.patch.object(cli, "run_scan", side_effect=AssertionError("nmap started")) as run, \
+                mock.patch("subprocess.run", side_effect=AssertionError("a process was started")), \
+                mock.patch.dict(os.environ, {}, clear=True), \
+                contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+            code = cli.main(["scan"] + argv)
+        run.assert_not_called()
+        return code, out.getvalue(), read_ssid
+
+    def test_other_wifi_is_refused_even_in_scope(self):
+        code, out, _ = self.scan(["--confirm"], HOTSPOT, "Venue-Guest")
+        self.assertEqual(code, cli.EXIT_REFUSED)
+        self.assertIn("Venue-Guest", out)
+
+    def test_team_hotspot_passes(self):
+        code, out, _ = self.scan([], HOTSPOT, "RSH-NONAME")  # dry run
+        self.assertEqual(code, cli.EXIT_OK)
+        self.assertIn("Dry run", out)
+        self.assertNotIn("WARNING", out)
+
+    def test_unknown_name_warns_but_does_not_block(self):
+        code, out, _ = self.scan([], HOTSPOT, None)  # e.g. USB tethering, or macOS hides the name
+        self.assertEqual(code, cli.EXIT_OK)
+        self.assertIn("WARNING", out)
+
+    def test_docker_lab_network_needs_no_wifi_name(self):
+        code, out, read_ssid = self.scan(["172.17.0.0/24", "--allow", "172.17.0.0/24"], HOTSPOT, "Venue-Guest")
+        self.assertEqual(code, cli.EXIT_OK)
+        read_ssid.assert_not_called()

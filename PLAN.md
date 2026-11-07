@@ -92,7 +92,7 @@ Rule for everything below: **nobody verifies their own work alone.** Every PR is
 | A7 | (Written; UI command and lab fixture path to be filled in.) Demo cheat sheet `docs/demo-cheatsheet.md` for the 7 live checks | every command copy-pasteable | C runs every command word for word |
 | A8 | Venue subnet for the guardrail demo, read from a phone's Wi-Fi details (the scanner never joins the venue Wi-Fi) | written in the cheat sheet | — |
 | A9 | Release: tag `final` **and** a GitHub Release; jury access to the private repo as the organizers say (question 21) | done before H22 | B checks the tag is the uploaded commit |
-| A10 | *Stretch:* refuse live scans when the Wi-Fi name does not start with `RSH-` | — | — |
+| A10 | (Built, with tests.) Refuse live scans of the connected network when the Wi-Fi name does not start with `RSH-`; if the name cannot be read (cable, USB tethering, macOS hiding it) print a warning | `scan` on a non-`RSH-` Wi-Fi is refused before nmap | B reviews |
 
 #### B: Alexandru (macOS): analyzer correctness, CLI texts, data pages, technical summary
 | # | Task | Done when | Second check |
@@ -466,7 +466,7 @@ Each one lives in one named place in the code; [docs/organizer-questions.md](doc
 - The scan network is the interface with the default route, or the one named with `--interface`.
 - It also reports **other real networks** (Wi-Fi, Ethernet, VPN) and **local lab networks** (Docker, VM bridges: `docker*`, `br-*`, `veth*`, `virbr*`, `vEthernet`, …).
 - **One-network gate:** a live scan is refused while another real network is up, unless `--interface` names the hotspot. The brief requires the scanner to be on the hotspot only.
-- *Stretch (A10):* require a Wi-Fi name starting with `RSH-`.
+- **Hotspot name (A10, built):** when the scanned network is the connected one, the Wi-Fi name must start with `RSH-`, otherwise the scan is refused before nmap. If the name cannot be read (cable, USB tethering, macOS hiding it) only a warning is printed. Not checked for a local Docker lab network.
 
 ### 8.2 Guardrail (FR-02, `scope.py` + `cli.py`): first failure refuses, exit 3, before any process starts
 1. One-network gate (§8.1).
@@ -637,6 +637,8 @@ Test layers:
 ## 15. Hour 20 and the jury session
 
 ### 15.1 Test Set procedure (one person drives on the Linux laptop, one reviews)
+**`tools/testset-run.sh <TESTSET_DIR> rc` does steps 2–6 in one go:** a fresh clone of the tag, `inventory` (if present), the export twice with `cmp`, the format checks of `tools/check_results.py`, and `RUN.txt` with the commit, the exact command and the SHA-256 of both files. Steps 1, 7 and 8 stay human.
+
 1. **Freeze:** `main` = tag `rc`, CI green, gitleaks clean.
 2. **Fresh clone** of that exact commit into a new folder; run the setup. **Backup:** Alexandru's Mac has the same fresh clone ready (B10); if the Linux laptop fails, the run moves there, and determinism makes the output identical.
    - Use a **separate history** for the Test Set: `export NETCHECK_HOME=~/.netcheck-testset` before loading it into the UI, so it never mixes with the lab demo history (A6).

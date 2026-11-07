@@ -18,7 +18,7 @@ Every command below has been run once on the Validation Set. Placeholders are in
 | One real network | `python3 -m netcheck detect` | no `WARNING` line |
 | gitleaks installed | `gitleaks version` | prints a version |
 | Venue subnet noted (from a **phone's** Wi-Fi details, never by joining it) | write it here: `<VENUE_CIDR>` = ………… | — |
-| Test Set results kept | `~/testset-results/findings.csv`, `scores.csv` (the uploaded files) | same files as the upload |
+| Test Set results kept | `tools/testset-run.sh <TESTSET_DIR> rc` (run from the repo root), then `cp -r ~/testset-run-*/results ~/testset-results` | same files as the upload (`RUN.txt` has their SHA-256) |
 | Test Set folder kept | `<TESTSET_DIR>` = ………… | — |
 
 **One history per dataset** (PLAN.md §11, task A6). The Validation Set and the Test Set all use `192.168.1.0/24`. In one shared history they would be paired by subnet and produce fake diffs and alerts. So each dataset gets its own `NETCHECK_HOME`:
