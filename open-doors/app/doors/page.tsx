@@ -72,6 +72,11 @@ function DoorCard({ n, f, host, file }: { n: number; f: Finding; host?: Host; fi
 
       <h2 className="mt-5 text-[clamp(22px,2.4vw,30px)] font-semibold leading-tight tracking-[-0.03em]">{f.title[lang]}</h2>
       <p className="mt-3 max-w-3xl text-[15.5px] leading-relaxed text-muted">{f.explanation[lang]}</p>
+      {f.analogy?.[lang] && (
+        <blockquote className="mt-4 max-w-3xl rounded-2xl bg-surface-2 px-5 py-4 font-serif text-[19px] italic leading-snug text-ink">
+          “{f.analogy[lang]}”
+        </blockquote>
+      )}
 
       {host && (
         <Link href={href("/devices", `#dev-${host.ip}`)} className="mt-4 inline-flex items-center gap-2 text-sm text-muted hover:text-ink">

@@ -55,6 +55,8 @@ export interface Finding {
   explanation: L10n;
   fix_steps: { en: string[]; ro: string[] };
   references: string[];
+  /** Everyday comparison (newer netcheck versions only). */
+  analogy?: L10n;
 }
 
 export interface Analysis {

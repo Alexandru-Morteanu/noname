@@ -36,8 +36,9 @@ export async function loadCatalog(): Promise<Outcome<Catalog>> {
   if (catalogCache) return { ok: true, data: catalogCache };
   const script = [
     "import json",
-    "from netcheck.explain import TEXTS",
-    "from netcheck.devices import DEVICE_TYPES",
+    // netcheck moved these modules once already; accept both layouts.
+    "try:\n    from netcheck.explain.explain import TEXTS\nexcept ImportError:\n    from netcheck.explain import TEXTS",
+    "try:\n    from netcheck.parse.devices import DEVICE_TYPES\nexcept ImportError:\n    from netcheck.devices import DEVICE_TYPES",
     "titles = {c: {l: v[l]['title'] for l in ('en', 'ro')} for c, v in TEXTS.items()}",
     "print(json.dumps({'titles': titles, 'devices': DEVICE_TYPES}, ensure_ascii=False))",
   ].join("\n");

@@ -30,6 +30,9 @@ function childEnv(): NodeJS.ProcessEnv {
   return {
     ...process.env,
     NETCHECK_HOME,
+    // The UI parses a few English output lines (REFUSED, In scope, Saved scan, validate summary);
+    // commands that show text to people get an explicit --lang instead.
+    NETCHECK_LANG: "en",
     PYTHONIOENCODING: "utf-8",
     PYTHONDONTWRITEBYTECODE: "1",
     NO_COLOR: "1",
