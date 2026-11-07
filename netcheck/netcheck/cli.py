@@ -37,7 +37,8 @@ from .discovery.netinfo import NetDetectError, team_hotspot, detect_network, lab
 from .parse.nmap_xml import ScanFileError, load_scan
 from .parse.inventory import collect as inventory_collect
 from .qa import answer as qa_answer, answer_to_dict as qa_answer_to_dict
-from .qa import PolishConfig, polish as qa_polish, scan_fact_tokens as qa_scan_facts
+from .qa import PolishConfig, polish as qa_polish, scan_fact_tokens as qa_scan_facts, expand as qa_expand
+from .qa.qa import _route_context as _qa_route_context
 from .report import analysis_to_dict, fix_plan, paint, progress_text, render_analysis, render_diff, render_fix_plan, render_history, render_receipt, render_recheck, render_why
 from .report.html_report import render_report
 from .analysis.rules import analyze
@@ -390,11 +391,14 @@ def cmd_ask(args) -> int:
         return EXIT_ERROR
     # LLM layer. The *router* runs by default whenever a key is configured, so natural
     # phrasings the keywords miss ("how do I improve safety?") still land on the right
-    # grounded answer. The *rewording* (warmer prose) stays behind --polish. Either way
-    # the facts and the grounding decision come from the deterministic builders.
+    # grounded answer. *Multi-query* (also default-on with a key, disable with --single)
+    # expands the question into a few reformulations and merges the grounded answers.
+    # The *rewording* (warmer prose) stays behind --polish. Either way the facts and the
+    # grounding decision come from the deterministic builders.
     config = PolishConfig.from_env()
+    use_multiquery = config.enabled and config.multiquery and not args.single
     ans = qa_answer(analysis, args.question, lang=args.lang, gateway=args.gateway,
-                    use_router=config.enabled)
+                    use_router=config.enabled, use_multiquery=use_multiquery)
     used_llm = False
     text = ans.text
     if args.polish:
@@ -412,6 +416,15 @@ def cmd_ask(args) -> int:
         payload = qa_answer_to_dict(ans)
         payload["display_text"] = text
         payload["polished"] = used_llm
+        payload["multiquery"] = use_multiquery
+        if use_multiquery:
+            # transparency for the UI/demo: show the reformulations the LLM produced.
+            # expand() is cached, so this does not add a real second round-trip.
+            try:
+                payload["reformulations"] = qa_expand(args.question, args.lang,
+                                                       _qa_route_context(analysis), config)
+            except Exception:  # noqa: BLE001 - transparency only, never fail the answer
+                payload["reformulations"] = [args.question]
         print(json.dumps(payload, indent=2, ensure_ascii=False))
         return EXIT_OK
     color = sys.stdout.isatty()
@@ -724,6 +737,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--polish", action="store_true",
                    help="reword the answer with the optional assistant (needs NETCHECK_LLM_API_KEY; "
                         "the built-in answer is always the fallback)")
+    p.add_argument("--single", action="store_true",
+                   help="disable multi-query expansion: resolve the question in a single shot "
+                        "(multi-query is otherwise on when NETCHECK_LLM_API_KEY is set)")
     p.add_argument("--json", action="store_true", help="machine-readable answer for the UI")
     p.set_defaults(func=cmd_ask)
 
