@@ -1,7 +1,7 @@
 # netcheck — Technical Summary
 
 **R Systems Hackathon 2026 · "Secure Networks, Simply Explained"**
-One-page overview for the jury. Full per-requirement proof: [evidence.md](evidence.md). Plan: [../PLAN.md](../PLAN.md).
+One-page overview for the jury. Full per-requirement proof: [../process/evidence.md](../process/evidence.md). Plan: [../../PLAN.md](../../PLAN.md).
 Draft at H18; the measured numbers are from our hotspot lab and are final.
 
 ## What it does

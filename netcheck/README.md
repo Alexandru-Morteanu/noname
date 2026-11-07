@@ -128,7 +128,7 @@ NETCHECK_HOME=~/.netcheck-validation python3 -m netcheck history diff 1 2 --netw
 
 `netcheck export` never writes any history, so a Test Set run cannot change the lab demo.
 `netcheck recheck` results are stored apart (`$NETCHECK_HOME/rechecks`) and never change a
-network's score, trend or alerts. The live demo commands are in `docs/demo-cheatsheet.md`.
+network's score, trend or alerts. The live demo commands are in `docs/demo/demo-cheatsheet.md`.
 
 ## Safety of scan files (NFR-03)
 

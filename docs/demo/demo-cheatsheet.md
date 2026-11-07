@@ -102,7 +102,7 @@ export NETCHECK_HOME=~/.netcheck-lab
 python3 -m netcheck history list --lang ro
 python3 -m netcheck history diff --lang ro
 ```
-**Expected:** our lab before → after, the resolved findings and the score going up. Our numbers: score **5 → 65**, 4 findings resolved ([lab-log.md](lab-log.md)).
+**Expected:** our lab before → after, the resolved findings and the score going up. Our numbers: score **5 → 65**, 4 findings resolved ([../process/lab-log.md](../process/lab-log.md)).
 
 Optional proof for one device (the innovation): fix something on a target, then
 ```bash

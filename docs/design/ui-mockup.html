@@ -1,0 +1,521 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>netcheck — home screen (design template v2)</title>
+<style>
+  /* =========================================================================
+     netcheck home screen — visual design template (v2)
+     Matches docs/design/netcheck-home-screen-reference.pdf.
+     Static HTML to judge the look only; the real build is Python + Streamlit
+     calling the existing backend (report.analysis_to_dict, report.fix_plan,
+     qa.answer, history.diff, explain.helper_card). Values are from the lab
+     sample (score 30, 7 open doors) so it reads truthfully.
+
+     Direction (frontend-design): subject is home safety — "every open service
+     is a door". Metaphor is fully built in: a house with rooms, open vs locked
+     doors. One confident headline + score is the bold moment; everything else
+     is calm. Palette is friendly ink + royal blue action, with risk states in
+     vermilion / amber / green — not the cream-terracotta or dark-acid-green
+     AI-generated defaults.
+     better-ui: concentric radii, shadow-for-elevation, press 0.96, hover only
+     on hover pointers, reduced-motion honoured, icon+word+colour for every
+     state, 16px+ text, visible focus ring.
+     ========================================================================= */
+  :root {
+    --page:     #f3f4f6;   /* cool light-grey canvas */
+    --surface:  #ffffff;
+    --ink:      #141a21;   /* near-black, slightly cool */
+    --ink-soft: #596573;   /* secondary text (AA on white and on --page) */
+    --line:     #e4e7eb;   /* hairline borders / dividers */
+
+    --blue:     #2550e6;   /* THE action colour (primary buttons, links, current fix) */
+    --blue-ink: #1b3bb0;
+    --navy:     #141a2e;   /* dark card (ask-your-network) */
+
+    /* risk states — each always pairs with an icon + a word, never colour alone */
+    --high:     #d23b22;   --high-bg:#fdece8;   --high-line:#f3b9ab;   /* At risk / Fix today */
+    --med:      #b5730a;   --med-bg:#fbf0d8;    --med-line:#eccf93;    /* Fix this week */
+    --ok:       #1f7a46;   --ok-bg:#e3f3e9;     --ok-line:#a9d9bc;     /* Safe / gain */
+
+    --r-xs:6px; --r-sm:10px; --r-md:14px; --r-lg:20px;  --r-pill:999px;
+    --pad:24px;
+
+    --shadow-1: 0 1px 2px rgba(20,26,33,.05), 0 1px 3px rgba(20,26,33,.06);
+    --shadow-2: 0 4px 10px rgba(20,26,33,.06), 0 10px 24px rgba(20,26,33,.08);
+
+    --font: "Poppins", "Segoe UI", system-ui, -apple-system, sans-serif;
+  }
+  * { box-sizing:border-box; }
+  html { font-size:16px; }
+  body {
+    margin:0; background:var(--page); color:var(--ink);
+    font-family:var(--font); line-height:1.5; -webkit-font-smoothing:antialiased;
+    letter-spacing:-0.005em;
+  }
+  h1,h2,h3{ margin:0; font-weight:700; letter-spacing:-0.02em; line-height:1.15; }
+  h1{ font-size:2.6rem; }
+  h2{ font-size:1.5rem; }
+  p{ margin:0; }
+  a{ color:var(--blue); text-decoration:none; font-weight:600; }
+  @media (hover:hover){ a:hover{ text-decoration:underline; } }
+  :focus-visible{ outline:3px solid var(--blue); outline-offset:2px; border-radius:var(--r-xs); }
+  svg{ display:block; }
+
+  .wrap{ max-width:1180px; margin:0 auto; padding:0 28px; }
+
+  /* ---- top bar ---- */
+  .topbar{ background:var(--surface); border-bottom:1px solid var(--line); }
+  .topbar .wrap{ display:flex; align-items:center; gap:20px; padding:16px 28px; }
+  .brand{ display:flex; align-items:center; gap:12px; }
+  .brand .mark{ width:44px;height:44px;border-radius:var(--r-md); background:var(--blue);
+    display:grid;place-items:center; color:#fff; box-shadow:var(--shadow-1); }
+  .brand .nm{ font-size:1.3rem; font-weight:700; }
+  .brand .sub{ color:var(--ink-soft); font-size:.82rem; font-weight:500; margin-top:1px; }
+  .showing{ display:flex; align-items:center; gap:10px; color:var(--ink-soft); font-size:.95rem; }
+  .select{ display:inline-flex; align-items:center; gap:10px; background:var(--surface);
+    border:1px solid var(--line); border-radius:var(--r-sm); padding:10px 14px; font-weight:600; cursor:pointer; color:var(--ink); }
+  .spacer{ flex:1; }
+  .lang{ display:inline-flex; border:1px solid var(--line); border-radius:var(--r-sm); overflow:hidden; }
+  .lang button{ border:0; background:var(--surface); color:var(--ink-soft); font:inherit; font-weight:600;
+    padding:9px 14px; cursor:pointer; }
+  .lang button[aria-pressed="true"]{ background:var(--ink); color:#fff; }
+  .ask-top{ display:inline-flex; align-items:center; gap:8px; border:1px solid var(--line);
+    background:var(--surface); border-radius:var(--r-sm); padding:10px 16px 10px 14px; font-weight:600; cursor:pointer; color:var(--ink); }
+
+  /* ---- change-alert banner ---- */
+  .alert{ margin:22px 0 0; background:var(--med-bg); border:1px solid var(--med-line);
+    border-radius:var(--r-md); padding:16px 18px; display:flex; align-items:center; gap:14px; }
+  .alert .bell{ color:var(--med); flex:none; }
+  .alert p{ flex:1; }
+  .alert b{ font-weight:700; }
+  .btn{ font:inherit; font-weight:600; cursor:pointer; border-radius:var(--r-sm);
+    padding:10px 16px; border:1px solid var(--line); background:var(--surface); color:var(--ink);
+    transition: scale 150ms ease-out, background-color 150ms ease-out; }
+  .btn:active:not(:disabled){ scale:.96; }
+  @media (prefers-reduced-motion: reduce){ .btn:active{ scale:1; } }
+  .btn.solid{ background:var(--blue); color:#fff; border-color:transparent; }
+  .btn.dark{ background:#5a3a12; color:#fff; border-color:transparent; }
+  @media (hover:hover){ .btn:hover{ background:var(--page); } .btn.solid:hover{ background:var(--blue-ink); } .btn.dark:hover{ filter:brightness(1.1);} }
+
+  /* ---- page head ---- */
+  .eyebrow{ color:var(--ink-soft); font-size:.8rem; font-weight:700; letter-spacing:.06em; margin:34px 0 10px; }
+  .headline{ max-width:20ch; margin-bottom:26px; }
+
+  /* ---- hero grid: score card + fix-first card ---- */
+  .hero{ display:grid; grid-template-columns:5fr 7fr; gap:22px; align-items:stretch; }
+  .card{ background:var(--surface); border:1px solid var(--line); border-radius:var(--r-lg);
+    box-shadow:var(--shadow-1); padding:var(--pad); }
+
+  /* score card */
+  .score-top{ display:flex; align-items:center; gap:22px; }
+  .donut{ position:relative; width:150px; height:150px; flex:none; }
+  .donut svg{ transform:rotate(-90deg); }
+  .donut .ctr{ position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; }
+  .donut .n{ font-size:2.6rem; font-weight:700; font-variant-numeric:tabular-nums; line-height:1; }
+  .donut .d{ color:var(--ink-soft); font-size:.8rem; margin-top:2px; }
+  .pill{ display:inline-flex; align-items:center; gap:7px; padding:7px 13px; border-radius:var(--r-pill);
+    font-weight:700; font-size:.92rem; border:1px solid transparent; }
+  .pill.high{ background:var(--high-bg); color:var(--high); }
+  .pill.med{ background:var(--med-bg); color:var(--med); }
+  .pill.ok{ background:var(--ok-bg); color:var(--ok); }
+  .score-side p{ color:var(--ink-soft); margin-top:12px; max-width:22ch; }
+  .score-side b{ color:var(--ink); }
+  .score-breakdown{ margin-top:22px; border-top:1px solid var(--line); padding-top:18px; display:grid; gap:14px; }
+  .brk{ display:flex; align-items:center; gap:12px; }
+  .brk .ico{ flex:none; }
+  .brk .lbl{ flex:1; font-weight:600; }
+  .brk .num{ font-weight:700; font-variant-numeric:tabular-nums; }
+  .brk.high .ico{ color:var(--high);} .brk.med .ico{ color:var(--med);} .brk.ok .ico{ color:var(--ink-soft);}
+  .foot-note{ color:var(--ink-soft); font-size:.82rem; margin-top:16px; }
+
+  /* fix-first card */
+  .fix-first{ border:1px solid var(--line); position:relative; display:flex; flex-direction:column; }
+  .ff-head{ display:flex; align-items:center; justify-content:space-between; }
+  .ff-badge{ display:inline-flex; align-items:center; gap:8px; color:var(--blue); font-weight:700; font-size:.82rem; letter-spacing:.04em; }
+  .ff-meta{ color:var(--ink-soft); font-size:.82rem; }
+  .ff-dev{ display:flex; align-items:center; gap:12px; margin-top:16px; }
+  .ff-dev .ic{ width:40px;height:40px;border-radius:var(--r-sm); background:var(--high-bg); color:var(--high); display:grid;place-items:center; flex:none; }
+  .ff-dev .nm{ font-weight:700; }
+  .ff-dev .mt{ color:var(--ink-soft); font-size:.86rem; }
+  .fix-first h2{ margin:18px 0 10px; max-width:24ch; }
+  .fix-first .body{ color:var(--ink-soft); max-width:52ch; }
+  .chips{ display:flex; flex-wrap:wrap; gap:10px; margin:18px 0; }
+  .chip{ display:inline-flex; align-items:center; gap:7px; padding:8px 13px; border-radius:var(--r-pill);
+    font-size:.86rem; font-weight:600; background:var(--page); color:var(--ink); border:1px solid var(--line); }
+  .chip.gain{ background:var(--ok-bg); color:var(--ok); border-color:var(--ok-line); }
+  .chip .ico{ color:currentColor; }
+  .ff-actions{ display:flex; align-items:center; gap:12px; margin-top:auto; padding-top:6px; flex-wrap:wrap; }
+  .link-row{ display:inline-flex; align-items:center; gap:8px; margin-top:18px; color:var(--blue); font-weight:600; }
+
+  /* ---- house section ---- */
+  .section{ margin-top:22px; }
+  .house-head{ display:flex; align-items:flex-start; justify-content:space-between; gap:16px; }
+  .house-head p{ color:var(--ink-soft); max-width:62ch; margin-top:8px; }
+  .toggle{ display:inline-flex; border:1px solid var(--line); border-radius:var(--r-sm); overflow:hidden; flex:none; }
+  .toggle button{ border:0; background:var(--surface); color:var(--ink-soft); font:inherit; font-weight:600;
+    padding:9px 15px; cursor:pointer; display:inline-flex; align-items:center; gap:7px; }
+  .toggle button[aria-pressed="true"]{ background:var(--page); color:var(--ink); }
+  .legend{ display:flex; gap:22px; margin:16px 0 18px; color:var(--ink-soft); font-size:.9rem; flex-wrap:wrap; }
+  .legend span{ display:inline-flex; align-items:center; gap:8px; }
+  .legend .door-open{ color:var(--high); } .legend .door-lock{ color:var(--ok); }
+
+  .house-layout{ display:grid; grid-template-columns: 1fr 260px; gap:20px; align-items:start; }
+  .house{ position:relative; }
+  .roof{ width:100%; height:46px; }
+  .rooms{ border:2px solid var(--ink); border-top:0; border-radius:0 0 var(--r-md) var(--r-md);
+    padding:22px; display:grid; grid-template-columns:repeat(3,1fr); gap:16px; background:var(--surface); }
+  .room{ border:2px solid var(--line); border-radius:var(--r-md); padding:16px; background:var(--surface); }
+  .room.high{ border-color:var(--high-line); } .room.med{ border-color:var(--med-line); } .room.ok{ border-color:var(--ok-line); }
+  .room .r-top{ display:flex; align-items:center; gap:9px; font-weight:700; }
+  .room .r-ip{ color:var(--ink-soft); font-size:.8rem; margin:7px 0 10px; }
+  .room .r-badge{ margin-bottom:10px; }
+  .room .door{ display:flex; align-items:center; gap:9px; font-size:.9rem; font-weight:600; margin-top:7px; }
+  .room .door.open{ color:var(--high);} .room .door.lock{ color:var(--ok);}
+  .at-door{ }
+  .at-door .lbl{ color:var(--ink-soft); font-size:.78rem; font-weight:700; letter-spacing:.06em; margin-bottom:10px; }
+  .unknown{ border:2px dashed var(--med-line); border-radius:var(--r-md); padding:18px; background:var(--surface); }
+  .unknown .u-top{ display:flex; align-items:center; gap:9px; font-weight:700; }
+  .unknown .u-ip{ color:var(--ink-soft); font-size:.8rem; margin:7px 0 10px; }
+  .unknown p{ color:var(--ink-soft); font-size:.9rem; margin:10px 0 14px; }
+  .unknown .u-actions{ display:flex; gap:10px; }
+
+  /* ---- fix plan ---- */
+  .plan-bar{ display:flex; gap:3px; margin:18px 0 8px; }
+  .plan-seg{ height:40px; border-radius:var(--r-xs); display:grid; place-items:center; font-weight:700; font-size:.82rem; color:var(--ink-soft); background:#e8eaf6; }
+  .plan-seg.now{ background:var(--ink); color:#fff; }
+  .plan-seg.next{ background:var(--blue); color:#fff; }
+  .plan-scale{ display:flex; justify-content:space-between; color:var(--ink-soft); font-size:.78rem; margin-bottom:22px; }
+  .plan-row{ display:grid; grid-template-columns:34px 1fr auto auto 84px; gap:16px; align-items:center;
+    padding:16px 0; border-top:1px solid var(--line); }
+  .plan-row .idx{ width:30px;height:30px;border-radius:50%; display:grid;place-items:center; font-weight:700; font-size:.85rem;
+    background:var(--page); color:var(--ink); border:1px solid var(--line); }
+  .plan-row.first .idx{ background:var(--blue); color:#fff; border-color:transparent; }
+  .plan-row .t{ font-weight:600; } .plan-row .s{ color:var(--ink-soft); font-size:.85rem; margin-top:2px; }
+  .plan-row .need{ color:var(--ink-soft); font-size:.88rem; }
+  .plan-row .gain{ color:var(--ok); font-weight:700; font-variant-numeric:tabular-nums; }
+  .plan-row .btn{ padding:9px 0; width:100%; text-align:center; }
+
+  /* ---- bottom row: proof + ask ---- */
+  .bottom{ display:grid; grid-template-columns:5fr 7fr; gap:22px; margin-top:22px; }
+  .proof h2{ font-size:1.3rem; } .proof .hd{ display:flex; justify-content:space-between; align-items:baseline; }
+  .bars{ display:flex; align-items:flex-end; gap:20px; height:150px; margin:26px 8px 10px; }
+  .bar{ flex:1; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; gap:8px; }
+  .bar .v{ font-weight:700; font-variant-numeric:tabular-nums; }
+  .bar .col{ width:100%; border-radius:var(--r-xs) var(--r-xs) 0 0; }
+  .bar .cap{ color:var(--ink-soft); font-size:.8rem; }
+  .bar.proj .col{ background:transparent; border:2px dashed var(--blue); }
+  .bar.proj .v{ color:var(--blue); }
+  .receipt{ background:var(--ok-bg); border:1px solid var(--ok-line); border-radius:var(--r-sm);
+    padding:14px 16px; display:flex; gap:12px; align-items:flex-start; margin-top:8px; }
+  .receipt .ic{ color:var(--ok); flex:none; }
+  .receipt p{ font-size:.9rem; } .receipt b{ font-weight:700; }
+  .proof .drop{ color:var(--ink-soft); font-size:.88rem; margin-top:14px; }
+
+  .ask{ background:var(--navy); color:#fff; border-radius:var(--r-lg); padding:var(--pad); }
+  .ask h2{ color:#fff; }
+  .ask .inrow{ display:flex; gap:10px; margin:18px 0 14px; }
+  .ask input{ flex:1; font:inherit; font-size:1rem; border-radius:var(--r-sm); border:1px solid #2c3550;
+    background:#1c2338; color:#fff; padding:13px 15px; }
+  .ask input::placeholder{ color:#8893ad; }
+  .ask input:focus-visible{ outline:3px solid var(--blue); outline-offset:1px; }
+  .ask .inrow .btn{ background:#fff; color:var(--navy); border:0; padding:0 22px; font-weight:700; }
+  .qchips{ display:flex; flex-wrap:wrap; gap:10px; }
+  .qchip{ background:#1c2338; border:1px solid #2c3550; color:#dfe4f0; border-radius:var(--r-pill);
+    padding:9px 15px; font:inherit; font-weight:600; font-size:.9rem; cursor:pointer; }
+  @media (hover:hover){ .qchip:hover{ background:#242d47; } }
+  .ask .ground{ display:flex; align-items:center; gap:9px; color:#9aa6c0; font-size:.86rem; margin-top:18px; }
+  .ask .ground .ic{ color:var(--ok); }
+
+  /* ---- footer ---- */
+  .foot{ display:flex; align-items:center; gap:16px; flex-wrap:wrap; margin:26px 0 48px; color:var(--ink-soft); }
+  .foot .priv{ display:flex; align-items:center; gap:9px; flex:1; min-width:280px; }
+  .foot .acts{ display:flex; gap:10px; flex-wrap:wrap; }
+  .foot .btn.danger{ color:var(--high); border-color:var(--high-line); }
+
+  @media (max-width:860px){
+    .hero,.bottom{ grid-template-columns:1fr; }
+    .rooms{ grid-template-columns:1fr; } .house-layout{ grid-template-columns:1fr; }
+    h1{ font-size:2rem; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ===================== TOP BAR ===================== -->
+<header class="topbar">
+  <div class="wrap">
+    <div class="brand">
+      <span class="mark"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg></span>
+      <span><div class="nm">netcheck</div><div class="sub">Your home network, explained</div></span>
+    </div>
+    <span class="spacer"></span>
+    <div class="showing">Showing
+      <button class="select">Home Wi-Fi · scanned today at 10:42
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
+      </button>
+    </div>
+    <div class="lang"><button aria-pressed="true">EN</button><button aria-pressed="false">RO</button></div>
+    <button class="ask-top">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+      Ask a question
+    </button>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <!-- ===================== CHANGE ALERT ===================== -->
+  <div class="alert" role="status">
+    <span class="bell"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg></span>
+    <p><b>New since your last check:</b> a device we can’t name joined your Wi-Fi at 192.168.1.99. Is it yours?</p>
+    <button class="btn">Yes, let me name it</button>
+    <button class="btn dark">No, what do I do?</button>
+  </div>
+
+  <!-- ===================== HEAD ===================== -->
+  <p class="eyebrow">SATURDAY, 7 NOVEMBER · 6 DEVICES FOUND</p>
+  <h1 class="headline">Your Wi-Fi has 7 open doors. Let’s close them one at a time.</h1>
+
+  <!-- ===================== HERO ===================== -->
+  <section class="hero">
+    <!-- score card -->
+    <div class="card">
+      <div class="score-top">
+        <div class="donut" role="img" aria-label="Safety score 30 out of 100, at risk">
+          <svg width="150" height="150" viewBox="0 0 150 150">
+            <circle cx="75" cy="75" r="64" fill="none" stroke="var(--line)" stroke-width="13"/>
+            <!-- 30% of circumference 2πr≈402 → 121 -->
+            <circle cx="75" cy="75" r="64" fill="none" stroke="var(--high)" stroke-width="13" stroke-linecap="round" stroke-dasharray="121 402"/>
+          </svg>
+          <div class="ctr"><span class="n">30</span><span class="d">out of 100</span></div>
+        </div>
+        <div class="score-side">
+          <span class="pill high"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M10.3 3.9 2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg> At risk</span>
+          <p>Do the first fix and you’ll reach <b>50</b>.</p>
+        </div>
+      </div>
+      <div class="score-breakdown">
+        <div class="brk high"><span class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.3 3.9 2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg></span><span class="lbl">Fix today</span><span class="num">1</span></div>
+        <div class="brk med"><span class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><span class="lbl">Fix this week</span><span class="num">4</span></div>
+        <div class="brk ok"><span class="ico"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 8h.01"/></svg></span><span class="lbl">Good to fix</span><span class="num">2</span></div>
+      </div>
+      <p class="foot-note">Standard score: 100 minus points for each problem. <a href="#">How is this counted?</a></p>
+    </div>
+
+    <!-- fix-first card -->
+    <div class="card fix-first">
+      <div class="ff-head">
+        <span class="ff-badge"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 19V5"/><path d="M6 11l6-6 6 6"/></svg> FIX THIS FIRST</span>
+        <span class="ff-meta">Fix 1 of 7 · biggest gain for the least effort</span>
+      </div>
+      <div class="ff-dev">
+        <span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="6" width="14" height="12" rx="2"/><path d="M16 10l6-3v10l-6-3"/></svg></span>
+        <span><div class="nm">Living-room camera</div><div class="mt">192.168.1.40 · probably a camera · most dangerous device</div></span>
+      </div>
+      <h2>Anyone on your Wi-Fi can watch your camera’s live video.</h2>
+      <p class="body">The camera sends its picture without asking for a password. It’s like a baby monitor that every neighbour can tune into.</p>
+      <div class="chips">
+        <span class="chip gain"><svg class="ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 19V5"/><path d="M6 11l6-6 6 6"/></svg> +20 points: score 30 → 50</span>
+        <span class="chip"><svg class="ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg> About 5 minutes</span>
+        <span class="chip"><svg class="ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></svg> You’ll need: the camera’s phone app</span>
+      </div>
+      <div class="ff-actions">
+        <button class="btn solid">Start the fix
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="display:inline;vertical-align:-3px;margin-left:4px"><path d="M5 12h14"/><path d="M13 6l6 6-6 6"/></svg>
+        </button>
+        <button class="btn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="display:inline;vertical-align:-3px;margin-right:6px"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/></svg>Ask my helper</button>
+        <a href="#"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="display:inline;vertical-align:-3px;margin-right:6px"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg>Read it to me</a>
+      </div>
+      <a href="#" class="link-row"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg> Why do we say this? See exactly what the scan found</a>
+    </div>
+  </section>
+
+  <!-- ===================== HOUSE ===================== -->
+  <section class="section card">
+    <div class="house-head">
+      <div>
+        <h2>Your home, room by room</h2>
+        <p>Every device is a room. Every way in is a door. Open doors let anyone on your Wi-Fi in; locked doors are fine.</p>
+      </div>
+      <div class="toggle">
+        <button aria-pressed="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg> House</button>
+        <button aria-pressed="false"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg> List</button>
+      </div>
+    </div>
+    <div class="legend">
+      <span class="door-open"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18"/><path d="M6 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16"/><path d="M14 12h.01"/></svg> Open door: needs closing</span>
+      <span class="door-lock"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg> Locked door: safe, just so you know</span>
+    </div>
+
+    <div class="house-layout">
+      <div class="house">
+        <svg class="roof" viewBox="0 0 800 46" preserveAspectRatio="none"><path d="M8 46 L400 6 L792 46" fill="none" stroke="var(--ink)" stroke-width="2"/></svg>
+        <div class="rooms">
+          <!-- camera (high) -->
+          <div class="room high">
+            <div class="r-top"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="6" width="14" height="12" rx="2"/><path d="M16 10l6-3v10l-6-3"/></svg> Living-room camera</div>
+            <div class="r-ip">192.168.1.40 · 3C:2A:F4:XX:XX:XX</div>
+            <div class="r-badge"><span class="pill high">Fix today</span></div>
+            <div class="door open"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18"/><path d="M6 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16"/><path d="M14 12h.01"/></svg> Live video, no password</div>
+            <div class="door open"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18"/><path d="M6 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16"/><path d="M14 12h.01"/></svg> Settings page, no lock</div>
+          </div>
+          <!-- router (med) -->
+          <div class="room med">
+            <div class="r-top"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 17h.01"/><path d="M8 9a5 5 0 0 1 8 0"/><path d="M5.5 6.5a9 9 0 0 1 13 0"/></svg> Router (your Wi-Fi box)</div>
+            <div class="r-ip">192.168.1.1 · front door of your home</div>
+            <div class="r-badge"><span class="pill med">Fix this week</span></div>
+            <div class="door open"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18"/><path d="M6 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16"/><path d="M14 12h.01"/></svg> Auto door-opener (UPnP)</div>
+            <div class="door open"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18"/><path d="M6 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16"/><path d="M14 12h.01"/></svg> Settings page, no lock</div>
+            <div class="door lock"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg> Secure settings page</div>
+          </div>
+          <!-- hub (med) -->
+          <div class="room med">
+            <div class="r-top"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/></svg> Smart-home hub</div>
+            <div class="r-ip">192.168.1.41 · controls lights and plugs</div>
+            <div class="r-badge"><span class="pill med">Fix this week</span></div>
+            <div class="door open"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18"/><path d="M6 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16"/><path d="M14 12h.01"/></svg> Device messages, no password</div>
+          </div>
+          <!-- printer (ok-ish / low) -->
+          <div class="room ok">
+            <div class="r-top"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="3" width="12" height="6" rx="1"/><path d="M6 14h12v7H6z"/><path d="M4 9h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/></svg> Printer</div>
+            <div class="r-ip">192.168.1.10 · Brother</div>
+            <div class="r-badge"><span class="pill ok" style="background:var(--med-bg);color:var(--med)">Good to fix</span></div>
+            <div class="door open"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18"/><path d="M6 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16"/><path d="M14 12h.01"/></svg> Anyone can print</div>
+            <div class="door lock"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg> Normal printing</div>
+          </div>
+          <!-- laptop (safe) -->
+          <div class="room ok">
+            <div class="r-top"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M2 20h20"/></svg> Ana’s laptop</div>
+            <div class="r-ip">192.168.1.20 · named by you</div>
+            <div class="r-badge"><span class="pill ok">✓ Safe</span></div>
+            <div class="door lock"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg> No open doors</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- unknown device, at the door -->
+      <aside class="at-door">
+        <div class="lbl">AT THE DOOR</div>
+        <div class="unknown">
+          <div class="u-top"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg> Unknown device</div>
+          <div class="u-ip">192.168.1.99 · no name, no maker · new today</div>
+          <span class="pill" style="background:var(--med-bg);color:var(--med)">Good to fix</span>
+          <p>Is this yours? Phones, TVs and new gadgets often show up like this.</p>
+          <div class="u-actions">
+            <button class="btn">Name it</button>
+            <button class="btn" style="background:var(--ink);color:#fff;border-color:transparent">Not mine</button>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ===================== FIX PLAN ===================== -->
+  <section class="section card">
+    <h2>Your fix plan: from 30 to 100</h2>
+    <p style="color:var(--ink-soft);margin-top:8px;max-width:72ch;">Ordered by how much safer each fix makes you, for the least effort. Each block is one fix; its width is the points it adds.</p>
+
+    <div class="plan-bar" style="margin-top:20px;">
+      <div class="plan-seg now" style="flex:30">Now 30</div>
+      <div class="plan-seg next" style="flex:20">1 · +20</div>
+      <div class="plan-seg" style="flex:10">2</div>
+      <div class="plan-seg" style="flex:10">3</div>
+      <div class="plan-seg" style="flex:10">4</div>
+      <div class="plan-seg" style="flex:10">5</div>
+      <div class="plan-seg" style="flex:5">6</div>
+      <div class="plan-seg" style="flex:5">7</div>
+    </div>
+    <div class="plan-scale"><span>0</span><span>50: Needs attention</span><span>80: Good</span><span>100</span></div>
+
+    <div class="plan-row first">
+      <span class="idx">1</span>
+      <span><div class="t">Put a password on the camera’s live video</div><div class="s">Living-room camera · Fix today</div></span>
+      <span class="need">5 min · camera app</span>
+      <span class="gain">+20 → 50</span>
+      <button class="btn solid">Start</button>
+    </div>
+    <div class="plan-row">
+      <span class="idx">2</span>
+      <span><div class="t">Turn off the camera’s unlocked settings page</div><div class="s">Living-room camera · Fix this week</div></span>
+      <span class="need">5 min · camera app</span><span class="gain">+10 → 60</span>
+      <button class="btn">Start</button>
+    </div>
+    <div class="plan-row">
+      <span class="idx">3</span>
+      <span><div class="t">Switch off the router’s auto door-opener (UPnP)</div><div class="s">Router · Fix this week</div></span>
+      <span class="need">3 min · router password</span><span class="gain">+10 → 70</span>
+      <button class="btn">Start</button>
+    </div>
+    <div class="plan-row">
+      <span class="idx">4</span>
+      <span><div class="t">Use only the router’s secure settings page</div><div class="s">Router · Fix this week</div></span>
+      <span class="need">10 min · router password</span><span class="gain">+10 → 80</span>
+      <button class="btn">Start</button>
+    </div>
+    <div class="plan-row">
+      <span class="idx">5</span>
+      <span><div class="t">Add a password to the smart-home hub</div><div class="s">Smart-home hub · Fix this week</div></span>
+      <span class="need">10 min · ask your helper</span><span class="gain">+10 → 90</span>
+      <button class="btn">Start</button>
+    </div>
+    <div class="plan-row">
+      <span class="idx">6</span>
+      <span><div class="t">Stop strangers printing on your printer</div><div class="s">Printer · Good to fix</div></span>
+      <span class="need">5 min · printer screen</span><span class="gain">+5 → 95</span>
+      <button class="btn">Start</button>
+    </div>
+    <div class="plan-row">
+      <span class="idx">7</span>
+      <span><div class="t">Find out what the unknown device is</div><div class="s">Unknown device · Good to fix</div></span>
+      <span class="need">2 min · look around your home</span><span class="gain">+5 → 100</span>
+      <button class="btn">Start</button>
+    </div>
+  </section>
+
+  <!-- ===================== PROOF + ASK ===================== -->
+  <div class="bottom">
+    <div class="card proof">
+      <div class="hd"><h2>Proof of your fixes</h2><a href="#">Compare any two scans</a></div>
+      <div class="bars">
+        <div class="bar"><span class="v">15</span><div class="col" style="height:30%;background:var(--high)"></div><span class="cap">3 Nov</span></div>
+        <div class="bar"><span class="v">35</span><div class="col" style="height:60%;background:var(--med)"></div><span class="cap">6 Nov</span></div>
+        <div class="bar"><span class="v">30</span><div class="col" style="height:52%;background:var(--high)"></div><span class="cap">Today</span></div>
+        <div class="bar proj"><span class="v">50?</span><div class="col" style="height:78%"></div><span class="cap">After fix 1</span></div>
+      </div>
+      <div class="receipt">
+        <span class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 2v20l3-2 3 2 2-2 2 2 3-2 2 2V2l-3 2-2-2-2 2-2-2-3 2z"/><path d="M8 7h8M8 11h8"/></svg></span>
+        <p><b>6 Nov:</b> old Telnet login on the router closed, checked by a new scan. +20 points. <a href="#">Receipt</a></p>
+      </div>
+      <p class="drop">Today’s score dropped by 5 because a new unknown device appeared.</p>
+    </div>
+
+    <div class="ask">
+      <h2>Ask about your network</h2>
+      <div class="inrow">
+        <input type="text" placeholder="Is it safe that my printer is open to everyone?" aria-label="Ask about your network" />
+        <button class="btn">Ask</button>
+      </div>
+      <div class="qchips">
+        <button class="qchip">What is UPnP?</button>
+        <button class="qchip">Who is the unknown device?</button>
+        <button class="qchip">Is my Wi-Fi password strong?</button>
+      </div>
+      <p class="ground"><span class="ic"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2 4 6v6c0 5 3.5 8 8 10 4.5-2 8-5 8-10V6z"/><path d="m9 12 2 2 4-4"/></svg></span> Answers use only what the scan found. If the scan can’t tell, we say so.</p>
+    </div>
+  </div>
+
+  <!-- ===================== FOOTER ===================== -->
+  <div class="foot">
+    <span class="priv"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg> Everything stays on this computer. Device addresses are partly hidden.</span>
+    <div class="acts">
+      <button class="btn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="display:inline;vertical-align:-3px;margin-right:6px"><path d="M12 15V3"/><path d="m7 8 5-5 5 5"/><path d="M5 21h14"/></svg>Import a scan file</button>
+      <button class="btn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="display:inline;vertical-align:-3px;margin-right:6px"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/></svg>Report for my IT person</button>
+      <button class="btn danger"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="display:inline;vertical-align:-3px;margin-right:6px"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6v14a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V6"/></svg>Delete my history</button>
+    </div>
+  </div>
+
+</main>
+</body>
+</html>

@@ -8,8 +8,8 @@ The working script for PLAN.md #52. Sections and speakers are confirmed at H12; 
 |---|---|---|
 | **24/24, 8/8** | "On the official Validation Set we match the answer key exactly: all 24 findings, all 8 scores, byte for byte." | `python3 -m netcheck validate tests/fixtures/validation` |
 | **1410/1410** | "We changed the Validation files one thing at a time, 1410 times, and every result was what the change predicts. Not by asking our own rules: by changing the answer key." | `python3 -I tools/mutate_check.py` |
-| **5 → 65** | "On our own hotspot, a laptop with a Telnet, an old FTP and file sharing scored 5. Four fixes later, 65." | [lab-log.md](lab-log.md) |
-| **153.9 s** | "A whole /24 in two and a half minutes, at most 100 packets a second." | [lab-log.md](lab-log.md) |
+| **5 → 65** | "On our own hotspot, a laptop with a Telnet, an old FTP and file sharing scored 5. Four fixes later, 65." | [../process/lab-log.md](../process/lab-log.md) |
+| **153.9 s** | "A whole /24 in two and a half minutes, at most 100 packets a second." | [../process/lab-log.md](../process/lab-log.md) |
 | **193 tests** *(H21)* | "193 automated tests on Linux, macOS and Windows on every push, plus a secret scan." | `python3 -m unittest discover -s tests -t .` |
 | **0 secrets** | "gitleaks over the whole history: no leaks." | live check 7 |
 | Test Set *(H21)* | "Today's Test Set: N files, uploaded at H21, re-run live on demand." | `RUN.txt` |

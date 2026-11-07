@@ -3,7 +3,7 @@
 Captured on 2026-11-07 on the team hotspot RSH-NONAME (192.168.43.0/24) by `netcheck scan --confirm`
 from the Linux scanner laptop; the target was a team laptop running simulated services (fake banners,
 no real login). Committed only after `netcheck sanitize` (MACs masked, findings unchanged).
-Full story and numbers: docs/lab-log.md.
+Full story and numbers: docs/process/lab-log.md.
 """
 
 import re
