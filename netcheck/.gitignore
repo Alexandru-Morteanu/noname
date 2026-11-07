@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+*.egg-info/
+build/
+dist/
+.venv/
+.env
+# results and live scans stay local (privacy: hostnames + MACs)
+/findings.csv
+/scores.csv
+/out/
+/scans/

@@ -1,0 +1,117 @@
+# netcheck — Secure Networks, Simply Explained
+
+R Systems Hackathon 2026. CLI-first local network checker: reads nmap XML (or runs a guarded live
+scan), applies the official finding catalog, computes the standard score and exports the standard
+`findings.csv` / `scores.csv`.
+
+Pure Python 3.9+, **no dependencies**. Live scans additionally need `nmap`.
+
+## Setup (one command)
+
+```bash
+pip install -e .          # gives you the `netcheck` command
+# or, without installing:  python3 -m netcheck ...
+```
+
+Live scans: `brew install nmap` (macOS) · `sudo apt install nmap` (Linux) · nmap.org installer (Windows).
+
+## Commands
+
+| Command | Requirement | What it does |
+|---|---|---|
+| `netcheck detect` | FR-01 | Active interface, own IP, subnet, gateway — no input needed |
+| `netcheck scan [TARGET] [--allow CIDR] --confirm` | FR-02, FR-03, FR-04 | Guarded live scan; without `--confirm` it is a dry run |
+| `netcheck analyze FILE [--lang ro] [--json]` | FR-03, FR-05–FR-09 | Offline analysis: score, most dangerous device + what to do first, devices (masked MAC, vendor, hostname, type guess), ports, findings with evidence, plain explanation and 1–5 fix steps |
+| `netcheck export FOLDER -o OUT` | FR-15 | `findings.csv` + `scores.csv` for every `*.xml` in the folder |
+| `netcheck validate FOLDER` | — | Compares the folder with its `expected_findings.csv` / `expected_scores.csv` |
+| `netcheck diff OLD.xml NEW.xml` | FR-10, FR-13 | Resolved / new findings, new / removed devices, opened / closed ports, score change, alerts |
+| `netcheck history add FILE...` | FR-10, FR-13 | Stores scans locally and shows what changed since the previous scan of that network |
+| `netcheck history list` / `history diff [A B]` | FR-10 | All stored scans with the score trend / compare two of them (default: last two) |
+| `netcheck history clear --yes` | NFR-02 | Delete my history: all records and saved live scans |
+
+`--lang ro` (or `NETCHECK_LANG=ro`) switches explanations, fixes and labels to Romanian. `analyze --json`
+contains both languages, ready for the UI.
+
+Before/after demo:
+
+```bash
+netcheck diff tests/fixtures/validation/V6a_before.xml tests/fixtures/validation/V6b_after.xml --lang ro
+```
+
+Hour 20 (Test Set):
+
+```bash
+netcheck export path/to/test_set -o results/
+```
+
+Check against the Validation Set at any time:
+
+```bash
+netcheck validate tests/fixtures/validation     # -> 24/24 rows, 8/8 scores, PASS
+python3 -m unittest discover -s tests -t .
+```
+
+## Guardrail (FR-02)
+
+A live scan target must pass **all** of these, otherwise the tool prints `REFUSED` and exits with code 3:
+
+1. IPv4 address or CIDR only — hostnames are refused (DNS could point anywhere).
+2. Completely inside private space (10/8, 172.16/12, 192.168/16, 127/8). Public IPs and the mobile
+   operator's carrier-grade NAT range (100.64/10) are refused **even if put on the allowlist**.
+3. Completely inside the allowlist. The default is the subnet this laptop is connected to; override
+   with `--allow CIDR` (repeatable) or `NETCHECK_ALLOWLIST=172.20.10.0/28`.
+4. At most 1024 addresses.
+5. `--confirm` is required to actually scan. Rate is capped at 100 packets/s.
+
+Only the `nmap` process runs with `sudo` (NFR-04). Scan files are written with owner-only
+permissions to `~/.netcheck/scans/` (override: `--out` or `NETCHECK_HOME`). Every live scan is
+added to the history automatically and prints alerts for new devices and newly opened ports.
+
+## Explanations and fixes (FR-07, FR-08)
+
+Built-in text for every catalog code in English and Romanian (`netcheck/explain.py`): a title, at
+most 2 sentences of explanation, 1–5 ordered steps, and OWASP IoT Top 10 / CIS Controls v8
+references. Placeholders are filled only from the scan (IP, hostname, product, version, page
+title), so the text never mentions a port, version or device that the scan did not show. No LLM is
+needed; if one is added later, this text stays the fallback.
+
+## History (FR-10) and privacy (NFR-02)
+
+Stored only in `~/.netcheck/history/` as one JSON file per scan, owner-only permissions, MACs
+masked, the same file is stored once. Scans are grouped by the range in the nmap command line
+(`--network` to override) and devices are matched by IP address, because phones randomise MACs.
+
+## Safety of scan files (NFR-03)
+
+Size limit (20 MB), entity declarations / external entities / external DTDs refused (no XXE, no
+billion laughs), every text value from the file is stripped of control characters and bidi
+overrides and length-limited. An unreadable file becomes `ERROR` in `scores.csv`; the other files
+are still processed.
+
+## How we read the catalog (assumptions)
+
+* Only state `open` counts (`filtered`, `open|filtered` do not).
+* Decision by nmap's service **name**, whatever port it is on.
+* `HTTP_ADMIN_CLEARTEXT`: service `http`, no `tunnel="ssl"`, keyword in the real page title
+  (`<elem key="title">`). A "Did not follow redirect to …/login" message is not a title.
+* `UPNP_EXPOSED` / `SNMP_EXPOSED`: UDP only.
+* `SMB_EXPOSED`: one per device, on 445 if open, else 139.
+* `OUTDATED_SERVICE`: added on the same port as the service's own finding (for Samba: the single SMB
+  port). Version ranges such as `3.X - 4.X` count only if **every** version in the range is outdated.
+* `UNKNOWN_DEVICE`: no MAC vendor **and** no hostname **and** at least one open port; port column empty.
+* Rows are de-duplicated on (file, ip, port, code).
+
+## Layout
+
+```
+netcheck/
+  nmap_xml.py   safe parser            rules.py    catalog + score
+  devices.py    MAC masking, type guess report.py   terminal + JSON output
+  netinfo.py    FR-01 detection        scope.py    FR-02 guardrail
+  scanner.py    nmap wrapper           export.py   CSV export + validation
+  explain.py    RO/EN texts + fixes    i18n.py     interface strings RO/EN
+  history.py    history, diff, alerts  cli.py      commands
+tests/fixtures/validation/   public Validation Set + answer key
+```
+
+Not done yet: UI (FR-11), Q&A assistant (FR-12), HTML report (FR-14).

@@ -1,0 +1,369 @@
+"""netcheck command line.
+
+  netcheck detect                      FR-01  interface, subnet, gateway
+  netcheck scan [TARGET] --confirm     FR-02/03/04  guarded live scan (nmap), saved to history + alerts
+  netcheck analyze FILE                FR-03/05/06/07/08/09  offline analysis with RO/EN explanations and fixes
+  netcheck export FOLDER -o OUT        FR-15  findings.csv + scores.csv for a folder
+  netcheck validate FOLDER             compare with expected_findings.csv / expected_scores.csv
+  netcheck diff OLD.xml NEW.xml        FR-10/13  what changed between two scan files
+  netcheck history add|list|diff|clear FR-10/13  local scan history, NFR-02 delete-my-history
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+from pathlib import Path
+
+from . import __version__
+from .export import analyze_folder, validate, write_csvs
+from .history import (HistoryError, add_record, clear_history, diff, file_sha256, find_record, latest_network,
+                      load_all, netcheck_home, previous_of, snapshot)
+from .i18n import LANGS, default_lang, t
+from .netinfo import NetDetectError, detect_network
+from .nmap_xml import ScanFileError, load_scan
+from .report import analysis_to_dict, paint, render_analysis, render_diff, render_history
+from .rules import analyze
+from .scanner import MAX_RATE, ScanError, build_command, display_command, find_nmap, run_scan, top_tcp_ports
+from .scope import ScopeError, build_allowlist, check_target
+
+EXIT_OK, EXIT_ERROR, EXIT_REFUSED = 0, 1, 3
+
+
+def _err(msg: str) -> None:
+    print(paint("error: ", "high", sys.stderr.isatty()) + msg, file=sys.stderr)
+
+
+def _load_analysis(path):
+    """(analysis, sha256) or raises ScanFileError."""
+    analysis = analyze(load_scan(path))
+    return analysis, file_sha256(Path(path))
+
+
+def _store_and_compare(analysis, sha, lang, network=None, gateway=None, quiet_first=False) -> None:
+    record, added = add_record(snapshot(analysis, sha, network, gateway))
+    status = "saved to history" if added else "already in history"
+    print(f"{analysis.scan.file}: score {analysis.score} - {status} as {record['id']} (network {record['network']})")
+    prev = previous_of(record)
+    if prev is None:
+        if not quiet_first:
+            print("  " + t("first_scan", lang))
+        return
+    print()
+    print(render_diff(diff(prev, record), lang))
+
+
+# --------------------------------------------------------------------------
+# commands
+# --------------------------------------------------------------------------
+
+def cmd_detect(args) -> int:
+    try:
+        info = detect_network()
+    except NetDetectError as exc:
+        _err(str(exc))
+        return EXIT_ERROR
+    d = info.as_dict()
+    if args.json:
+        print(json.dumps(d, indent=2))
+        return EXIT_OK
+    print(f"Interface : {d['interface']}")
+    print(f"Address   : {d['address']}")
+    print(f"Subnet    : {d['network']}  ({d['hosts_in_subnet']} possible devices)")
+    print(f"Gateway   : {d['gateway'] or '-'}")
+    print(f"Default scan allowlist: {d['network']}")
+    return EXIT_OK
+
+
+def cmd_scan(args) -> int:
+    # 1. allowlist and target - checked before anything else
+    detected = info = None
+    try:
+        info = detect_network()
+        detected = info.network
+    except NetDetectError as exc:
+        if not args.allow and not os.environ.get("NETCHECK_ALLOWLIST"):
+            _err(f"cannot detect your network ({exc}); pass --allow <your-subnet>")
+            return EXIT_REFUSED
+
+    try:
+        allowlist = build_allowlist(args.allow or (), detected)
+        target_text = args.target or (str(detected) if detected else "")
+        if not target_text:
+            raise ScopeError("no target given and no network detected")
+        target = check_target(target_text, allowlist)
+    except ScopeError as exc:
+        print(paint("REFUSED: ", "high", sys.stdout.isatty()) + str(exc))
+        return EXIT_REFUSED
+
+    print(f"In scope: {target} (allowlist: {', '.join(str(a) for a in allowlist)})", flush=True)
+
+    # 2. nmap command
+    try:
+        nmap = find_nmap()
+        cmd = build_command(nmap, target, top_tcp_ports(nmap), args.rate)
+    except ScanError as exc:
+        _err(str(exc))
+        return EXIT_ERROR
+
+    if not args.confirm:
+        print("Dry run - nothing was scanned. Command that would run:")
+        print("  " + display_command(cmd))
+        print("Add --confirm to start the live scan (only on a network you own!).")
+        return EXIT_OK
+
+    # 3. live scan - only nmap runs privileged
+    out_dir = Path(args.out) if args.out else netcheck_home() / "scans"
+    print(f"Scanning {target} at <= {min(args.rate, MAX_RATE)} packets/s. This can take a few minutes...")
+    if cmd[0] == "sudo":
+        print("nmap needs administrator rights for this scan - you may be asked for your password.", flush=True)
+    try:
+        path = run_scan(cmd, out_dir)
+        analysis, sha = _load_analysis(path)
+    except (ScanError, ScanFileError) as exc:
+        _err(str(exc))
+        return EXIT_ERROR
+    gateway = str(info.gateway) if info and info.gateway else None
+    print(f"Saved scan: {path}\n")
+    print(render_analysis(analysis, gateway=gateway, lang=args.lang))
+    print()
+    _store_and_compare(analysis, sha, args.lang, network=str(target), gateway=gateway)
+    return EXIT_OK
+
+
+def cmd_analyze(args) -> int:
+    try:
+        analysis = analyze(load_scan(args.file))
+    except ScanFileError as exc:
+        if args.json:
+            print(json.dumps({"file": Path(args.file).name, "error": str(exc), "network_score": "ERROR"}, indent=2))
+        else:
+            _err(f"{Path(args.file).name}: cannot be analysed - {exc}")
+        return EXIT_ERROR
+    if args.json:
+        print(json.dumps(analysis_to_dict(analysis, args.gateway), indent=2, ensure_ascii=False))
+    else:
+        print(render_analysis(analysis, gateway=args.gateway, lang=args.lang, explain=not args.short))
+    return EXIT_OK
+
+
+def _print_file_results(results) -> None:
+    for r in results:
+        if r.analysis is None:
+            print(f"  {r.name:<32} {paint('ERROR', 'high', sys.stdout.isatty())}  {r.error}")
+        else:
+            print(f"  {r.name:<32} score {r.analysis.score:>3}   {len(r.analysis.findings)} finding(s)")
+
+
+def cmd_export(args) -> int:
+    folder = Path(args.folder)
+    if not folder.is_dir():
+        _err(f"{folder} is not a folder")
+        return EXIT_ERROR
+    results = analyze_folder(folder, args.pattern)
+    if not results:
+        _err(f"no files matching {args.pattern!r} in {folder}")
+        return EXIT_ERROR
+    out_dir = Path(args.out) if args.out else Path.cwd()
+    f_path, s_path = write_csvs(results, out_dir)
+    _print_file_results(results)
+    rows = sum(len(r.analysis.findings) for r in results if r.analysis)
+    print(f"\nWrote {f_path} ({rows} rows) and {s_path} ({len(results)} files)")
+    return EXIT_OK
+
+
+def cmd_validate(args) -> int:
+    folder = Path(args.folder)
+    exp_f = Path(args.findings) if args.findings else folder / "expected_findings.csv"
+    exp_s = Path(args.scores) if args.scores else folder / "expected_scores.csv"
+    for p in (exp_f, exp_s):
+        if not p.is_file():
+            _err(f"answer key not found: {p}")
+            return EXIT_ERROR
+    results = analyze_folder(folder, args.pattern)
+    _print_file_results(results)
+    rep = validate(results, exp_f, exp_s)
+    color = sys.stdout.isatty()
+    print()
+    print(f"Findings: {rep.matched_rows}/{rep.expected_rows} expected rows matched, "
+          f"{len(rep.missing)} missing, {len(rep.extra)} extra")
+    print(f"Scores  : {rep.matched_scores}/{rep.expected_files} files correct")
+    for row in rep.missing:
+        print(paint("  MISSING ", "high", color) + ",".join(row))
+    for row in rep.extra:
+        print(paint("  EXTRA   ", "medium", color) + ",".join(row))
+    for name, exp, got in rep.score_mismatch:
+        print(paint("  SCORE   ", "high", color) + f"{name}: expected {exp}, got {got}")
+    print(paint("PASS - matches the answer key exactly", "good", color) if rep.ok
+          else paint("FAIL - does not match the answer key", "high", color))
+    return EXIT_OK if rep.ok else EXIT_ERROR
+
+
+def cmd_diff(args) -> int:
+    """Compare two scan files directly (nothing is stored)."""
+    snaps = []
+    for path in (args.old, args.new):
+        try:
+            analysis, sha = _load_analysis(path)
+        except (ScanFileError, OSError) as exc:
+            _err(f"{Path(path).name}: cannot be analysed - {exc}")
+            return EXIT_ERROR
+        snaps.append(snapshot(analysis, sha, network="compare"))
+    d = diff(*snaps)
+    if args.json:
+        print(json.dumps(d.as_dict(), indent=2, ensure_ascii=False))
+    else:
+        print(render_diff(d, args.lang))
+    return EXIT_OK
+
+
+def cmd_history_add(args) -> int:
+    status = EXIT_OK
+    for path in args.files:
+        try:
+            analysis, sha = _load_analysis(path)
+        except (ScanFileError, OSError) as exc:
+            _err(f"{Path(path).name}: not added - {exc}")
+            status = EXIT_ERROR
+            continue
+        _store_and_compare(analysis, sha, args.lang, network=args.network)
+        print()
+    return status
+
+
+def cmd_history_list(args) -> int:
+    records = load_all(args.network)
+    if args.json:
+        print(json.dumps([{k: r[k] for k in ("id", "network", "file", "scanned_at", "score")} | {"findings": len(r["findings"])}
+                          for r in records], indent=2))
+    else:
+        print(render_history(records, args.lang))
+    return EXIT_OK
+
+
+def cmd_history_diff(args) -> int:
+    network = args.network or latest_network()
+    try:
+        if args.old and args.new:
+            old, new = find_record(args.old, network), find_record(args.new, network)
+        elif args.old or args.new:
+            raise HistoryError("give two scans (OLD NEW) or none for the last two")
+        else:
+            records = load_all(network)
+            if len(records) < 2:
+                raise HistoryError("need at least two scans of the same network in the history")
+            old, new = records[-2], records[-1]
+    except HistoryError as exc:
+        _err(str(exc))
+        return EXIT_ERROR
+    d = diff(old, new)
+    if args.json:
+        print(json.dumps(d.as_dict(), indent=2, ensure_ascii=False))
+    else:
+        print(render_diff(d, args.lang))
+    return EXIT_OK
+
+
+def cmd_history_clear(args) -> int:
+    count = len(load_all())
+    print(f"This deletes {count} history record(s) and all saved live scans in {netcheck_home()}.")
+    if not args.yes:
+        if not sys.stdin.isatty():
+            _err("add --yes to confirm")
+            return EXIT_ERROR
+        if input("Type 'yes' to delete: ").strip().lower() != "yes":
+            print("Nothing deleted.")
+            return EXIT_OK
+    print(f"Deleted {clear_history()} file(s). Your history is gone.")
+    return EXIT_OK
+
+
+# --------------------------------------------------------------------------
+
+def build_parser() -> argparse.ArgumentParser:
+    lang = argparse.ArgumentParser(add_help=False)
+    lang.add_argument("--lang", choices=LANGS, default=default_lang(),
+                      help="language for explanations: en or ro (default: $NETCHECK_LANG or en)")
+
+    ap = argparse.ArgumentParser(prog="netcheck", description="Secure Networks, Simply Explained - local network checker")
+    ap.add_argument("--version", action="version", version=f"netcheck {__version__}")
+    sub = ap.add_subparsers(dest="command", required=True)
+
+    p = sub.add_parser("detect", help="show the active interface, subnet and gateway (FR-01)")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(func=cmd_detect)
+
+    p = sub.add_parser("scan", parents=[lang], help="guarded live scan with nmap (FR-02/FR-04)")
+    p.add_argument("target", nargs="?", help="IPv4 address or CIDR (default: the detected subnet)")
+    p.add_argument("--allow", action="append", metavar="CIDR",
+                   help="explicit allowlist entry (repeatable; default: detected subnet)")
+    p.add_argument("--confirm", action="store_true", help="really run the live scan (otherwise dry run)")
+    p.add_argument("--rate", type=int, default=MAX_RATE, help=f"max packets/second (capped at {MAX_RATE})")
+    p.add_argument("--out", help="folder for scan XML files (default: $NETCHECK_HOME/scans)")
+    p.set_defaults(func=cmd_scan)
+
+    p = sub.add_parser("analyze", parents=[lang], help="analyse one nmap XML file offline (FR-05..09)")
+    p.add_argument("file")
+    p.add_argument("--json", action="store_true", help="machine-readable output for the UI (both languages)")
+    p.add_argument("--short", action="store_true", help="hide explanations and fixes")
+    p.add_argument("--gateway", help="gateway IP, improves the device-type guess")
+    p.set_defaults(func=cmd_analyze)
+
+    p = sub.add_parser("export", help="write findings.csv and scores.csv for a folder (FR-15)")
+    p.add_argument("folder")
+    p.add_argument("-o", "--out", help="output folder (default: current folder)")
+    p.add_argument("--pattern", default="*.xml", help="file pattern (default: *.xml)")
+    p.set_defaults(func=cmd_export)
+
+    p = sub.add_parser("validate", help="compare a folder's results with its answer key")
+    p.add_argument("folder")
+    p.add_argument("--findings", help="expected findings CSV (default: FOLDER/expected_findings.csv)")
+    p.add_argument("--scores", help="expected scores CSV (default: FOLDER/expected_scores.csv)")
+    p.add_argument("--pattern", default="*.xml")
+    p.set_defaults(func=cmd_validate)
+
+    p = sub.add_parser("diff", parents=[lang], help="what changed between two scan files (FR-10/13)")
+    p.add_argument("old")
+    p.add_argument("new")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(func=cmd_diff)
+
+    hp = sub.add_parser("history", help="local scan history (FR-10/13, NFR-02)")
+    hsub = hp.add_subparsers(dest="history_command", required=True)
+
+    p = hsub.add_parser("add", parents=[lang], help="store scan file(s) and show changes vs the previous scan")
+    p.add_argument("files", nargs="+")
+    p.add_argument("--network", help="group name (default: the range from the nmap command line)")
+    p.set_defaults(func=cmd_history_add)
+
+    p = hsub.add_parser("list", parents=[lang], help="all stored scans with the score trend")
+    p.add_argument("--network")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(func=cmd_history_list)
+
+    p = hsub.add_parser("diff", parents=[lang], help="compare two stored scans (default: the last two)")
+    p.add_argument("old", nargs="?", help="number from `history list` or scan id")
+    p.add_argument("new", nargs="?")
+    p.add_argument("--network")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(func=cmd_history_diff)
+
+    p = hsub.add_parser("clear", help="delete my history (all records and saved live scans)")
+    p.add_argument("--yes", action="store_true", help="do not ask for confirmation")
+    p.set_defaults(func=cmd_history_clear)
+    return ap
+
+
+def main(argv=None) -> int:
+    args = build_parser().parse_args(argv)
+    try:
+        return args.func(args)
+    except KeyboardInterrupt:
+        _err("interrupted")
+        return 130
+
+
+if __name__ == "__main__":  # pragma: no cover
+    raise SystemExit(main())
