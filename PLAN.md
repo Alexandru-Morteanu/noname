@@ -403,7 +403,7 @@ A missing or unparseable version, or a range, produces no finding by default (se
 - **Sort order** (as built): file name → IP (numeric) → port (numeric; the empty-port row goes last for its host) → code alphabetically (so OUTDATED_SERVICE comes before SSH_OPEN on the same port).
 - **CSV format**: headers exactly `file,ip,port,finding_code,severity` and `file,network_score`; severity in lower case; `file` is the base name; UTF-8 without BOM, **LF** line endings (as in the official answer key), stdlib `csv` writer. Free text never reaches these files, so CSV-formula injection cannot happen.
 
-### 7.5 Known traps (each gets a test in `fixtures/traps/`)
+### 7.5 Known traps (each has a test in `tests/test_rules.py`; the mutation fuzzer A12 multiplies them)
 - HTTPS on 443/8443, written as `tunnel="ssl"` or as name `https` → no finding (V1, V5)
 - ports outside the catalog: 8008/8009 (TV), 631 (IPP) → no finding (V2, V3)
 - non-standard ports: telnet 2323, http 8081, redis 6380 → finding (V5)
@@ -550,36 +550,15 @@ sudo -- nmap -sS -sU -sV --script http-title \
 
 ---
 
-## 13. Hotspot lab (ready by H3)
+## 13. Hotspot lab: done ✅ (2026-11-07, full record in [docs/lab-log.md](docs/lab-log.md))
 
-- **Gateway:** a team phone with hotspot `RSH-<n>`, WPA2/WPA3, a strong password and a mobile data limit.
-  - In the first 15 minutes: `ping` between laptops. If clients are isolated, try another phone, else use setup D (Docker network on one laptop) and say so in the pitch.
-- **Scanner:** Vlad's Linux laptop, on the hotspot **only** (venue Wi-Fi forgotten, Ethernet unplugged).
-
-**Targets** (all team-owned, vulnerable services simulated: fake banners, no real shell or passwords):
-
-| Host | Service | Finding |
-|---|---|---|
-| macOS laptop (Docker, published ports) | `redis` :6379 | DB_EXPOSED |
-| macOS laptop (Docker) | `eclipse-mosquitto:1.6` :1883 | MQTT_EXPOSED |
-| macOS laptop (Docker) | `nginx` :8080, page title "Admin Login" | HTTP_ADMIN_CLEARTEXT |
-| Windows laptop | File sharing | SMB_EXPOSED |
-| Windows laptop (Pro only) | Remote Desktop | RDP_EXPOSED (optional) |
-| Windows laptop (Python listener) | fake telnet :2323 "BusyBox telnetd" | TELNET_OPEN |
-| Windows laptop (Python listener) | fake FTP :21 "220 (vsFTPd 2.3.4)", no login | FTP_CLEARTEXT + OUTDATED |
-| macOS laptop (Python listener) | fake SSH "SSH-2.0-OpenSSH_7.2p2" | SSH_OPEN + OUTDATED |
-
-- **Who hosts what:** In the real lab (2026-11-07) Daniil's Windows laptop ran SMB and the fake FTP/SSH/telnet + the admin page, and Vlad's Linux laptop only scanned (`docs/lab-log.md`). A Mac with Docker can host targets the same way.
-- **Spread the targets over two IPs**: Docker containers appear as their host laptop's IP, not as separate devices.
-- **Setup D (Docker network on one laptop), only if the hotspot isolates clients:** create the network as a /24, since Docker defaults to /16 and the guardrail allows at most a /24: `docker network create --subnet 172.30.0.0/24 lab`, then `netcheck scan 172.30.0.0/24 --allow 172.30.0.0/24 --confirm`. Say so in the pitch.
-- **Verify in hour 1–3** that `-sV` really names the fake banners `telnet`, `ftp` and `ssh`, and that the macOS/Windows firewalls let the ports through.
-- **Before/after:**
-  - `lab_before.xml` with everything running;
-  - then stop Redis (−20), the fake telnet (−20) and the fake FTP (−30 with its OUTDATED);
-  - then `lab_after.xml`.
-  - Record the exact numbers for the pitch.
-- Name scans `scan_NN.xml`, with a one-line note of what changed. Commit only sanitized copies.
-- **Clean up** when leaving: stop the containers and listeners, turn the hotspot off.
+- **Hotspot** `RSH-NONAME`, WPA2, `192.168.43.0/24`; Vlad's Linux laptop only scanned (on the hotspot only, `--exclude` itself).
+- **Target:** Daniil's Windows laptop with simulated services: SMB, fake FTP/SSH/Telnet from `tools/lab/fake_services.py`, a static "Admin Login" page. No real login, shell or data.
+- **Result:** 7 finding types; **score 5 → 65** after four fixes; `recheck` proved one more fix. A /24 took **153.9 s**.
+- **Proof:** `netcheck/tests/fixtures/lab/` (sanitized) and `netcheck/tests/test_lab.py` (CI).
+- **To rebuild it** (e.g. for a rehearsal): the same target steps (W1–W8 summary in `docs/lab-log.md`), then `scan --confirm` twice with `NETCHECK_HOME=~/.netcheck-lab`. A Mac with Docker can host extra targets: `redis` :6379, `eclipse-mosquitto:1.6` :1883.
+- **Setup D (one laptop), only if a hotspot isolates clients:** `docker network create --subnet 172.30.0.0/24 lab`, then `netcheck scan 172.30.0.0/24 --allow 172.30.0.0/24 --confirm`. Say so in the pitch.
+- **Clean up** after any lab: stop the listeners and containers, turn file sharing off.
 
 ---
 
@@ -599,7 +578,7 @@ sudo -- nmap -sS -sU -sV --script http-title \
 Test layers:
 1. **Rule unit tests:** a positive case, a near miss and a trap for each rule, on hand-built hosts.
 2. **Golden test:** `netcheck validate tests/fixtures/validation` and `tests/test_validation.py`: the export must equal the official `expected_findings.csv` / `expected_scores.csv` byte for byte (already in CI).
-3. **Trap and mutation set:** ~10 synthetic files that combine traps (§7.5), built before H16. They are our rehearsal for the Test Set's "new traps".
+3. **Mutation fuzzer (A12, Vlad):** hundreds of variants of the Validation files, with the expected result derived from each mutation (not from our rules), built before H16. It is our rehearsal for the Test Set's "new traps".
 4. **Hostile files:** §9, plus V7.
 5. **Determinism:** run twice and compare bytes; run in CI on all three OSes; run again from a fresh clone.
 6. **Guardrail:** the list in §8.2.
@@ -637,20 +616,27 @@ Test layers:
 
 Keep the demo laptop offline-capable: environment pre-built, fixtures local, LLM output cached.
 
-### 15.3 Pitch (7 minutes, everyone speaks)
+### 15.3 Pitch (7 minutes, everyone speaks: brief "at least two", R Systems "everyone presents")
+Proposal; it is confirmed when the sections are assigned at H12.
+
 | Time | Content | Speaker |
 |---|---|---|
-| 0:00–0:45 | Problem: nobody knows what is on their Wi-Fi; our user is a parent or grandparent | C |
-| 0:45–3:30 | Demo: lab scan → traffic light → "Fix this first" → fix → rescan → score rises (with the real numbers) | A + C |
-| 3:30–5:00 | Numbers: Validation Set 24/24, determinism, speed, test count, lab before/after | B |
-| 5:00–6:15 | Design: rules not an LLM, guardrail, privacy, CLI-only privileged scan; limitations (UDP `open\|filtered`, nmap dependency) | A |
-| 6:15–7:00 | Next steps, what we learned | B |
+| 0:00–0:45 | Problem: nobody knows what is on their Wi-Fi; our user is a parent or grandparent | Daniil |
+| 0:45–3:30 | Demo on the UI: traffic light → "Fix this first" (score preview) → fix → "Check now" (`recheck`) → receipt, score rises | Alexandru (UI) + Vlad (live scan) |
+| 3:30–5:00 | Numbers: Validation Set 24/24, mutation fuzzer N/N, lab 5 → 65, a /24 in 153.9 s, the test count | Daniil |
+| 5:00–6:15 | Design and trade-offs: rules not an LLM, the guardrail (one network, `RSH-`, refusals before nmap), privacy, CLI-only privileged scan; limitations (UDP `open\|filtered`, nmap dependency) | Vlad |
+| 6:15–7:00 | Next steps, what we learned | Alexandru |
 
-Rehearse twice with a timer, once with a deliberate failure (LLM offline, hotspot drops → recorded fixtures).
+Rehearse twice with a timer, once with a deliberate failure (the hotspot drops → recorded fixtures; the UI fails → `analyze --short`).
 
 ### 15.4 Innovation story: one, not five
-**"One fix at a time, with proof."** The Home card shows the single most valuable fix. The user presses "I fixed it", and netcheck re-scans **only that device and port** (through the guardrail). It marks the fix "Resolved ✓" with the evidence stored in history. This ties the brief's *Action* and *Proof* pillars together.
-Supporting points for the pitch: the two-networks safety gate, and grounded Q&A.
+**"One fix at a time, with proof."**
+1. Home shows the single most valuable fix and what the score becomes after it (I1).
+2. The user follows the steps and presses "Check now".
+3. netcheck re-scans **only that device**, through the same guardrail (`recheck`, built and proven in the lab).
+4. The finding is marked "Resolved ✓", with a receipt: times, what closed, and the SHA-256 of both scans (I2).
+
+This ties the brief's *Action* and *Proof* pillars together. Supporting points: "Why do we say this?" (every claim traced to the scan, I4), the helper card (I3), and the one-network / `RSH-` safety gates.
 
 ### 15.5 One-page technical summary (Daniil, D5; draft at H18, numbers at H21)
 Lab setup, architecture, assumptions (§7.6 decisions), limitations, LLM use, privacy measures.
@@ -661,17 +647,18 @@ Lab setup, architecture, assumptions (§7.6 decisions), limitations, LLM use, pr
 
 | Risk | Impact | Mitigation |
 |---|---|---|
-| Official catalog differs from the brief | Wrong rules | Diff it at hour 0; the rules live in `rules.py` (`CATALOG`, `SERVICE_RULES`) |
+| Official catalog differs from the brief | Wrong rules | The Validation Set is reproduced 24/24 with the brief's catalog; any official update is an edit to `rules.py` (`CATALOG`, `SERVICE_RULES`) + the organizer questions |
 | New traps in the Test Set | Extra or missed rows | Literal rules, mutation set, `inventory` at hour 20, ambiguity flags |
 | Re-run ≠ upload | Accuracy = 0 | Determinism tests, pinned dependencies, fresh clone, command written down, tag the commit we ran |
-| Title missing from the standard XML | HTTP_ADMIN wrong | Inspect at hour 0; check V1, V2, V4, V5, V6a |
-| Hotspot isolates clients | No live lab | `ping` in 15 minutes; another phone; setup D |
-| `-sV` doesn't recognise the fake banners | Missing lab finding types | Test at hour 1–3; adjust the banners; keep the Docker targets as a base |
+| Title missing from the standard XML | HTTP_ADMIN wrong | Resolved ✅: titles are in `http-title` `elem key="title"` |
+| Hotspot isolates clients | No live lab | Resolved ✅ in the lab; setup D stays the fallback |
+| `-sV` doesn't recognise the fake banners | Missing lab finding types | Resolved ✅: telnet, ftp and ssh were recognised on the hotspot |
 | Windows Home has no RDP | One fewer type | RDP is optional; we still have ≥ 5 types |
 | Live /24 scan > 5 min, or a slow host silently dropped | NFR-07, missing findings | nmap scans only live hosts; measure first, then `--host-timeout` ≈ 300 s and `-T4` (A4) |
 | A secret or a raw MAC gets committed | Fails live check / privacy | Pre-commit gitleaks, `.gitignore`, `sanitize` |
 | LLM unavailable or wrong | Bad text | Templates first, validator, cache, fallback |
-| One stream falls behind | Bottleneck | Contract + fixtures, 2-hour merges, blockers called out after 20 minutes, feature freeze at H16 |
+| **The UI is late** (one person, critical path: FR-11, live check 2, 20% ease of use) | Capped technical score, weak demo | Alexandru does **only** the UI, the Musts (U1–U4) before any idea; backends ship with stable shapes; G-ui gate before H16; fallback `analyze --short` in the demo |
+| One stream falls behind | Bottleneck | One owner per task, 2-hour merges, blockers called out after 20 minutes, feature freeze at H16 |
 | Fatigue at hour 20 | Costly mistakes | Scripted §15.1, sleep once, one driver + one reviewer |
 
 ---
@@ -693,23 +680,22 @@ Lab setup, architecture, assumptions (§7.6 decisions), limitations, LLM use, pr
 
 ## 18. Checklists
 
-**Before kickoff**
-- [ ] `sudo apt install nmap` and gitleaks on Vlad's laptop (nmap is currently missing)
-- [ ] GitHub repo (private until the end), `.gitignore`, CI, pre-commit, this plan + CLAUDE.md committed
-- [ ] Teammates: Python 3.11+, git; Docker Desktop on the macOS laptop
-- [ ] Everyone has read the brief and §2, §4, §7 of this plan
-- [ ] B and C roles chosen
+**Setup (done unless marked)**
+- [x] nmap on Vlad's laptop; repo, `.gitignore`, CI, pre-commit hook, PLAN.md + CLAUDE.md committed
+- [ ] gitleaks on the demo laptop (A2, Vlad)
+- [x] Roles: Alexandru UI, Vlad scan/safety/history/quality/release, Daniil texts/answers/summary (§0.5)
+- [ ] Everyone has read the brief and §0.5–§0.6 of this plan
 
 **Submission (from the brief)**
 - [ ] Rules-of-engagement form signed by everyone (hour 0)
-- [ ] Lab ready by H3: ≥ 3 targets, ≥ 5 finding types, scans saved as nmap XML
-- [ ] Validation Set reproduced: 24 rows, no extras, correct scores (H16)
-- [ ] Guardrail refuses public and out-of-allowlist ranges; `--confirm` required
-- [ ] Broken file → clear error, the run continues
-- [ ] Our own lab before/after pair in the repo (sanitized)
+- [x] Lab: ≥ 3 targets, ≥ 5 finding types, scans saved as nmap XML (`docs/lab-log.md`)
+- [x] Validation Set reproduced: 24 rows, no extras, correct scores (CI)
+- [x] Guardrail refuses public and out-of-allowlist ranges; `--confirm` required
+- [x] Broken file → clear error, the run continues (CLI; UI → U2)
+- [x] Our own lab before/after pair in the repo (sanitized)
 - [ ] UI with score, devices, findings, fixes and history, in RO and EN
 - [ ] gitleaks clean over the whole history
-- [ ] README: one-command setup, live scan, file analysis
+- [x] README: one-command setup, live scan, file analysis (`README.md`, `netcheck/README.md`)
 - [ ] One-page technical summary
 - [ ] Pitch rehearsed; every member speaks
 - [ ] Test Set results uploaded by H21 (`findings.csv`, `scores.csv`, UI screenshot)
