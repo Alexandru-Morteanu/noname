@@ -42,6 +42,8 @@ Priority: **P1** can change rows in `findings.csv` / `scores.csv` (30% of the sc
 | 17 | Is ≤ 100 packets/second a hard limit? Is "/24 in under 5 minutes" measured on a mostly empty subnet? | `--max-rate 100`, scan only hosts that answer | |
 | 18 | "Technical execution" appears in the Must note but not in the six weighted criteria. Which criterion does the 50% cap apply to? | Treat every Must as mandatory | |
 
+| 21 | Our GitHub repository is private. How should the jury access the `final` release: make it public, add their accounts, or upload an archive? Is a Git tag enough, or do they expect a GitHub Release? | Tag `final` + GitHub Release; access as they say | |
+
 ## D. Nice to know (P3)
 
 | # | Question | Our plan today | Answer |
