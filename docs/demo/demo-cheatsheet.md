@@ -14,7 +14,7 @@ Every command below has been run once on the Validation Set. Placeholders are in
 
 | Item | Command / action | Check |
 |---|---|---|
-| Laptop on the hotspot **only** | `nmcli -t -f active,ssid dev wifi \| grep '^yes'` | `yes:RSH-…`; venue Wi-Fi forgotten, cable unplugged |
+| Laptop on the hotspot **only** | `nmcli -t -f active,ssid dev wifi \| grep '^yes'` | `yes:RSH-NONAME`; venue Wi-Fi and other `RSH-…` networks forgotten, cable unplugged |
 | One real network | `python3 -m netcheck detect` | no `WARNING` line |
 | gitleaks installed | `which gitleaks` | `/usr/bin/gitleaks` (the Ubuntu build prints no version number) |
 | Venue subnet noted (from a **phone's** Wi-Fi details, never by joining it) | write it here: `<VENUE_CIDR>` = ………… | — |

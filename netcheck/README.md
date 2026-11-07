@@ -63,7 +63,8 @@ python3 -m unittest discover -s tests -t .
 
 A live scan target must pass **all** of these, otherwise the tool prints `REFUSED` and exits with code 3:
 
-1. The laptop is on **the team hotspot**: if its Wi-Fi name can be read and does not start with `RSH-`,
+1. The laptop is on **the team hotspot**: if its Wi-Fi name can be read and is not exactly `RSH-NONAME` (another team's `RSH-…` hotspot included;
+   `NETCHECK_HOTSPOT` may name a different `RSH-…` hotspot),
    the scan is refused (a cable or USB tethering only prints a warning).
 2. The laptop is on **one real network only**. If it is also on the venue Wi-Fi, Ethernet or a VPN,
    the scan is refused until that network is disconnected or the hotspot is named with

@@ -136,13 +136,13 @@ STRINGS = {
         "ro": "acest laptop este conectat și la {others}. Scanarea se face doar de pe hotspot-ul echipei: deconectează "
               "celelalte rețele sau numește interfața hotspot-ului cu --interface (implicit detectată: {iface})."},
     "refuse_wrong_wifi": {
-        "en": "this laptop is on the Wi-Fi '{ssid}', not the team hotspot ({prefix}<team-number>). Connect to the team hotspot first.",
-        "ro": "acest laptop este pe rețeaua Wi-Fi '{ssid}', nu pe hotspot-ul echipei ({prefix}<număr-echipă>). Conectează-te întâi la hotspot-ul echipei."},
+        "en": "this laptop is on the Wi-Fi '{ssid}', not the team hotspot '{hotspot}'. Connect to the team hotspot first.",
+        "ro": "acest laptop este pe rețeaua Wi-Fi '{ssid}', nu pe hotspot-ul echipei '{hotspot}'. Conectează-te întâi la hotspot-ul echipei."},
     "warn_wifi_unknown": {
         "en": "could not read the Wi-Fi name of {iface} (cable, USB tethering, or the system hides it). "
-              "Make sure this is the team hotspot {prefix}<team-number>.",
+              "Make sure this is the team hotspot {hotspot}.",
         "ro": "nu am putut citi numele rețelei Wi-Fi pe {iface} (cablu, USB tethering sau sistemul îl ascunde). "
-              "Verifică să fie hotspot-ul echipei {prefix}<număr-echipă>."},
+              "Verifică să fie hotspot-ul echipei {hotspot}."},
     "refuse_range": {"en": "{target} is a range - recheck takes one device (an IP address)",
                      "ro": "{target} este un interval - verificarea se face pentru un singur dispozitiv (o adresă IP)"},
     "refuse_self": {"en": "{ip} is this computer - recheck a device on the network",

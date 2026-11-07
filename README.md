@@ -18,7 +18,7 @@ python3 -m netcheck ask "which device is most dangerous?" <file.xml>           #
 python3 -m netcheck report <file.xml> -o report.html                           # one-page report, print to PDF
 ```
 
-**Live scan** (needs `nmap`; only on a network you own, e.g. the team hotspot `RSH-…`):
+**Live scan** (needs `nmap`; only on a network you own, e.g. our team hotspot `RSH-NONAME`):
 ```bash
 python3 -m netcheck detect                     # interface, subnet, gateway
 python3 -m netcheck scan                       # dry run: shows the exact nmap command, scans nothing
@@ -32,7 +32,7 @@ All commands: [netcheck/README.md](netcheck/README.md).
 **Scanning only on our own hotspot.** The live scan refuses, before nmap starts:
 - public IPs;
 - any network the laptop is not on;
-- any Wi-Fi not named `RSH-…`;
+- any Wi-Fi not named exactly `RSH-NONAME` (other teams' `RSH-…` hotspots included);
 - any scan without `--confirm`.
 
 ## Who does what (numbered tasks, one owner each: [PLAN.md §0.5](PLAN.md))
