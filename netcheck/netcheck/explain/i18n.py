@@ -151,8 +151,8 @@ STRINGS = {
     "net_bad_settings": {"en": "could not understand network settings: {detail}",
                          "ro": "nu am putut înțelege setările de rețea: {detail}"},
     # delete my history (NFR-02)
-    "clear_intro": {"en": "This deletes {count} history record(s) and all saved live scans in {home}.",
-                    "ro": "Se vor șterge {count} înregistrare(i) din istoric și toate scanările live salvate în {home}."},
+    "clear_intro": {"en": "This deletes {count} history record(s), all saved live scans and your device names in {home}.",
+                    "ro": "Se vor șterge {count} înregistrare(i) din istoric, toate scanările live salvate și numele dispozitivelor tale din {home}."},
     "clear_need_yes": {"en": "add --yes to confirm", "ro": "adaugă --yes ca să confirmi"},
     "clear_prompt": {"en": "Type 'yes' to delete: ", "ro": "Scrie 'yes' ca să ștergi: "},
     "clear_nothing": {"en": "Nothing deleted.", "ro": "Nu s-a șters nimic."},
@@ -257,6 +257,14 @@ STRINGS = {
     "why_open_ports": {"en": "{count} open port(s)", "ro": "{count} port(uri) deschis(e)"},
     "why_none": {"en": "none", "ro": "niciunul"},
     "why_nothing": {"en": "No matching finding in this scan.", "ro": "Nicio problemă potrivită în această scanare."},
+    # I7-b device names
+    "name_bad_ip": {"en": "{ip} is not an IP address", "ro": "{ip} nu este o adresă IP"},
+    "name_empty": {"en": "the name is empty", "ro": "numele este gol"},
+    "name_set": {"en": "{ip} is now called \"{name}\".", "ro": "{ip} se numește acum \"{name}\"."},
+    "name_forgot": {"en": "Forgot the name of {ip}.", "ro": "Am uitat numele lui {ip}."},
+    "name_not_set": {"en": "{ip} has no name.", "ro": "{ip} nu are niciun nume."},
+    "names_none": {"en": "No device has a name yet. Give one: netcheck history name <IP> \"Mum's tablet\"",
+                   "ro": "Niciun dispozitiv nu are încă un nume. Dă-i unul: netcheck history name <IP> \"Tableta mamei\""},
     # I1-b best-next-fix plan
     "fix_plan": {"en": "FIX PLAN - biggest win first", "ro": "PLAN DE REPARARE - cel mai mare câștig întâi"},
     "fix_plan_empty": {"en": "Nothing to fix - the network is already clean.",

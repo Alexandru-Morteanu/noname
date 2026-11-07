@@ -9,7 +9,8 @@
   netcheck export FOLDER -o OUT        FR-15  findings.csv + scores.csv for a folder
   netcheck validate FOLDER             compare with expected_findings.csv / expected_scores.csv
   netcheck diff OLD.xml NEW.xml        FR-10/13  what changed between two scan files
-  netcheck history add|list|diff|receipt|clear  local scan history (FR-10/13), proof receipt (I2), delete-my-history (NFR-02)
+  netcheck history add|list|diff|receipt|name|clear  local scan history (FR-10/13), proof receipt (I2),
+                                       device names (I7), delete-my-history (NFR-02)
   netcheck sanitize IN OUT             NFR-02/10  copy a scan with MACs and hostnames masked (lab fixtures)
 """
 
@@ -23,9 +24,10 @@ from pathlib import Path
 
 from . import __version__
 from .export import analyze_folder, analyze_path, validate, write_csvs
-from .history import (HistoryError, add_recheck, add_record, clear_history, diff, file_sha256, find_record,
-                      last_scan_with, latest_network, load_all, load_rechecks, netcheck_home, previous_of, proof_receipt,
-                      recheck_record, snapshot, verify_receipt)
+from .history import (HistoryError, add_recheck, add_record, all_names, clear_history, diff, file_sha256,
+                      find_record, forget_name, get_name, last_scan_with, latest_network, load_all, load_rechecks,
+                      netcheck_home, previous_of, proof_receipt, recheck_record, set_name, snapshot, verify_receipt)
+from .core.models import ip_sort_key
 from .explain.i18n import LANGS, default_lang, t
 from .core.errors import LocalizedError
 from .core.textutil import clean
@@ -528,6 +530,31 @@ def cmd_history_receipt(args) -> int:
     return EXIT_OK
 
 
+def cmd_history_name(args) -> int:
+    """I7-b: name a device (or forget its name); with no IP, list the names."""
+    try:
+        if not args.ip:
+            names = all_names(args.network)
+            if args.json:
+                print(json.dumps(names, indent=2, ensure_ascii=False))
+            elif not names:
+                print(t("names_none", args.lang))
+            else:
+                for ip in sorted(names, key=ip_sort_key):
+                    print(f"  {ip:<16} {names[ip]}")
+        elif args.forget:
+            print(t("name_forgot" if forget_name(args.ip, args.network) else "name_not_set", args.lang, ip=args.ip))
+        elif args.name:
+            print(t("name_set", args.lang, ip=args.ip, name=set_name(args.ip, " ".join(args.name), args.network)))
+        else:
+            name = get_name(args.ip, args.network)
+            print(name if name else t("name_not_set", args.lang, ip=args.ip))
+    except HistoryError as exc:
+        _err(_msg(exc, args.lang), args.lang)
+        return EXIT_ERROR
+    return EXIT_OK
+
+
 def cmd_history_clear(args) -> int:
     count = len(load_all())
     print(t("clear_intro", args.lang, count=count, home=netcheck_home()))
@@ -669,6 +696,14 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("ref", nargs="?", help="recheck id or id prefix (default: the latest recheck)")
     p.add_argument("--json", action="store_true")
     p.set_defaults(func=cmd_history_receipt)
+
+    p = hsub.add_parser("name", parents=[lang], help="name a device so later scans show it (I7); no IP lists the names")
+    p.add_argument("ip", nargs="?")
+    p.add_argument("name", nargs="*", help='e.g. "Mum\'s tablet"')
+    p.add_argument("--forget", action="store_true", help="remove the name of IP")
+    p.add_argument("--network", help="only on this network, e.g. 192.168.43.0/24 (default: every network)")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(func=cmd_history_name)
 
     p = hsub.add_parser("clear", parents=[lang], help="delete my history (all records and saved live scans)")
     p.add_argument("--yes", action="store_true", help="do not ask for confirmation")
