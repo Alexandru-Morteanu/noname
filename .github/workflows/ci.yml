@@ -32,6 +32,8 @@ jobs:
         run: python -m unittest discover -s tests -t . -v
       - name: Validation Set (24/24 rows, 8/8 scores)
         run: python -m netcheck validate tests/fixtures/validation
+      - name: Mutation fuzzer (A12, each variant has a known answer)
+        run: python -I ../tools/mutate_check.py
       - name: Determinism (two exports are byte-identical)
         run: |
           python -m netcheck export tests/fixtures/validation -o "$RUNNER_TEMP/run1"
