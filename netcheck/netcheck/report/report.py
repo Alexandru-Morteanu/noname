@@ -454,6 +454,22 @@ def render_history(records: List[dict], lang: str = "en", color: Optional[bool] 
     return "\n".join(out).rstrip()
 
 
+def render_why(w: dict, lang: str = "en", color: Optional[bool] = None) -> str:
+    """I4-b: one finding traced back to the scan - the rule, the scan lines, each condition."""
+    c = (lambda text, style: paint(text, style, color))
+    where = f"{w['ip']}:{w['port']}" if w["port"] is not None else w["ip"]
+    out = [c(f"{t('why', lang)}  {where}  {w['code']}", "bold"), "  " + w["rule"]]
+    for e in w["entries"]:
+        what = " ".join(x for x in (e["product"], e["version"]) if x)
+        line = f"    {e['protocol']}/{e['port']:<6} {e['state']:<14} {e['service'] or '-':<16} {what}"
+        if e["title"]:
+            line += f'  "{e["title"]}"'
+        out.append(c(line, "dim"))
+    for check in w["checks"]:
+        out.append("  " + (c("✔", "good") if check["ok"] else c("✖", "high")) + " " + check["text"])
+    return "\n".join(out)
+
+
 def render_receipt(receipt: dict, lang: str = "en", check: Optional[dict] = None,
                    color: Optional[bool] = None) -> str:
     """I2-b: the proof receipt as text. `check` is the result of history.verify_receipt, if any."""
