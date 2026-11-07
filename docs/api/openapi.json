@@ -27,7 +27,10 @@
               }
             }
           }
-        }
+        },
+        "tags": [
+          "server"
+        ]
       }
     },
     "/api/files": {
@@ -45,7 +48,10 @@
               }
             }
           }
-        }
+        },
+        "tags": [
+          "files"
+        ]
       }
     },
     "/api/home": {
@@ -136,7 +142,10 @@
             }
           }
         },
-        "description": "Score, traffic light, most dangerous device, fix this first, next fixes, devices, change alert. Answers the jury question in one call."
+        "description": "Score, traffic light, most dangerous device, fix this first, next fixes, devices, change alert. Answers the jury question in one call.",
+        "tags": [
+          "screens"
+        ]
       }
     },
     "/api/device": {
@@ -235,7 +244,10 @@
               }
             }
           }
-        }
+        },
+        "tags": [
+          "screens"
+        ]
       }
     },
     "/api/finding": {
@@ -344,7 +356,10 @@
             }
           }
         },
-        "description": "Explanation, steps, comparison, why (I4), helper card (I3)."
+        "description": "Explanation, steps, comparison, why (I4), helper card (I3).",
+        "tags": [
+          "screens"
+        ]
       }
     },
     "/api/history": {
@@ -415,7 +430,10 @@
               }
             }
           }
-        }
+        },
+        "tags": [
+          "screens"
+        ]
       }
     },
     "/api/receipt": {
@@ -487,7 +505,10 @@
               }
             }
           }
-        }
+        },
+        "tags": [
+          "screens"
+        ]
       }
     },
     "/api/names": {
@@ -515,7 +536,10 @@
               }
             }
           }
-        }
+        },
+        "tags": [
+          "device names"
+        ]
       },
       "post": {
         "summary": "Name a device (I7)",
@@ -561,7 +585,10 @@
               }
             }
           }
-        }
+        },
+        "tags": [
+          "device names"
+        ]
       },
       "delete": {
         "summary": "Forget a device name (I7)",
@@ -606,7 +633,10 @@
               }
             }
           }
-        }
+        },
+        "tags": [
+          "device names"
+        ]
       }
     },
     "/api/openapi.json": {
@@ -624,7 +654,10 @@
               }
             }
           }
-        }
+        },
+        "tags": [
+          "server"
+        ]
       }
     }
   },
@@ -1427,5 +1460,23 @@
         ]
       }
     }
-  }
+  },
+  "tags": [
+    {
+      "name": "screens",
+      "description": "One call per UI screen: Home, device, fix, history, proof receipt"
+    },
+    {
+      "name": "files",
+      "description": "The scan files the UI can open"
+    },
+    {
+      "name": "device names",
+      "description": "Names people give their devices (I7)"
+    },
+    {
+      "name": "server",
+      "description": "Health and this description"
+    }
+  ]
 }

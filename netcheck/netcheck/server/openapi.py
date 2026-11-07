@@ -198,3 +198,17 @@ OPENAPI = {
 # /api/openapi.json returns this document itself, not a Health object
 OPENAPI["paths"]["/api/openapi.json"]["get"]["responses"]["200"] = {
     "description": "OpenAPI 3.0 document", "content": {"application/json": {"schema": {"type": "object"}}}}
+
+# Groups in Swagger UI (one block per group, like "pet" in the Petstore example)
+OPENAPI["tags"] = [
+    {"name": "screens", "description": "One call per UI screen: Home, device, fix, history, proof receipt"},
+    {"name": "files", "description": "The scan files the UI can open"},
+    {"name": "device names", "description": "Names people give their devices (I7)"},
+    {"name": "server", "description": "Health and this description"},
+]
+_TAG_OF = {"/api/home": "screens", "/api/device": "screens", "/api/finding": "screens", "/api/history": "screens",
+           "/api/receipt": "screens", "/api/files": "files", "/api/names": "device names",
+           "/api/health": "server", "/api/openapi.json": "server"}
+for _path, _item in OPENAPI["paths"].items():
+    for _op in _item.values():
+        _op["tags"] = [_TAG_OF[_path]]
