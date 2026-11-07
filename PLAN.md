@@ -177,7 +177,7 @@ Rule for everything below: **nobody verifies their own work alone.** Every PR is
 | **20–21** | Test Set per §15.1 (driver) | reviewer + backup laptop | screenshot + upload |
 | **21–22** | A9 tag `final` + GitHub Release, jury access | | |
 
-**Git workflow (agreed):** everyone works on their own branch (`vlad/…`, `alexandru/…`, `<name>/…`), pushes it, opens a PR, and merges into `main` only when CI is green. Before merging, bring the latest `main` into the branch and rerun the tests. Branches are kept.
+**Git workflow (agreed):** everyone works on their own branch (`vlad/…`, `alexandru/…`, `<name>/…`), pushes it, opens a PR, and merges into `main` only when CI is green (a PR that touches no code, only docs, is merged right after the push). Before merging, bring the latest `main` into the branch and rerun the tests. Branches are kept.
 
 ---
 
@@ -260,7 +260,7 @@ The contract is the code itself: the data model in §6.3 and the functions in §
 | A3: before/after | B0, C0: lab targets | — (do them first, in H2–3) |
 
 ### 4.4 Working rules
-- Own branch → PR → merge into `main` when CI is green, after bringing the latest `main` into the branch and rerunning the tests. Merge at least every 2 h. Branches are kept.
+- Own branch → PR → merge into `main` when CI is green, after bringing the latest `main` into the branch and rerunning the tests. **Exception:** a PR that touches no code (only PLAN.md, docs or other static files) is merged right after the push, without waiting for CI; `main` is still brought in first. Merge at least every 2 h. Branches are kept.
 - Small commits. Never commit `.env`, `~/.netcheck` content or raw (unsanitized) lab XML.
 - Anyone blocked for more than 20 minutes says so out loud. "I don't understand yet" is a productive sentence.
 - Pitch sections are assigned at hour 12, not hour 19. Everyone speaks about the part they built.
