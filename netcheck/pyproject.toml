@@ -14,3 +14,6 @@ netcheck = "netcheck.cli:main"
 
 [tool.setuptools.packages.find]
 include = ["netcheck*"]
+
+[tool.setuptools.package-data]
+"netcheck.server" = ["static/swagger-ui/*"]
