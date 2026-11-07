@@ -10,7 +10,7 @@ import time
 from typing import Dict, List, Optional
 
 from ..parse.devices import device_label, guess_device_type, is_random_mac, mask_mac
-from ..explain.explain import LANGS, explain_finding
+from ..explain.explain import LANGS, EFFORT_RANK, explain_finding
 from ..explain.i18n import t
 from ..core.models import Finding, Host
 from ..analysis.rules import CATALOG, SEVERITY_ORDER, Analysis, http_title
@@ -51,11 +51,30 @@ def host_points(analysis: Analysis) -> Dict[str, int]:
     return pts
 
 
+def host_high_count(analysis: Analysis) -> Dict[str, int]:
+    """Number of 'high' severity findings per device (D2 tie-break)."""
+    highs: Dict[str, int] = {}
+    for f in analysis.findings:
+        if f.severity == "high":
+            highs[f.ip] = highs.get(f.ip, 0) + 1
+    return highs
+
+
 def most_dangerous_host(analysis: Analysis) -> Optional[Host]:
+    """The device the owner should look at first.
+
+    Tie-break (D2): total risk points, then the number of high-severity findings
+    (one high beats two mediums that happen to sum to the same points), then the
+    lowest IP so the choice is deterministic.
+    """
     pts = host_points(analysis)
     if not pts or max(pts.values()) == 0:
         return None
-    return max(analysis.scan.hosts, key=lambda h: (pts.get(h.ip, 0), [-x for x in h.sort_key]))
+    highs = host_high_count(analysis)
+    return max(
+        analysis.scan.hosts,
+        key=lambda h: (pts.get(h.ip, 0), highs.get(h.ip, 0), [-x for x in h.sort_key]),
+    )
 
 
 def first_fix(analysis: Analysis, lang: str = "en", gateway: Optional[str] = None):
@@ -68,6 +87,70 @@ def first_fix(analysis: Analysis, lang: str = "en", gateway: Optional[str] = Non
         return None
     f = min((f for f in analysis.findings if f.ip == worst.ip and f.points > 0), key=priority)
     return f, explain_finding(f, worst, lang, gateway)
+
+
+def fix_plan(analysis: Analysis, lang: str = "en", gateway: Optional[str] = None) -> List[dict]:
+    """I1-b: an ordered list of fixes, each with its score preview and effort.
+
+    One fix = one finding worth points. Ordered by biggest point gain first, then
+    by least effort, then by the usual "most dangerous" priority. `score_before`
+    and `score_after` are the standard score with the fixes above this one already
+    applied, so the list reads top to bottom as a running total.
+
+    Deterministic: the order and the numbers depend only on the findings, never on
+    dict iteration order or a clock.
+    """
+    scored = [f for f in analysis.findings if f.points > 0]
+    hosts_by_ip = {h.ip: h for h in analysis.scan.hosts}
+    # order the fixes: most points first, then easiest, then most-dangerous priority
+    ordered = sorted(
+        scored,
+        key=lambda f: (-f.points, EFFORT_RANK.get(f.code, 3), priority(f)),
+    )
+
+    remaining = sum(f.points for f in scored)
+    running = max(0, 100 - remaining)  # == analysis.score
+    plan: List[dict] = []
+    for f in ordered:
+        ex = explain_finding(f, hosts_by_ip.get(f.ip), lang, gateway)
+        before = running
+        running = min(100, running + f.points)
+        plan.append({
+            "ip": f.ip,
+            "port": f.port,
+            "protocol": f.protocol,
+            "code": f.code,
+            "severity": f.severity,
+            "where": f.where,
+            "title": ex.title,
+            "first_step": ex.steps[0] if ex.steps else "",
+            "effort": ex.effort,
+            "points_gained": f.points,
+            "score_before": before,
+            "score_after": running,
+        })
+    return plan
+
+
+def render_fix_plan(analysis: Analysis, lang: str = "en", gateway: Optional[str] = None,
+                    color: Optional[bool] = None) -> str:
+    """Terminal view of fix_plan: biggest win first, with the running score preview."""
+    c = (lambda text, style: paint(text, style, color))
+    plan = fix_plan(analysis, lang, gateway)
+    out = [c(t("fix_plan", lang), "bold")]
+    if not plan:
+        out.append("  " + c(t("fix_plan_empty", lang), "good"))
+        return "\n".join(out)
+    for i, step in enumerate(plan, 1):
+        sev = c(f"[{t('sev_' + step['severity'], lang):<6}]", step["severity"])
+        out.append(f"  {i}. {sev} {step['where']:<20} {step['title']}")
+        preview = t("fix_plan_step", lang, before=step["score_before"], after=step["score_after"],
+                    effort=step["effort"])
+        gain = t("fix_plan_gain", lang, gain=step["points_gained"])
+        out.append(c(f"       {preview}  ({gain})", "good"))
+        if step["first_step"]:
+            out.extend(_wrap(step["first_step"], 7, "-> "))
+    return "\n".join(out)
 
 
 def _wrap(text: str, indent: int, first_prefix: str = "") -> List[str]:
@@ -141,6 +224,8 @@ def render_analysis(analysis: Analysis, gateway: Optional[str] = None, color: Op
         out.append(f"  {sev} {f.where:<20} {f.code:<22} {ex.title}")
         if explain:
             out.extend(_wrap(ex.text, 17))
+            if ex.analogy:
+                out.extend(c(line, "dim") for line in _wrap(ex.analogy, 17))
             out.append(f"{'':17}{t('how_to_fix', lang)}:")
             for i, step in enumerate(ex.steps, 1):
                 out.extend(_wrap(step, 19, f"{i}. "))
@@ -196,6 +281,7 @@ def analysis_to_dict(analysis: Analysis, gateway: Optional[str] = None) -> dict:
             "evidence": f.evidence,
             "title": {lang: e.title for lang, e in exs.items()},
             "explanation": {lang: e.text for lang, e in exs.items()},
+            "analogy": {lang: e.analogy for lang, e in exs.items()},
             "fix_steps": {lang: e.steps for lang, e in exs.items()},
             "references": exs["en"].refs,
         })
@@ -219,6 +305,77 @@ def analysis_to_dict(analysis: Analysis, gateway: Optional[str] = None) -> dict:
 
 def _when(ts) -> str:
     return time.strftime("%Y-%m-%d %H:%M", time.localtime(ts)) if ts else "?"
+
+
+# I5-b: service name -> the risk line that explains a newly opened port in plain words.
+# Only a hint for the "something new" view; the authoritative findings still come
+# from the rules engine on a full analysis.
+def _port_risk_sentence(service: Optional[str], lang: str) -> str:
+    from ..explain.explain import ANALOGIES
+    from ..analysis.rules import SERVICE_RULES, SMB_SERVICES
+    name = (service or "").lower()
+    code = None
+    for c, names, _proto in SERVICE_RULES:
+        if name in names:
+            code = c
+            break
+    if code is None and name in SMB_SERVICES:
+        code = "SMB_EXPOSED"
+    if code is None:
+        return ""
+    return ANALOGIES.get(code, {}).get(lang, "")
+
+
+def new_things(d, lang: str = "en", gateway: Optional[str] = None) -> dict:
+    """I5-b: "I just plugged in something new" - the new devices and newly opened
+    ports of a history diff, as plain sentences a non-technical person understands.
+
+    Reuses history.diff (d.new_devices, d.opened_ports); invents nothing.
+    """
+    from ..history.store import describe_host, describe_port
+
+    devices = []
+    for h in d.new_devices:
+        name = h.get("hostname") or h.get("vendor")
+        where = f"{h['ip']} ({name})" if name else h["ip"]
+        open_ports = []
+        for p in h.get("open_ports", []):
+            what = f"{p['protocol']}/{p['port']}" + (f" ({p['service']})" if p.get("service") else "")
+            open_ports.append({
+                "protocol": p["protocol"],
+                "port": p["port"],
+                "service": p.get("service"),
+                "what": what,
+                "risk": _port_risk_sentence(p.get("service"), lang),
+            })
+        devices.append({
+            "ip": h["ip"],
+            "sentence": t("new_device_plain", lang, where=where),
+            "detail": describe_host(h),
+            "open_ports": open_ports,
+        })
+
+    ports = []
+    for p in d.opened_ports:
+        what = f"{p['protocol']}/{p['port']}" + (f" ({p['service']})" if p.get("service") else "")
+        risk = _port_risk_sentence(p.get("service"), lang)
+        ports.append({
+            "ip": p["ip"],
+            "protocol": p["protocol"],
+            "port": p["port"],
+            "service": p.get("service"),
+            "sentence": t("new_port_plain", lang, ip=p["ip"], what=what),
+            "risk": risk,
+            "detail": describe_port(p),
+        })
+
+    nothing = not devices and not ports
+    return {
+        "nothing_new": nothing,
+        "summary": t("new_nothing", lang) if nothing else "",
+        "new_devices": devices,
+        "new_ports": ports,
+    }
 
 
 def _finding_title(code: str, lang: str) -> str:

@@ -4,6 +4,7 @@
   netcheck scan [TARGET] --confirm     FR-02/03/04  guarded live scan (nmap), saved to history + alerts
   netcheck recheck IP --confirm        one device again after a fix: resolved / still open (device-only)
   netcheck analyze FILE                FR-03/05/06/07/08/09  offline analysis with RO/EN explanations and fixes
+  netcheck plan FILE                   I1  best next fix: ordered fix plan with a score preview
   netcheck export FOLDER -o OUT        FR-15  findings.csv + scores.csv for a folder
   netcheck validate FOLDER             compare with expected_findings.csv / expected_scores.csv
   netcheck diff OLD.xml NEW.xml        FR-10/13  what changed between two scan files
@@ -30,7 +31,7 @@ from .discovery.netinfo import HOTSPOT_PREFIX, NetDetectError, detect_network, l
 from .parse.nmap_xml import ScanFileError, load_scan
 from .parse.inventory import collect as inventory_collect
 from .qa import answer as qa_answer, answer_to_dict as qa_answer_to_dict
-from .report import analysis_to_dict, paint, render_analysis, render_diff, render_history, render_recheck
+from .report import analysis_to_dict, fix_plan, paint, render_analysis, render_diff, render_fix_plan, render_history, render_recheck
 from .report.html_report import render_report
 from .analysis.rules import analyze
 from .parse.sanitize import SanitizeError, sanitize_file
@@ -349,6 +350,20 @@ def cmd_ask(args) -> int:
     return EXIT_OK
 
 
+def cmd_plan(args) -> int:
+    """I1-b: "best next fix" - the ordered fix plan with a score preview per step."""
+    try:
+        analysis = analyze(load_scan(args.file))
+    except ScanFileError as exc:
+        _err(f"{Path(args.file).name}: cannot be analysed - {exc}")
+        return EXIT_ERROR
+    if args.json:
+        print(json.dumps(fix_plan(analysis, args.lang, args.gateway), indent=2, ensure_ascii=False))
+    else:
+        print(render_fix_plan(analysis, args.lang, args.gateway))
+    return EXIT_OK
+
+
 def cmd_report(args) -> int:
     """FR-14: one-page HTML report, printable to PDF."""
     try:
@@ -536,6 +551,12 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--gateway", help="gateway IP, improves the device-type guess")
     p.add_argument("--json", action="store_true", help="machine-readable answer for the UI")
     p.set_defaults(func=cmd_ask)
+
+    p = sub.add_parser("plan", parents=[lang], help="best next fix: ordered fix plan with a score preview (I1)")
+    p.add_argument("file", help="the scan file to plan from")
+    p.add_argument("--gateway", help="gateway IP, improves the device-type guess")
+    p.add_argument("--json", action="store_true", help="machine-readable plan for the UI")
+    p.set_defaults(func=cmd_plan)
 
     p = sub.add_parser("report", parents=[lang], help="one-page HTML report, printable to PDF (FR-14)")
     p.add_argument("file", help="the scan file to report on")
