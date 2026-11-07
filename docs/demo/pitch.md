@@ -21,7 +21,7 @@ The working script for PLAN.md #52. Sections and speakers are confirmed at H12; 
 | 0:00–0:45 | Daniil | **Problem.** Nobody knows what is on their Wi-Fi. Our user is a parent or a grandparent: they will never read a port number. They need one answer: *which device is the most dangerous, and what do I do first?* |
 | 0:45–3:30 | Alexandru (UI) + Vlad (scan) | **Demo, "one fix at a time, with proof":**<br>1. Home: the traffic light and **"Fix this first"**, with the score after the fix ("close this → 5 → 25").<br>2. Open the finding: plain words, numbered steps, and **"Why do we say this?"**, which shows the rule and the exact scan line.<br>3. "I fixed it" → **"Check now"** re-scans *only that device*, through the same guardrail.<br>4. **Resolved ✓** and the **receipt**: both times, what closed, the SHA-256 of both scans.<br>5. History: 5 → 65. |
 | 3:30–5:00 | Daniil | **Numbers** (table above). Then the AI: "Findings and scores never touch an LLM, so they are identical on every run. The LLM only rewords answers, every output is checked for invented ports, IPs or CVEs, and without it you get the same answer in template text." |
-| 5:00–6:15 | Vlad | **Safety and trade-offs.** The scanner refuses before nmap starts: public IPs, any network the laptop is not on, any Wi-Fi not named `RSH-…`, anything without `--confirm`. MACs are masked, history stays on the laptop, one command deletes it. **Limitations:** UDP ports nmap marks `open\|filtered` are never reported (the catalog says "open"); we need nmap; the score preview assumes nothing else changes until the next full scan. |
+| 5:00–6:15 | Vlad | **Safety and trade-offs.** The scanner refuses before nmap starts: public IPs, any network the laptop is not on, any Wi-Fi other than our hotspot `RSH-NONAME` (even another team's `RSH-…`), anything without `--confirm`. MACs are masked, history stays on the laptop, one command deletes it. **Limitations:** UDP ports nmap marks `open\|filtered` are never reported (the catalog says "open"); we need nmap; the score preview assumes nothing else changes until the next full scan. |
 | 6:15–7:00 | Alexandru | **Next steps and what we learned:** a scheduled weekly scan with an alert for new devices; router-specific guides; what we learned working as three people on one repo (one owner per task, CI on every PR). |
 
 ## Demo path without the UI (if it is not ready or fails)
@@ -41,7 +41,7 @@ python3 -m netcheck history receipt --lang ro                                   
 
 | Question | Answer (short) |
 |---|---|
-| Can it scan my neighbour's network? | No. It refuses any network the laptop is not connected to, any public IP, any Wi-Fi not named `RSH-…`, before nmap starts. Live check 4 shows it. |
+| Can it scan my neighbour's network? | No. It refuses any network the laptop is not connected to, any public IP, any Wi-Fi other than our `RSH-NONAME`, before nmap starts. Live check 4 shows it. |
 | Why not let the AI find the problems? | An extra finding costs as much as a missed one, and the result must be identical on every run. Rules decide, the model only words. |
 | How do you know your rules are right beyond the 24 rows? | The mutation fuzzer: 1410 changed files, the expected result taken from the change, not from our rules. Five bugs planted on purpose were all caught. |
 | What if the scan file is hostile? | No XXE or entity expansion, a 20 MB limit, no recovery mode, text cleaned of control characters, escaped in the UI. The fuzzer feeds truncated, oversized and `<script>` files. |

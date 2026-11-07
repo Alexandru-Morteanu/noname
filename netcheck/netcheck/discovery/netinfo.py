@@ -15,6 +15,7 @@ the lab networks of setup D.
 from __future__ import annotations
 
 import ipaddress
+import os
 import platform
 import re
 import shutil
@@ -206,10 +207,20 @@ def lab_networks() -> Tuple[ipaddress.IPv4Network, ...]:
 
 
 # --------------------------------------------------------------------------
-# Wi-Fi name (A10): the team hotspot must be called RSH-<team-number>
+# Wi-Fi name (A10): the team hotspot, matched exactly
 # --------------------------------------------------------------------------
 
-HOTSPOT_PREFIX = "RSH-"
+HOTSPOT_PREFIX = "RSH-"  # the brief names every team hotspot RSH-<team-number>
+TEAM_HOTSPOT = "RSH-NONAME"  # ours; other teams' RSH-… hotspots are not ours, so a prefix is not enough
+
+
+def team_hotspot() -> str:
+    """The exact Wi-Fi name a live scan of the connected network needs.
+
+    NETCHECK_HOTSPOT may name another team hotspot, but only one called RSH-<something>.
+    """
+    name = os.environ.get("NETCHECK_HOTSPOT", "").strip()
+    return name if name.startswith(HOTSPOT_PREFIX) and len(name) > len(HOTSPOT_PREFIX) else TEAM_HOTSPOT
 
 
 def parse_nmcli_wifi(out: str, interface: str) -> Optional[str]:

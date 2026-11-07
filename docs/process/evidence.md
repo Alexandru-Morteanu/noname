@@ -53,7 +53,7 @@ A test name below like `test_lab.LabBeforeAfterTest.test_after` lives in `netche
 
 | Brief asks | Proof |
 |---|---|
-| hotspot `RSH-<team>`, WPA2/3 | `RSH-NONAME`, WPA2; the scan refuses any other Wi-Fi name (`test_netinfo.HotspotNameTest`) |
+| hotspot `RSH-<team>`, WPA2/3 | `RSH-NONAME`, WPA2; the scan refuses any other Wi-Fi name, other teams' `RSH-…` included (`test_netinfo.HotspotNameTest`) |
 | scanner not on another network | one-network gate (`test_netinfo.test_second_network_refused_even_in_scope`); `detect` showed no warning |
 | ≥ 3 team-owned targets or services | 5 services on Daniil's laptop + the hotspot phone ([lab-log.md](lab-log.md)) |
 | ≥ 5 finding types | **7** (`test_lab.test_before`) |

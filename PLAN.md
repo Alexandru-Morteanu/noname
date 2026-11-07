@@ -77,7 +77,7 @@ Done by re-reading `rules.py`, `nmap_xml.py`, `export.py` and `report.py` agains
 | 1 | First version of the repo: parser, rules, score, CSV export, RO/EN explanations, history | Alexandru | — |
 | 2 | Package split into pipeline-stage sub-packages (PR #7) | Daniil | — |
 | 3 | Live scan and guardrail: `detect`, one network, allowlist, /24 limit, `--confirm`, `--exclude`, `sanitize` | Vlad | — |
-| 4 | Wi-Fi name must start with `RSH-` before a scan of the connected network | Vlad | A10 |
+| 4 | Wi-Fi name must be exactly `RSH-NONAME` before a scan of the connected network (was: starts with `RSH-`; other teams' hotspots share the prefix) | Vlad | A10 |
 | 5 | `export`: LF line endings, one file or a folder, hidden `._` files skipped | Vlad | G1, G2 |
 | 6 | `recheck`: one device again after a fix (PR #9) | Vlad | A5 |
 | 7 | `ask` (Q&A), `report` (HTML), `inventory` (PR #11) | Daniil | — |
@@ -489,7 +489,7 @@ Each one lives in one named place in the code; [docs/process/organizer-questions
 - The scan network is the interface with the default route, or the one named with `--interface`.
 - It also reports **other real networks** (Wi-Fi, Ethernet, VPN) and **local lab networks** (Docker, VM bridges: `docker*`, `br-*`, `veth*`, `virbr*`, `vEthernet`, …).
 - **One-network gate:** a live scan is refused while another real network is up, unless `--interface` names the hotspot. The brief requires the scanner to be on the hotspot only.
-- **Hotspot name (#4, built):** when the scanned network is the connected one, the Wi-Fi name must start with `RSH-`, otherwise the scan is refused before nmap. If the name cannot be read (cable, USB tethering, macOS hiding it) only a warning is printed. Not checked for a local Docker lab network.
+- **Hotspot name (#4, built):** when the scanned network is the connected one, the Wi-Fi name must be exactly `RSH-NONAME` (`NETCHECK_HOTSPOT` may name another `RSH-…` hotspot), otherwise the scan is refused before nmap. If the name cannot be read (cable, USB tethering, macOS hiding it) only a warning is printed. Not checked for a local Docker lab network.
 
 ### 8.2 Guardrail (FR-02, `scope.py` + `cli.py`): first failure refuses, exit 3, before any process starts
 1. One-network gate (§8.1).
@@ -674,7 +674,7 @@ Proposal; it is confirmed when the sections are assigned at H12.
 | 0:00–0:45 | Problem: nobody knows what is on their Wi-Fi; our user is a parent or grandparent | Daniil |
 | 0:45–3:30 | Demo on the UI: traffic light → "Fix this first" (score preview) → fix → "Check now" (`recheck`) → receipt, score rises | Alexandru (UI) + Vlad (live scan) |
 | 3:30–5:00 | Numbers: Validation Set 24/24, mutation fuzzer 1410/1410, lab 5 → 65, a /24 in 153.9 s, the test count | Daniil |
-| 5:00–6:15 | Design and trade-offs: rules not an LLM, the guardrail (one network, `RSH-`, refusals before nmap), privacy, CLI-only privileged scan; limitations (UDP `open\|filtered`, nmap dependency) | Vlad |
+| 5:00–6:15 | Design and trade-offs: rules not an LLM, the guardrail (one network, only `RSH-NONAME`, refusals before nmap), privacy, CLI-only privileged scan; limitations (UDP `open\|filtered`, nmap dependency) | Vlad |
 | 6:15–7:00 | Next steps, what we learned | Alexandru |
 
 Rehearse twice with a timer, once with a deliberate failure (the hotspot drops → recorded fixtures; the UI fails → `analyze --short`).
@@ -686,7 +686,7 @@ Rehearse twice with a timer, once with a deliberate failure (the hotspot drops �
 3. netcheck re-scans **only that device**, through the same guardrail (`recheck`, built and proven in the lab).
 4. The finding is marked "Resolved ✓", with a receipt: times, what closed, and the SHA-256 of both scans (I2).
 
-This ties the brief's *Action* and *Proof* pillars together. Supporting points: "Why do we say this?" (every claim traced to the scan, I4), the helper card (I3), and the one-network / `RSH-` safety gates.
+This ties the brief's *Action* and *Proof* pillars together. Supporting points: "Why do we say this?" (every claim traced to the scan, I4), the helper card (I3), and the one-network / `RSH-NONAME` safety gates.
 
 ### 15.5 One-page technical summary (first version #25 by Daniil; LLM section #40; numbers at H21 #55, Vlad)
 Lab setup, architecture, assumptions (§7.6 decisions), limitations, LLM use, privacy measures.

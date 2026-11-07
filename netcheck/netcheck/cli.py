@@ -32,7 +32,7 @@ from .explain.i18n import LANGS, default_lang, t
 from .core.errors import LocalizedError
 from .core.textutil import clean
 from .core.dotenv import load_dotenv
-from .discovery.netinfo import HOTSPOT_PREFIX, NetDetectError, detect_network, lab_networks, wifi_ssid
+from .discovery.netinfo import NetDetectError, team_hotspot, detect_network, lab_networks, wifi_ssid
 from .parse.nmap_xml import ScanFileError, load_scan
 from .parse.inventory import collect as inventory_collect
 from .qa import answer as qa_answer, answer_to_dict as qa_answer_to_dict
@@ -147,12 +147,12 @@ def _guarded_target(target_text, allow, interface, lang="en"):
         raise _refuse(_msg(exc, lang), lang)
 
     if info is not None and target.subnet_of(info.network):  # the hotspot, not a local Docker lab network
-        ssid = wifi_ssid(info.interface)
+        ssid, hotspot = wifi_ssid(info.interface), team_hotspot()
         if ssid is None:
             print(paint(t("label_warning", lang), "medium", sys.stdout.isatty())
-                  + t("warn_wifi_unknown", lang, iface=info.interface, prefix=HOTSPOT_PREFIX), flush=True)
-        elif not ssid.startswith(HOTSPOT_PREFIX):
-            raise _refuse(t("refuse_wrong_wifi", lang, ssid=clean(ssid, 64), prefix=HOTSPOT_PREFIX), lang)
+                  + t("warn_wifi_unknown", lang, iface=info.interface, hotspot=hotspot), flush=True)
+        elif ssid != hotspot:  # exact name: another team's RSH-… hotspot is not ours
+            raise _refuse(t("refuse_wrong_wifi", lang, ssid=clean(ssid, 64), hotspot=hotspot), lang)
     print(t("in_scope", lang, target=target, allowlist=", ".join(str(a) for a in allowlist)), flush=True)
     return info, target
 

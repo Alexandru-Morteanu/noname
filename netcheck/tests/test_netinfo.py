@@ -152,7 +152,7 @@ if __name__ == "__main__":
 
 
 class HotspotNameTest(unittest.TestCase):
-    """A10: a live scan of the connected network needs the Wi-Fi to be the team hotspot RSH-<n>."""
+    """A10: a live scan of the connected network needs the Wi-Fi to be exactly our team hotspot RSH-NONAME."""
 
     def test_parsers(self):
         nmcli = "no:Venue\\:Guest:wlp62s0\nyes:RSH-NONAME:wlp62s0\nyes:Other:wlan1\n"
@@ -185,6 +185,20 @@ class HotspotNameTest(unittest.TestCase):
         code, out, _ = self.scan(["--confirm"], HOTSPOT, "Venue-Guest")
         self.assertEqual(code, cli.EXIT_REFUSED)
         self.assertIn("Venue-Guest", out)
+
+    def test_another_teams_rsh_hotspot_is_refused(self):
+        for ssid in ("RSH-7", "RSH-NONAME2", "rsh-noname", "RSH-NONAME ", "RSH-"):
+            code, out, _ = self.scan(["--confirm"], HOTSPOT, ssid)
+            self.assertEqual(code, cli.EXIT_REFUSED, msg=ssid)
+            self.assertIn("'RSH-NONAME'", out, msg=ssid)
+
+    def test_hotspot_name_can_be_set_but_only_to_an_rsh_name(self):
+        from netcheck.discovery.netinfo import team_hotspot
+        with mock.patch.dict(os.environ, {"NETCHECK_HOTSPOT": "RSH-12"}):
+            self.assertEqual(team_hotspot(), "RSH-12")
+        for bad in ("Venue-Guest", "RSH-", "", "  "):
+            with mock.patch.dict(os.environ, {"NETCHECK_HOTSPOT": bad}):
+                self.assertEqual(team_hotspot(), "RSH-NONAME", msg=bad)
 
     def test_team_hotspot_passes(self):
         code, out, _ = self.scan([], HOTSPOT, "RSH-NONAME")  # dry run
