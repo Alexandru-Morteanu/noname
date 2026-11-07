@@ -90,7 +90,7 @@ Alexandru reads data only through the functions in §6.4 and the new ones below,
 #### V: Vlad (Linux, scanner and demo laptop): scan, safety, history, quality tools, release (keeps the A numbers)
 | # | Task | Done when | Second check |
 |---|---|---|---|
-| A2 | Install gitleaks on the demo laptop; `gitleaks detect` clean | command in the cheat sheet | Daniil runs it |
+| A2 | **Done**: gitleaks on the demo laptop, `gitleaks detect` → no leaks found; pre-commit hook enabled and proven to block a fake key | command in the cheat sheet | Daniil runs it |
 | A11 | **RO/EN for the CLI refusal and error messages** (NFR-09, was B5) via `i18n.py` | `REFUSED`, the dry run and the errors follow `--lang` | Daniil reads the Romanian |
 | A12 | **Mutation fuzzer** `tools/mutate_check.py`: hundreds of variants of the Validation files (state open/filtered, renamed service, service moved to another port, TCP↔UDP, versions at the limits, SMB 139/445, titles with and without keywords). **Expected rows are derived from the mutation itself, never by running our rules**, so it is not a tautology | e.g. "500 mutated files, all as expected" for the pitch; every surprise becomes a test or an organizer question | Daniil reviews the expected-result logic |
 | A4 | Speed: measure, then `--host-timeout` (≈ 300 s, never shorter than the slowest host) and `-T4` if it helps; the one-device recheck took 137 s | a /24 still < 5 min; recheck faster; no host silently dropped | Daniil |
@@ -151,7 +151,7 @@ Each idea has **one backend owner** (data, in Python, tested) and the **UI part 
 | FR-01 … FR-10, FR-15 | ✅ | — |
 | FR-11 simple UI | ❌ | **critical path** → Alexandru U1–U3 |
 | FR-12 Q&A, FR-13 alerts (CLI), FR-14 report | ✅ | UI for alerts → U2 |
-| NFR-01 no secrets | 🟡 | gitleaks on the demo laptop → A2 |
+| NFR-01 no secrets | ✅ | CI + demo laptop (A2 done) |
 | NFR-02 one-click delete | 🟡 | UI button → U2 |
 | NFR-03 hostile input | 🟡 | oversized test → A12 (fuzzer covers it); UI escaping + `Host` check → U1 |
 | NFR-07 performance | ✅ | recheck speed → A4 |
@@ -160,7 +160,7 @@ Each idea has **one backend owner** (data, in Python, tested) and the **UI part 
 | Live check 2 (unaided UI) | ❌ | U1 |
 | Live checks 3, 5 in the UI | 🟡 | U2 (CLI already works) |
 | Live check 4 venue range | 🟡 | A8 |
-| Live check 7 on the laptop | 🟡 | A2 |
+| Live check 7 on the laptop | ✅ | A2 done |
 | Technical summary | ❌ | D5 |
 | Release `final` + jury access | ❌ | A9 |
 | Innovation (10%) | 🟡 | `recheck` ✅; I1–I5 (§0.6) |
@@ -682,7 +682,7 @@ Lab setup, architecture, assumptions (§7.6 decisions), limitations, LLM use, pr
 
 **Setup (done unless marked)**
 - [x] nmap on Vlad's laptop; repo, `.gitignore`, CI, pre-commit hook, PLAN.md + CLAUDE.md committed
-- [ ] gitleaks on the demo laptop (A2, Vlad)
+- [x] gitleaks on the demo laptop (A2, Vlad)
 - [x] Roles: Alexandru UI, Vlad scan/safety/history/quality/release, Daniil texts/answers/summary (§0.5)
 - [ ] Everyone has read the brief and §0.5–§0.6 of this plan
 
