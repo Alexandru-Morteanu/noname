@@ -183,6 +183,8 @@ def clear_history() -> int:
         targets += list(rechecks_dir().glob("*.json")) + list(rechecks_dir().glob("*.tmp"))
     if scans_dir().is_dir():
         targets += list(scans_dir().glob("scan_*.xml"))
+    names = netcheck_home() / "names.json"  # I7 device names
+    targets += [p for p in (names, names.with_suffix(".tmp")) if p.is_file()]
     for p in targets:
         try:
             p.unlink()
