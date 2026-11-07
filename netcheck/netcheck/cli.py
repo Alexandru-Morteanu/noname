@@ -353,7 +353,9 @@ def cmd_ask(args) -> int:
         if not config.enabled:
             _err("--polish needs NETCHECK_LLM_API_KEY; showing the built-in answer", args.lang)
         else:
-            text, used_llm = qa_polish(ans, args.question, lang=args.lang, config=config)
+            # privacy: never send device hostnames off the machine (teammate #41)
+            hostnames = [h.hostname for h in analysis.scan.hosts if h.hostname]
+            text, used_llm = qa_polish(ans, args.question, lang=args.lang, config=config, redact=hostnames)
     if args.json:
         payload = qa_answer_to_dict(ans)
         payload["display_text"] = text

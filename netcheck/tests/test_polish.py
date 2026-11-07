@@ -11,10 +11,24 @@ from pathlib import Path
 
 from netcheck.qa.qa import Answer, answer
 from netcheck.qa.polish import (PolishConfig, allowed_tokens, polish, rejection_reason, validate_polish)
-from netcheck.parse.nmap_xml import load_scan
+from netcheck.parse.nmap_xml import load_scan, parse_scan_bytes
 from netcheck.analysis.rules import analyze
 
 FIXTURES = Path(__file__).parent / "fixtures" / "validation"
+
+
+class SpyClient:
+    """Captures the exact (system, user) prompt it was given; returns a fixed reply."""
+
+    def __init__(self, reply="The device is the main risk, with 20 points from 1 finding."):
+        self.reply = reply
+        self.seen = ""
+        self.calls = 0
+
+    def complete(self, system, user):
+        self.calls += 1
+        self.seen = f"{system}\n{user}"
+        return self.reply
 
 
 class FakeClient:
@@ -273,6 +287,60 @@ class RetryFeedbackTest(unittest.TestCase):
             finally:
                 os.environ.pop("NETCHECK_LLM_RETRY", None)
                 os.environ.pop("NETCHECK_LLM_API_KEY", None)
+
+
+class RedactionTest(unittest.TestCase):
+    """Privacy (teammate #41): a device hostname must never be sent to the LLM."""
+
+    HOSTNAME = "JOHNS-IPHONE-7F3A"
+
+    def _answer_with_hostname(self):
+        from .helpers import scan_xml, host, port
+        xml = scan_xml(host("192.168.1.50", ports=[port(23, "telnet")],
+                            vendor="Apple", hostname=self.HOSTNAME))
+        a = analyze(parse_scan_bytes(xml))
+        ans = answer(a, "which device is most dangerous?", "en")
+        return ans, [h.hostname for h in a.scan.hosts if h.hostname]
+
+    def test_hostname_is_in_the_answer_but_not_in_the_prompt(self):
+        ans, hostnames = self._answer_with_hostname()
+        self.assertIn(self.HOSTNAME, ans.text)                 # local answer keeps it
+        spy = SpyClient()
+        polish(ans, "which device is most dangerous?", "en",
+               config=_enabled_config(), client=spy, cache=False, redact=hostnames)
+        self.assertNotIn(self.HOSTNAME, spy.seen)              # the LLM never sees it
+        self.assertIn("the device", spy.seen)                  # replaced by a placeholder
+
+    def test_hostname_in_the_question_is_also_redacted(self):
+        ans, hostnames = self._answer_with_hostname()
+        spy = SpyClient()
+        polish(ans, f"is {self.HOSTNAME} safe?", "en",
+               config=_enabled_config(), client=spy, cache=False, redact=hostnames)
+        self.assertNotIn(self.HOSTNAME, spy.seen)
+
+    def test_local_result_still_shows_the_real_hostname(self):
+        ans, hostnames = self._answer_with_hostname()
+        spy = SpyClient(reply="The device is the main risk, with 20 points from 1 finding.")
+        text, used = polish(ans, "q", "en", config=_enabled_config(), client=spy, cache=False, redact=hostnames)
+        self.assertTrue(used)
+        # the returned (displayed) text is the model's reworded prose; the point is the
+        # hostname did not travel - the user sees ans.text unredacted in cmd_ask
+        self.assertIn(self.HOSTNAME, ans.text)
+
+    def test_model_echoing_a_hostname_is_rejected(self):
+        ans, hostnames = self._answer_with_hostname()
+        # a (hypothetical) model that leaks the hostname back must be refused
+        spy = SpyClient(reply=f"Your {self.HOSTNAME} is the main risk with 20 points.")
+        text, used = polish(ans, "q", "en", config=_enabled_config(), client=spy, cache=False, redact=hostnames)
+        self.assertFalse(used)
+        self.assertEqual(text, ans.text)
+
+    def test_rejection_reason_flags_a_hostname_echo(self):
+        ans, hostnames = self._answer_with_hostname()
+        reason = rejection_reason(f"Check {self.HOSTNAME} now, 20 points.", ans,
+                                  allowed_tokens(ans), hostnames)
+        self.assertIsNotNone(reason)
+        self.assertIn("hostname", reason)
 
 
 if __name__ == "__main__":
