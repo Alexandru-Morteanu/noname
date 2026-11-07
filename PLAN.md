@@ -83,9 +83,9 @@ Rule for everything below: **nobody verifies their own work alone.** Every PR is
 #### A: Vlad (Linux scanner laptop): live scan, lab, safety, history, release
 | # | Task | Done when | Second check |
 |---|---|---|---|
-| A1 | **Lab session**: hotspot named `RSH-<team-number>` (WPA2/WPA3, strong password, data limit) → `netcheck detect` (no WARNING) → `ping` the Mac and the Windows laptop → targets started (B0, C0) → dry run (read the command) → real scan with `--confirm` → `netcheck analyze` | ≥ 3 targets and ≥ 5 finding types in one scan; `-sV` names the fake banners `telnet`, `ftp`, `ssh` (if not, change the banner, not the rules) | B and C confirm every finding matches a service they started |
+| A1 | **Done 2026-11-07** (`docs/lab-log.md`): **Lab session**: hotspot named `RSH-<team-number>` (WPA2/WPA3, strong password, data limit) → `netcheck detect` (no WARNING) → `ping` the Mac and the Windows laptop → targets started (B0, C0) → dry run (read the command) → real scan with `--confirm` → `netcheck analyze` | ≥ 3 targets and ≥ 5 finding types in one scan; `-sV` names the fake banners `telnet`, `ftp`, `ssh` (if not, change the banner, not the rules) | B and C confirm every finding matches a service they started |
 | A2 | Install gitleaks on the demo laptop; `gitleaks detect` on the repo | clean result, command in the cheat sheet | C runs it once |
-| A3 | (`netcheck sanitize` is built, with tests.) Before/after pair: `lab_before.xml` → stop Redis, fake telnet, fake FTP → `lab_after.xml`; `netcheck sanitize`; commit both into `tests/fixtures/lab/` | `netcheck diff` shows exactly those findings resolved and the expected score rise | B recomputes the expected score by hand first; C greps the committed files for full MAC addresses |
+| A3 | **Done**: score 5 → 65, files in `tests/fixtures/lab/`, pinned by `tests/test_lab.py`. Before/after pair: `lab_before.xml` → stop Redis, fake telnet, fake FTP → `lab_after.xml`; `netcheck sanitize`; commit both into `tests/fixtures/lab/` | `netcheck diff` shows exactly those findings resolved and the expected score rise | B recomputes the expected score by hand first; C greps the committed files for full MAC addresses |
 | A4 | (`--exclude <own IP>` is built, with tests.) Time the real scan (`-v --stats-every 10s`), then tune: `--host-timeout` ≈ 300 s (never shorter than the slowest host measured) and `-T4` if it helps | a /24 hotspot scan < 5 min (NFR-07), no host silently dropped | B compares the dry-run command flag by flag with the standard files' `args` |
 | A5 | (Built, with tests.) `netcheck recheck <ip> --confirm` (innovation, CLI side): scans one device as a `/32` through the same guardrail, compares it with **that device** in the last full scan, prints "Resolved ✓" / "still open"; stored as a **device-only record** that never changes the network score, trend or alerts | unit test: a recheck never makes other devices look removed | B reviews the PR |
 | A6 | (Done: README + `docs/demo-cheatsheet.md`.) History hygiene: one `NETCHECK_HOME` per dataset (lab demo, Validation Set, Test Set), before/after pairs chosen explicitly (`history diff A B`, `--network <name>`); `export` never writes history (already true) | documented in the README and the cheat sheet | C follows it on Windows |
@@ -146,7 +146,7 @@ Rule for everything below: **nobody verifies their own work alone.** Every PR is
 | FR-07 ≤ 2 sentences, RO + EN, no unexplained jargon | 🟡 | tested for length and both languages; plain-language proofreading → C5 |
 | FR-08 1–5 ordered steps | ✅ | `explain.py` + tests |
 | FR-09 standard score | ✅ | Validation Set 8/8 |
-| FR-10 history + diff + trend | 🟡 | CLI done; lab before/after → A3; history hygiene → A6; UI page → B7 |
+| FR-10 history + diff + trend | 🟡 | CLI done and proven on our lab (5 → 65); UI page → B7 |
 | FR-11 simple UI | ❌ | **critical path**, owned by C / UI stream → C1–C4, B7. NOT built by the Q&A/report work. |
 | FR-12 grounded Q&A (Should) | 🟡 | **in progress (Dextar, `feature/qa-report-recheck`):** deterministic `qa/` module + `netcheck ask` |
 | FR-13 change alerts (Should) | 🟡 | CLI done; UI → C2 |
@@ -158,17 +158,17 @@ Rule for everything below: **nobody verifies their own work alone.** Every PR is
 | NFR-04 least privilege | ✅ | only the nmap child runs under `sudo` |
 | NFR-05 determinism | ✅ | CI compares two exports byte for byte |
 | NFR-06 grounded AI | ✅ | template text filled from the scan only; any LLM goes through §10 |
-| NFR-07 performance | 🟡 | offline ≪ 30 s; live scan → A4 |
+| NFR-07 performance | ✅ | offline ≪ 30 s; live /24 on the hotspot 153.9 s (`docs/lab-log.md`); recheck tuning → A4 |
 | NFR-08 accessibility | ❌ | C4 |
 | NFR-09 RO + EN for **all** user-facing text | 🟡 | explanations yes; CLI messages → B5 |
-| NFR-10 README setup, Validation Set + own lab scans as fixtures | 🟡 | lab scans → A3 |
-| Lab minimum (hotspot `RSH-<n>`, 3 targets, 5 types, XML, before/after) | 🟡 | A1, A3 with B0, C0 |
+| NFR-10 README setup, Validation Set + own lab scans as fixtures | ✅ | `tests/fixtures/validation/`, `tests/fixtures/lab/`, `tools/lab/fake_services.py` |
+| Lab minimum (hotspot `RSH-<n>`, 3 targets, 5 types, XML, before/after) | ✅ | `RSH-NONAME`, 7 finding types, before/after pair (`docs/lab-log.md`) |
 | Live check 1 re-run | ✅ | `export <file>` = the same rows (tested) |
 | Live check 2 unaided UI task | ❌ | C1 |
 | Live check 3 explanations | 🟡 | CLI `analyze`; UI → C2 |
 | Live check 4 guardrail | ✅ | public, venue-style and too-wide ranges refused; RO/EN → B5 |
 | Live check 5 broken file | 🟡 | CLI ✅; UI → C2 |
-| Live check 6 own before/after | ❌ | A3 |
+| Live check 6 own before/after | ✅ | `~/.netcheck-lab` history on the demo laptop + `tests/fixtures/lab/` as spare |
 | Live check 7 no secrets | 🟡 | A2 |
 | Deliverable: technical summary | ❌ | B9 |
 | Deliverable: pitch (≥ 2 speakers) | ❌ | §15.3, sections assigned at H12 |
@@ -176,7 +176,7 @@ Rule for everything below: **nobody verifies their own work alone.** Every PR is
 | Deliverable: signed rules of engagement | ❌ | everyone, hour 0 |
 | Innovation (10%) | 🟡 | "one fix at a time, with proof": `netcheck recheck` ✅ (Vlad, PR #9) + UI "I fixed it" → C3 |
 | Bonus: CIS / OWASP mapping | 🟡 | references in `explain.py`; verify → C5 |
-| Bonus: measured before/after | ❌ | A3 numbers into the pitch |
+| Bonus: measured before/after | ✅ | 5 → 65 (+60) on our hotspot; recheck proved one more fix |
 | Bonus: Romanian tested with a non-technical person | ❌ | C5 |
 
 ### 0.8 Schedule from H2 (replaces §5 from here on)
