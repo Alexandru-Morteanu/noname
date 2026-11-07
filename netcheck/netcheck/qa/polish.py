@@ -12,6 +12,10 @@ LLM:
     reworded text introduces no new number, IP, port, CVE id, URL, email or phone
     number, and keeps the length limit. On any failure, or any error, the original
     template answer is returned (NFR-06: never invent, always a fallback).
+  * **No identifying data leaves the machine.** Device hostnames are replaced with a
+    neutral placeholder in everything sent to the LLM (answer text, facts, and the
+    user's own question); the user still sees the real name locally. A reworded text
+    that somehow echoes a hostname is rejected (defence in depth).
   * **Deterministic demo.** Results are cached on disk, keyed by the evidence, the
     language and the original text, so a question reads the same way twice and works
     offline once cached. Temperature 0 is requested from the model as well.
@@ -36,7 +40,7 @@ import os
 import re
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable, List, Optional, Protocol, Set, Tuple
+from typing import Callable, Iterable, List, Optional, Protocol, Set, Tuple
 
 from .qa import Answer
 
@@ -107,16 +111,18 @@ def allowed_tokens(ans: Answer) -> Set[str]:
     return tokens
 
 
-def validate_polish(candidate: str, original: Answer, allowed: Set[str]) -> bool:
+def validate_polish(candidate: str, original: Answer, allowed: Set[str],
+                    redact: Iterable[str] = ()) -> bool:
     """True only if `candidate` is a safe rewording of `original`.
 
-    Rejects: empty text, anything too long, any new number (not in `allowed`), and
-    any CVE id, URL, email or phone number at all (the scan never produces these).
+    Rejects: empty text, anything too long, any new number (not in `allowed`), any
+    CVE id / URL / email / phone number at all, and any redacted hostname echoed back.
     """
-    return rejection_reason(candidate, original, allowed) is None
+    return rejection_reason(candidate, original, allowed, redact) is None
 
 
-def rejection_reason(candidate: str, original: Answer, allowed: Set[str]) -> Optional[str]:
+def rejection_reason(candidate: str, original: Answer, allowed: Set[str],
+                     redact: Iterable[str] = ()) -> Optional[str]:
     """None if `candidate` is a safe rewording, otherwise a short, specific reason
     (used both to reject and, when retrying, to tell the model exactly what to fix).
 
@@ -129,6 +135,11 @@ def rejection_reason(candidate: str, original: Answer, allowed: Set[str]) -> Opt
         return f"the text was longer than {MAX_CHARS} characters"
     if len(_SENTENCE_END.findall(text)) > MAX_SENTENCES:
         return f"there were more than {MAX_SENTENCES} sentences"
+    # defence in depth: the model never sees a hostname, so it must never emit one
+    low = text.lower()
+    for term in redact:
+        if term and term.strip() and term.lower() in low:
+            return "it contained a device hostname, which must stay on this computer"
     # categorically forbidden: the scan cannot produce these, so neither may the polish
     if _CVE.search(text):
         return "it contained a CVE id, which the scan never provides"
@@ -160,6 +171,23 @@ def rejection_reason(candidate: str, original: Answer, allowed: Set[str]) -> Opt
 # prompt
 # --------------------------------------------------------------------------
 
+# Privacy: a device hostname (e.g. "johns-iphone") is identifying and must not
+# leave the machine. Before anything is sent to the LLM, hostnames are replaced
+# with a neutral placeholder; the user still sees the real name locally.
+_PLACEHOLDER = {"en": "the device", "ro": "dispozitivul"}
+
+
+def _redact(text: str, terms: Iterable[str], lang: str) -> str:
+    """Replace each term (case-insensitive, whole-word where possible) with a neutral
+    placeholder. Longer terms first so a hostname is not half-replaced by a substring."""
+    if not text:
+        return text
+    placeholder = _PLACEHOLDER.get(lang, _PLACEHOLDER["en"])
+    for term in sorted({t for t in terms if t and t.strip()}, key=len, reverse=True):
+        text = re.sub(rf"(?<!\w){re.escape(term)}(?!\w)", placeholder, text, flags=re.IGNORECASE)
+    return text
+
+
 _SYSTEM = {
     "en": ("You rewrite one short answer about a home-network scan so it is warm, calm and easy for a "
            "non-technical person. Rules: keep every fact exactly as given; do not add numbers, ports, IP "
@@ -172,20 +200,24 @@ _SYSTEM = {
 }
 
 
-def _build_user_prompt(ans: Answer, question: str, lang: str) -> str:
-    evidence = "; ".join(ans.evidence) if ans.evidence else "-"
-    refs = ", ".join(ans.refs) if ans.refs else "-"
+def _build_user_prompt(ans: Answer, question: str, lang: str, redact: Iterable[str] = ()) -> str:
+    red = lambda s: _redact(s, redact, lang)  # noqa: E731
+    evidence = "; ".join(red(e) for e in ans.evidence) if ans.evidence else "-"
+    refs = ", ".join(red(r) for r in ans.refs) if ans.refs else "-"
     label = {"en": ("Question", "Answer to reword", "Scan facts", "References"),
              "ro": ("Întrebare", "Răspuns de reformulat", "Fapte din scanare", "Referințe")}[lang]
-    return (f"{label[0]}: {question}\n"
-            f"{label[1]}: {ans.text}\n"
+    return (f"{label[0]}: {red(question)}\n"
+            f"{label[1]}: {red(ans.text)}\n"
             f"{label[2]}: {evidence}\n"
             f"{label[3]}: {refs}")
 
 
-def _build_retry_prompt(ans: Answer, question: str, lang: str, bad: str, reason: str) -> str:
+def _build_retry_prompt(ans: Answer, question: str, lang: str, bad: str, reason: str,
+                        redact: Iterable[str] = ()) -> str:
     """A second-attempt prompt that tells the model exactly why attempt 1 was rejected.
-    Used only when retry_feedback is on and the first candidate failed validation."""
+    Used only when retry_feedback is on and the first candidate failed validation.
+    `bad` is the model's own (already redacted-in / redacted-out) text; `reason` is
+    machine-generated and carries no hostname."""
     head = {
         "en": (f"Your previous rewrite was rejected because {reason}. "
                "Rewrite it again using ONLY the facts below; do not add any number, port, IP, link, "
@@ -194,7 +226,7 @@ def _build_retry_prompt(ans: Answer, question: str, lang: str, bad: str, reason:
                "Reformuleaz-o din nou folosind DOAR faptele de mai jos; nu adăuga niciun număr, port, IP, "
                "link, CVE, email sau număr de telefon care nu este deja în fapte. Încercarea respinsă a fost:"),
     }[lang]
-    return f"{head}\n\"{bad}\"\n\n{_build_user_prompt(ans, question, lang)}"
+    return f"{head}\n\"{bad}\"\n\n{_build_user_prompt(ans, question, lang, redact)}"
 
 
 # --------------------------------------------------------------------------
@@ -272,10 +304,16 @@ class HTTPLLMClient:
 def polish(ans: Answer, question: str, lang: str = "en",
            config: Optional[PolishConfig] = None,
            client: Optional[LLMClient] = None,
-           cache: bool = True) -> Tuple[str, bool]:
+           cache: bool = True,
+           redact: Optional[Iterable[str]] = None) -> Tuple[str, bool]:
     """Return (text, used_llm). `text` is a validated rewording of `ans.text`, or the
     original text unchanged when polish is off, fails validation, errors, or there is
     nothing a model could safely add.
+
+    `redact` is identifying text (device hostnames) that must NOT leave the machine:
+    it is replaced with a neutral placeholder in everything sent to the LLM (the
+    answer text, the facts, and the user's own question). The user still sees the
+    real, unredacted answer locally - only the model's input is scrubbed.
 
     The original Answer object is never mutated; only its prose may change.
     """
@@ -286,6 +324,7 @@ def polish(ans: Answer, question: str, lang: str = "en",
     if not config.enabled or not ans.grounded or ans.intent in ("cannot", "unknown"):
         return ans.text, False
 
+    redact = list(redact or [])
     key = _cache_key(ans, lang)
     allowed = allowed_tokens(ans)
 
@@ -297,13 +336,13 @@ def polish(ans: Answer, question: str, lang: str = "en",
 
     try:
         client = client or HTTPLLMClient(config)
-        candidate = (client.complete(_SYSTEM[lang], _build_user_prompt(ans, question, lang)) or "").strip()
-        reason = rejection_reason(candidate, ans, allowed)
+        candidate = (client.complete(_SYSTEM[lang], _build_user_prompt(ans, question, lang, redact)) or "").strip()
+        reason = rejection_reason(candidate, ans, allowed, redact)
         if reason is not None and config.retry_feedback:
             # one retry, with specific feedback on why attempt 1 was rejected
             retry = (client.complete(_SYSTEM[lang],
-                                     _build_retry_prompt(ans, question, lang, candidate, reason)) or "").strip()
-            if rejection_reason(retry, ans, allowed) is None:
+                                     _build_retry_prompt(ans, question, lang, candidate, reason, redact)) or "").strip()
+            if rejection_reason(retry, ans, allowed, redact) is None:
                 candidate, reason = retry, None
     except Exception:  # noqa: BLE001 - any client/network/parse error -> template fallback
         return ans.text, False
