@@ -159,7 +159,7 @@ OPENAPI = {
                        "and the CSV. Scan text (hostnames, titles) is returned as data: escape it in the UI. "
                        "Live scans stay in the CLI.",
     },
-    "servers": [{"url": "http://127.0.0.1:8765"}],
+    "servers": [{"url": "/", "description": "the netcheck api server this page came from (127.0.0.1)"}],
     "paths": {
         "/api/health": _get("Is the server up?", "Health", []),
         "/api/files": _get("Scan files the UI can open", "Files", []),

@@ -7,7 +7,8 @@
   },
   "servers": [
     {
-      "url": "http://127.0.0.1:8765"
+      "url": "/",
+      "description": "the netcheck api server this page came from (127.0.0.1)"
     }
   ],
   "paths": {

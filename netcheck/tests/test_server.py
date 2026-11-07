@@ -158,6 +158,18 @@ class ServerTest(unittest.TestCase):
         res, page = self.call("GET", "/api/docs")
         self.assertIn(b"/api/openapi.json", page)
 
+    def test_swagger_ui_is_served_locally(self):
+        _, page = self.call("GET", "/api/docs")
+        self.assertIn(b'src="/api/docs/swagger-ui-bundle.js"', page)
+        self.assertNotIn(b"https://", page)  # no CDN
+        res, js = self.call("GET", "/api/docs/swagger-ui-bundle.js")
+        self.assertTrue(res.getheader("Content-Type").startswith("text/javascript"))
+        self.assertGreater(len(js), 1_000_000)
+        res, css = self.call("GET", "/api/docs/swagger-ui.css")
+        self.assertTrue(res.getheader("Content-Type").startswith("text/css"))
+        for name in ("VENDOR.md", "LICENSE", "../app.py", "..%2Fapp.py", "swagger-ui.js"):
+            self.call("GET", f"/api/docs/{name}", expect=404)
+
     def test_zz_every_documented_operation_was_called(self):
         documented = {(p, m) for p, item in OPENAPI["paths"].items() for m in item}
         self.assertEqual(documented - self.seen, set())

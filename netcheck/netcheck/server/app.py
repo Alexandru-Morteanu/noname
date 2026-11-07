@@ -143,6 +143,22 @@ def route_names(method: str, body: dict, q: Dict[str, str]) -> Tuple[int, dict]:
         return 400, {"ok": False, "error": {lang: exc.text(lang) for lang in LANGS}}
 
 
+STATIC = Path(__file__).resolve().parent / "static" / "swagger-ui"
+STATIC_FILES = {"swagger-ui-bundle.js": "text/javascript; charset=utf-8", "swagger-ui.css": "text/css; charset=utf-8"}
+
+SWAGGER_PAGE = """<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>netcheck API</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="/api/docs/swagger-ui.css"></head>
+<body><div id="swagger-ui"></div>
+<script src="/api/docs/swagger-ui-bundle.js"></script>
+<script>
+window.ui = SwaggerUIBundle({url: "/api/openapi.json", dom_id: "#swagger-ui", deepLinking: true,
+                             tryItOutEnabled: true, validatorUrl: null});
+</script></body></html>
+"""
+
+# fallback when the vendored Swagger UI files are missing (e.g. an install without package data)
 DOCS_PAGE = """<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>netcheck API</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -183,11 +199,17 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
     def _send(self, status: int, data, content_type: str = "application/json; charset=utf-8") -> None:
-        body = data.encode("utf-8") if isinstance(data, str) else json.dumps(data, ensure_ascii=False).encode("utf-8")
+        if isinstance(data, bytes):
+            body = data
+        elif isinstance(data, str):
+            body = data.encode("utf-8")
+        else:
+            body = json.dumps(data, ensure_ascii=False).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(body)))
-        self.send_header("Cache-Control", "no-store")
+        self.send_header("Cache-Control", "max-age=3600" if content_type.startswith(("text/css", "text/javascript"))
+                         else "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
         origin = self.headers.get("Origin", "")
         if _LOCAL_ORIGIN.match(origin):  # a UI served from another localhost port may call us
@@ -211,8 +233,14 @@ class Handler(BaseHTTPRequestHandler):
         url = urlsplit(self.path)
         q = {k: v[0] for k, v in parse_qs(url.query).items()}
         try:
-            if method == "GET" and url.path in ("/", "/api/docs"):
-                return self._send(200, DOCS_PAGE, "text/html; charset=utf-8")
+            if method == "GET" and url.path in ("/", "/api/docs", "/api/docs/"):
+                swagger = all((STATIC / name).is_file() for name in STATIC_FILES)
+                return self._send(200, SWAGGER_PAGE if swagger else DOCS_PAGE, "text/html; charset=utf-8")
+            if method == "GET" and url.path.startswith("/api/docs/"):
+                name = url.path[len("/api/docs/"):]
+                if name not in STATIC_FILES or not (STATIC / name).is_file():  # a fixed list, never a path
+                    raise ApiError(404, "no such file", "nu există acest fișier")
+                return self._send(200, (STATIC / name).read_bytes(), STATIC_FILES[name])
             if method == "GET":
                 return self._send(*route_get(url.path, q, self.folders))
             if url.path != "/api/names":
