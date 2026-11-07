@@ -21,7 +21,6 @@ MAX_RATE = 100  # packets/second - rules-of-engagement guideline
 SCAN_TIMEOUT_S = 30 * 60
 
 _PORT_LIST = re.compile(r"^[0-9,\-]+$")
-
 _SERVICES_FILES = (
     "/opt/homebrew/share/nmap/nmap-services",
     "/usr/local/share/nmap/nmap-services",
@@ -33,6 +32,7 @@ _SERVICES_FILES = (
 
 class ScanError(Exception):
     pass
+
 
 # Catalog services whose usual ports are NOT in nmap's top-1000 TCP list
 # (FR-04 says "at least the top 1,000", so we add them):
