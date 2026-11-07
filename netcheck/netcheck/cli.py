@@ -37,7 +37,7 @@ from .parse.nmap_xml import ScanFileError, load_scan
 from .parse.inventory import collect as inventory_collect
 from .qa import answer as qa_answer, answer_to_dict as qa_answer_to_dict
 from .qa import PolishConfig, polish as qa_polish
-from .report import analysis_to_dict, fix_plan, paint, render_analysis, render_diff, render_fix_plan, render_history, render_receipt, render_recheck, render_why
+from .report import analysis_to_dict, fix_plan, paint, progress_text, render_analysis, render_diff, render_fix_plan, render_history, render_receipt, render_recheck, render_why
 from .report.html_report import render_report
 from .analysis.rules import analyze
 from .analysis.why import why
@@ -172,9 +172,53 @@ def _run_live(cmd, target, rate, out=None, lang="en"):
     print(t("scanning", lang, target=target, rate=min(rate, MAX_RATE)))
     if cmd[0] == "sudo":
         print(t("sudo_note", lang), flush=True)
-    path = run_scan(cmd, out_dir)
+    shown = _ProgressLine(args_lang=lang)
+    try:
+        path = run_scan(cmd, out_dir, on_progress=shown.update)
+    finally:
+        shown.finish()
     analysis, sha = _load_analysis(path)
     return path, analysis, sha
+
+
+class _ProgressLine:
+    """Live scan progress: one line rewritten in place on a terminal; on a pipe or a log,
+    one line per nmap phase. Nothing is printed before nmap starts, so a sudo password
+    prompt is never overwritten."""
+
+    def __init__(self, args_lang: str = "en", stream=None):
+        self.lang, self.stream = args_lang, stream or sys.stdout
+        self.tty = self.stream.isatty()
+        self.width = 0
+        self.task = None
+        self.last = None
+
+    def update(self, p) -> None:
+        if not p.started:
+            return
+        self.last = p
+        text = progress_text(p, self.lang)
+        if self.tty:
+            self.stream.write("\r" + text.ljust(self.width))
+            self.width = max(self.width, len(text))
+            self.stream.flush()
+        elif p.task != self.task:
+            self.stream.write(text + "\n")
+            self.stream.flush()
+        self.task = p.task
+
+    def finish(self) -> None:
+        if self.last is None:
+            return
+        if self.tty:
+            self.stream.write("\r" + " " * self.width + "\r")
+        self.stream.write(t("progress_done", self.lang, elapsed=_clock(self.last.elapsed)) + "\n")
+        self.stream.flush()
+
+
+def _clock(seconds) -> str:
+    seconds = int(seconds or 0)
+    return f"{seconds // 60}:{seconds % 60:02d}"
 
 
 def _dry_run(cmd, lang="en") -> int:
