@@ -79,7 +79,7 @@ class LoadTest(unittest.TestCase):
         self.assertEqual(load_dotenv(Path(tempfile.gettempdir()) / "definitely-not-here.env"), [])
 
     def test_find_dotenv_walks_up_to_a_parent(self):
-        root = Path(tempfile.mkdtemp())
+        root = Path(tempfile.mkdtemp()).resolve()  # resolve: Windows 8.3 names / macOS /var symlink
         (root / ".env").write_text("NETCHECK_TEST_B=1", encoding="utf-8")
         nested = root / "a" / "b"
         nested.mkdir(parents=True)
