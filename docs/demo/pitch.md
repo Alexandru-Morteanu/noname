@@ -45,7 +45,7 @@ python3 -m netcheck history receipt --lang ro                                   
 | Why not let the AI find the problems? | An extra finding costs as much as a missed one, and the result must be identical on every run. Rules decide, the model only words. |
 | How do you know your rules are right beyond the 24 rows? | The mutation fuzzer: 1410 changed files, the expected result taken from the change, not from our rules. Five bugs planted on purpose were all caught. |
 | What if the scan file is hostile? | No XXE or entity expansion, a 20 MB limit, no recovery mode, text cleaned of control characters, escaped in the UI. The fuzzer feeds truncated, oversized and `<script>` files. |
-| What leaves the laptop? | Nothing, unless the optional LLM is on; then only the text of one answer and its evidence (IPs, ports, services). Never MACs; hostnames and device names are stripped before sending (PLAN.md #41: **check it is merged before saying this**). |
+| What leaves the laptop? | Nothing, unless the optional LLM is on; then only the text of one answer and its evidence (IPs, ports, services). Never MACs or hostnames: they are replaced before sending, even if the user types one, and a test records every request to prove it (`test_llm_privacy`). |
 | Does the score preview promise the new score? | It is the score if nothing else changes; the official score always comes from a new full scan. |
 | Why is SSH on the list if it is safe? | The catalog lists it as info, 0 points: it is shown for awareness and never lowers the score. |
 
