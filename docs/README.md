@@ -14,9 +14,8 @@ docs/
 | File | What |
 |---|---|
 | `ui-plan.md` | The UI plan (FR-11): screens, elements, behaviour, backend wiring, build order |
-| `ui-mockup.html` | Visual design template — open in a browser (matches the reference PDF) |
-| `ui-mockup-v1.html` | Earlier draft, kept for comparison |
-| `netcheck-home-screen-reference.pdf` | The approved visual reference |
+| `ui-mockup.html` | Visual design template — open in a browser (the clean, canonical reference) |
+| `ui-mockup-v1.html`, `netcheck-home-screen-v1-detailed.pdf` | Earlier, busier drafts, kept for contrast |
 | `text-quality.md` | Explanation proofread + OWASP/CIS reference audit (D3) |
 
 ## process/
