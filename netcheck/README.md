@@ -90,6 +90,20 @@ Stored only in `~/.netcheck/history/` as one JSON file per scan, owner-only perm
 masked, the same file is stored once. Scans are grouped by the range in the nmap command line
 (`--network` to override) and devices are matched by IP address, because phones randomise MACs.
 
+**One history per dataset.** The Validation Set and the Test Set all use `192.168.1.0/24`, so in
+one shared history they would be paired by subnet and show fake differences and alerts. Give each
+dataset its own folder and pick before/after pairs explicitly:
+
+```bash
+export NETCHECK_HOME=~/.netcheck-lab          # our hotspot lab (scan, recheck, history)
+NETCHECK_HOME=~/.netcheck-validation python3 -m netcheck history add V6a_before.xml V6b_after.xml --network validation-home
+NETCHECK_HOME=~/.netcheck-validation python3 -m netcheck history diff 1 2 --network validation-home
+```
+
+`netcheck export` never writes any history, so a Test Set run cannot change the lab demo.
+`netcheck recheck` results are stored apart (`$NETCHECK_HOME/rechecks`) and never change a
+network's score, trend or alerts. The live demo commands are in `docs/demo-cheatsheet.md`.
+
 ## Safety of scan files (NFR-03)
 
 Size limit (20 MB), entity declarations / external entities / external DTDs refused (no XXE, no
