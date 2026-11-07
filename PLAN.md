@@ -114,7 +114,7 @@ Alexandru reads data only through the functions in §6.4 and the new ones below,
 | I3-b | **"Ask my helper" card** backend: `explain.helper_card(finding, host, lang)` → a plain layer (for grandma) + a technical layer (port, service, version, masked MAC), text only; the QR is drawn by the UI | test: no raw MAC, both languages | Vlad |
 | I5-b | **"Something new"** backend: plain sentences for the new devices and newly opened ports of a `history.diff` ("Your new camera opened a video stream anyone on your Wi-Fi can watch") | test on V6a/V6b and a crafted diff | Alexandru |
 | D4 | Optional LLM polish for `ask` (§10 Layer 2), only after the above; the template answer stays the fallback ✅ built: `qa/polish.py` + `ask --polish`; off unless `NETCHECK_LLM_API_KEY` is set, output verified (no invented number/IP/CVE/URL/phone, length capped), disk-cached, template fallback on any failure | — | Vlad |
-| D5 | One-page technical summary (draft at H18, numbers at H21) | in `docs/` | Vlad |
+| D5 | One-page technical summary (draft at H18, numbers at H21) ✅ built: [docs/technical-summary.md](docs/technical-summary.md) (what/how/why-trust/measured/limits, all numbers verified) | in `docs/` | Vlad |
 | D6 | Hour-20: reviewer of the run, and the **backup laptop** (Windows, fresh clone of the `rc` commit, `export` on the Validation Set compared with `cmp`) | ready by H19 | Vlad |
 
 **Shared:** pitch (sections assigned at H12, everyone speaks about what they built), rehearsals, signed rules of engagement.
@@ -162,7 +162,7 @@ Each idea has **one backend owner** (data, in Python, tested) and the **UI part 
 | Live checks 3, 5 in the UI | 🟡 | U2 (CLI already works) |
 | Live check 4 venue range | 🟡 | A8 |
 | Live check 7 on the laptop | ✅ | A2 done |
-| Technical summary | ❌ | D5 |
+| Technical summary | ✅ draft | [docs/technical-summary.md](docs/technical-summary.md) (D5); refresh numbers at H21 |
 | Release `final` + jury access | ❌ | A9 |
 | Innovation (10%) | 🟡 | `recheck` ✅; I1–I5 (§0.6) |
 | Bonus: CIS / OWASP mapping, Romanian tested with a non-technical person | 🟡 | CIS v8.1 + OWASP IoT 2018 refs verified & pinned (D3, [docs/text-quality.md](docs/text-quality.md)); RO read-aloud test still open |
