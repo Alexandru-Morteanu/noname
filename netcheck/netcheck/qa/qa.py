@@ -118,6 +118,10 @@ _T = {
         "en": "It is not flagged by the catalog.",
         "ro": "Nu este semnalat de catalog.",
     },
+    "port_nowhere": {
+        "en": "The scan did not see port {port} on any device, so nothing is exposed on it.",
+        "ro": "Scanarea nu a văzut portul {port} pe niciun dispozitiv, deci nu e nimic expus pe el.",
+    },
     "ip_not_found": {
         "en": "The scan has no device with IP {ip}, so I cannot answer about it.",
         "ro": "Scanarea nu are niciun dispozitiv cu IP {ip}, deci nu pot răspunde despre el.",
@@ -170,8 +174,8 @@ def _ips_in(text: str) -> List[str]:
 
 
 def _port_in(text: str) -> Optional[int]:
-    # "port 554", "port-554", ":554"
-    m = re.search(r"(?:port\s*|:)\s*(\d{1,5})\b", text)
+    # "port 554", "port-554", ":554", and Romanian "portul 554" / "portului 554"
+    m = re.search(r"(?:\bport(?:ul|ului|urile|uri)?\s*[-:#]?\s*|:)(\d{1,5})\b", text)
     if m:
         p = int(m.group(1))
         if 0 < p <= 65535:
@@ -268,6 +272,10 @@ def _answer_about_ip(analysis, ip, lang, gateway) -> Answer:
                   evidence=[ip], refs=[f.where for f in fs])
 
 
+_STATE_RO = {"open": "deschis", "closed": "închis", "filtered": "filtrat", "open|filtered": "deschis sau filtrat",
+             "closed|filtered": "închis sau filtrat", "unfiltered": "nefiltrat"}
+
+
 def _answer_about_port(analysis, ip, portid, lang, gateway) -> Answer:
     host = next((h for h in analysis.scan.hosts if h.ip == ip), None)
     if host is None:
@@ -286,9 +294,21 @@ def _answer_about_port(analysis, ip, portid, lang, gateway) -> Answer:
     else:
         verdict = _tr("port_ok", lang)
         refs = []
-    text = _tr("about_port", lang, ip=ip, port=portid, state=port.state, service=service_name(port) or "?",
+    state = _STATE_RO.get(port.state, port.state) if lang == "ro" else port.state
+    text = _tr("about_port", lang, ip=ip, port=portid, state=state, service=service_name(port) or "?",
                verdict=verdict)
     return Answer(text, True, "about_port", evidence=[f"{ip} {port.label} {port.state}"], refs=refs)
+
+
+def _answer_about_port_anywhere(analysis, portid, lang, gateway) -> Answer:
+    """A port without an IP ("is it safe that my printer has port 9100 open?"): every device that has it."""
+    hosts = [h for h in sorted(analysis.scan.hosts, key=lambda h: h.sort_key)
+             if any(p.portid == portid for p in h.ports)]
+    if not hosts:
+        return Answer(_tr("port_nowhere", lang, port=portid), True, "about_port", evidence=[])
+    parts = [_answer_about_port(analysis, h.ip, portid, lang, gateway) for h in hosts]
+    return Answer(" ".join(a.text for a in parts), True, "about_port",
+                  evidence=[e for a in parts for e in a.evidence], refs=[r for a in parts for r in a.refs])
 
 
 # --------------------------------------------------------------------------
@@ -311,6 +331,8 @@ def answer(analysis: Analysis, question: str, lang: str = "en", gateway: Optiona
         if port is not None:
             return _answer_about_port(analysis, ips[0], port, lang, gateway)
         return _answer_about_ip(analysis, ips[0], lang, gateway)
+    if port is not None:
+        return _answer_about_port_anywhere(analysis, port, lang, gateway)
 
     intent = _match(q, _INTENTS)
     if intent == "most_dangerous":
