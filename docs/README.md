@@ -5,7 +5,7 @@ Project documentation, grouped by purpose.
 ```
 docs/
   R Systems Hackathon 2026 - Participant Brief.pdf   the brief (the contract)
-  design/     UI design: plan, mockups, visual reference, text quality
+  design/     text quality (UI design is a separate, in-progress task)
   process/    working record: requirement evidence, lab log, organizer questions
   demo/       jury day: demo cheat sheet, pitch, technical summary, backup runbook
 ```
@@ -13,9 +13,6 @@ docs/
 ## design/
 | File | What |
 |---|---|
-| `ui-plan.md` | The UI plan (FR-11): screens, elements, behaviour, backend wiring, build order |
-| `ui-mockup.html` | Visual design template — open in a browser (the clean, canonical reference) |
-| `ui-mockup-v1.html`, `netcheck-home-screen-v1-detailed.pdf` | Earlier, busier drafts, kept for contrast |
 | `text-quality.md` | Explanation proofread + OWASP/CIS reference audit (D3) |
 
 ## process/
