@@ -22,9 +22,11 @@ import subprocess
 from dataclasses import dataclass
 from typing import List, Optional, Tuple
 
+from ..core.errors import LocalizedError
 
-class NetDetectError(Exception):
-    pass
+
+class NetDetectError(LocalizedError):
+    """Network detection failed (message in English and Romanian)."""
 
 
 @dataclass(frozen=True)
@@ -73,13 +75,13 @@ def _usable(addr: IfaceAddr) -> bool:
 def _run(cmd: List[str]) -> str:
     exe = shutil.which(cmd[0])
     if exe is None:
-        raise NetDetectError(f"command not found: {cmd[0]}")
+        raise NetDetectError("net_cmd_missing", cmd=cmd[0])
     try:
         res = subprocess.run([exe] + cmd[1:], capture_output=True, text=True, timeout=10)
     except (OSError, subprocess.SubprocessError) as exc:
-        raise NetDetectError(f"could not run {cmd[0]}: {exc}") from None
+        raise NetDetectError("net_cmd_error", cmd=cmd[0], detail=str(exc)) from None
     if res.returncode != 0:
-        raise NetDetectError(f"{' '.join(cmd)} failed: {res.stderr.strip() or res.returncode}")
+        raise NetDetectError("net_cmd_failed", cmd=" ".join(cmd), detail=res.stderr.strip() or res.returncode)
     return res.stdout
 
 
@@ -162,7 +164,7 @@ def _collect() -> Tuple[List[Tuple[str, ipaddress.IPv4Address]], List[IfaceAddr]
         addrs = [IfaceAddr(alias, ipaddress.IPv4Interface(f"{ip}/{prefix}"))
                  for alias, ip, prefix in parse_windows_lines(_powershell(_PS_ADDRS))]
         return routes, addrs
-    raise NetDetectError(f"unsupported operating system: {system}")
+    raise NetDetectError("net_unsupported_os", system=system)
 
 
 def choose_network(routes: List[Tuple[str, ipaddress.IPv4Address]], addrs: List[IfaceAddr],
@@ -171,12 +173,12 @@ def choose_network(routes: List[Tuple[str, ipaddress.IPv4Address]], addrs: List[
     addrs = [a for a in addrs if _usable(a)]
     if interface is None:
         if not routes:
-            raise NetDetectError("no default route - are you connected to the hotspot?")
+            raise NetDetectError("net_no_route")
         interface = routes[0][0]
     own = [a for a in addrs if a.interface == interface]
     if not own:
         names = ", ".join(sorted({a.interface for a in addrs})) or "none"
-        raise NetDetectError(f"interface {interface} has no IPv4 address (interfaces with IPv4: {names})")
+        raise NetDetectError("net_no_ipv4", iface=interface, names=names)
     gateways = [gw for name, gw in routes if name == interface]
     chosen = next((a for a in own for gw in gateways if gw in a.iface.network), own[0])
     gateway = next((gw for gw in gateways if gw in chosen.iface.network), None)
@@ -191,7 +193,7 @@ def detect_network(interface: Optional[str] = None) -> NetInfo:
         routes, addrs = _collect()
         return choose_network(routes, addrs, interface)
     except ValueError as exc:  # malformed address from the OS tools
-        raise NetDetectError(f"could not understand network settings: {exc}") from None
+        raise NetDetectError("net_bad_settings", detail=str(exc)) from None
 
 
 def lab_networks() -> Tuple[ipaddress.IPv4Network, ...]:

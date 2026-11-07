@@ -25,6 +25,7 @@ from .export import analyze_folder, analyze_path, validate, write_csvs
 from .history import (HistoryError, add_recheck, add_record, clear_history, diff, file_sha256, find_record,
                       last_scan_with, latest_network, load_all, netcheck_home, previous_of, recheck_record, snapshot)
 from .explain.i18n import LANGS, default_lang, t
+from .core.errors import LocalizedError
 from .core.textutil import clean
 from .discovery.netinfo import HOTSPOT_PREFIX, NetDetectError, detect_network, lab_networks, wifi_ssid
 from .parse.nmap_xml import ScanFileError, load_scan
@@ -40,8 +41,13 @@ from .scan.scope import ScopeError, build_allowlist, check_target
 EXIT_OK, EXIT_ERROR, EXIT_REFUSED = 0, 1, 3
 
 
-def _err(msg: str) -> None:
-    print(paint("error: ", "high", sys.stderr.isatty()) + msg, file=sys.stderr)
+def _err(msg: str, lang: str = "en") -> None:
+    print(paint(t("label_error", lang), "high", sys.stderr.isatty()) + msg, file=sys.stderr)
+
+
+def _msg(exc: Exception, lang: str) -> str:
+    """The user-facing text of an error, in the chosen language when it has one (NFR-09)."""
+    return exc.text(lang) if isinstance(exc, LocalizedError) else str(exc)
 
 
 def _load_analysis(path):
@@ -71,7 +77,7 @@ def cmd_detect(args) -> int:
     try:
         info = detect_network()
     except NetDetectError as exc:
-        _err(str(exc))
+        _err(_msg(exc, args.lang), args.lang)
         return EXIT_ERROR
     d = info.as_dict()
     if args.json:
@@ -99,12 +105,12 @@ class _Stop(Exception):
         self.code = code
 
 
-def _refuse(msg: str) -> _Stop:
-    print(paint("REFUSED: ", "high", sys.stdout.isatty()) + msg)
+def _refuse(msg: str, lang: str = "en") -> _Stop:
+    print(paint(t("label_refused", lang), "high", sys.stdout.isatty()) + msg)
     return _Stop(EXIT_REFUSED)
 
 
-def _guarded_target(target_text, allow, interface):
+def _guarded_target(target_text, allow, interface, lang="en"):
     """FR-02, shared by scan and recheck: one network only, allowlist, target in scope.
 
     Returns (netinfo or None, target network). Prints and raises _Stop before any process starts.
@@ -116,36 +122,32 @@ def _guarded_target(target_text, allow, interface):
         detected, lab = info.network, info.lab_networks
     except NetDetectError as exc:
         if interface:
-            raise _refuse(str(exc))
+            raise _refuse(_msg(exc, lang), lang)
         lab = lab_networks()  # setup D: no real network, only the local Docker lab
         if not lab:
-            _err(f"cannot detect your network ({exc}) - connect to the team hotspot")
+            _err(t("no_network", lang, detail=_msg(exc, lang)), lang)
             raise _Stop(EXIT_REFUSED)
 
     if info is not None and info.other_networks and not interface:
-        raise _refuse(f"this laptop is also connected to {', '.join(info.other_networks)}. "
-                      "The scanner must be on the team hotspot only: disconnect the other network(s), "
-                      f"or name the hotspot interface with --interface (detected default: {info.interface}).")
+        raise _refuse(t("refuse_second_network", lang, others=", ".join(info.other_networks), iface=info.interface), lang)
 
     try:
         allowlist = build_allowlist(allow or (), detected, lab)
         target_text = target_text or (str(detected) if detected else "")
         if not target_text:
-            raise ScopeError("no target given and no network detected")
+            raise ScopeError("scope_no_target")
         target = check_target(target_text, allowlist)
     except ScopeError as exc:
-        raise _refuse(str(exc))
+        raise _refuse(_msg(exc, lang), lang)
 
     if info is not None and target.subnet_of(info.network):  # the hotspot, not a local Docker lab network
         ssid = wifi_ssid(info.interface)
         if ssid is None:
-            print(paint("WARNING: ", "medium", sys.stdout.isatty())
-                  + f"could not read the Wi-Fi name of {info.interface} (cable, USB tethering, or the system hides it). "
-                  f"Make sure this is the team hotspot {HOTSPOT_PREFIX}<team-number>.", flush=True)
+            print(paint(t("label_warning", lang), "medium", sys.stdout.isatty())
+                  + t("warn_wifi_unknown", lang, iface=info.interface, prefix=HOTSPOT_PREFIX), flush=True)
         elif not ssid.startswith(HOTSPOT_PREFIX):
-            raise _refuse(f"this laptop is on the Wi-Fi '{clean(ssid, 64)}', not the team hotspot "
-                          f"({HOTSPOT_PREFIX}<team-number>). Connect to the team hotspot first.")
-    print(f"In scope: {target} (allowlist: {', '.join(str(a) for a in allowlist)})", flush=True)
+            raise _refuse(t("refuse_wrong_wifi", lang, ssid=clean(ssid, 64), prefix=HOTSPOT_PREFIX), lang)
+    print(t("in_scope", lang, target=target, allowlist=", ".join(str(a) for a in allowlist)), flush=True)
     return info, target
 
 
@@ -158,28 +160,28 @@ def _nmap_command(info, target, rate):
     return build_command(nmap, target, top_tcp_ports(nmap), rate, iface, own)
 
 
-def _run_live(cmd, target, rate, out=None):
+def _run_live(cmd, target, rate, out=None, lang="en"):
     """Run nmap (only nmap gets root) and return (path, analysis, sha256); raises ScanError/ScanFileError."""
     out_dir = Path(out) if out else netcheck_home() / "scans"
-    print(f"Scanning {target} at <= {min(rate, MAX_RATE)} packets/s. This can take a few minutes...")
+    print(t("scanning", lang, target=target, rate=min(rate, MAX_RATE)))
     if cmd[0] == "sudo":
-        print("nmap needs administrator rights for this scan - you may be asked for your password.", flush=True)
+        print(t("sudo_note", lang), flush=True)
     path = run_scan(cmd, out_dir)
     analysis, sha = _load_analysis(path)
     return path, analysis, sha
 
 
-def _dry_run(cmd) -> int:
-    print("Dry run - nothing was scanned. Command that would run:")
+def _dry_run(cmd, lang="en") -> int:
+    print(t("dry_run", lang))
     print("  " + display_command(cmd))
-    print("Add --confirm to start the live scan (only on a network you own!).")
+    print(t("dry_run_hint", lang))
     return EXIT_OK
 
 
 def cmd_scan(args) -> int:
     # 1. one network only, allowlist and target - checked before anything else
     try:
-        info, target = _guarded_target(args.target, args.allow, args.interface)
+        info, target = _guarded_target(args.target, args.allow, args.interface, args.lang)
     except _Stop as stop:
         return stop.code
 
@@ -187,19 +189,19 @@ def cmd_scan(args) -> int:
     try:
         cmd = _nmap_command(info, target, args.rate)
     except ScanError as exc:
-        _err(str(exc))
+        _err(str(exc), args.lang)
         return EXIT_ERROR
     if not args.confirm:
-        return _dry_run(cmd)
+        return _dry_run(cmd, args.lang)
 
     # 3. live scan - only nmap runs privileged
     try:
-        path, analysis, sha = _run_live(cmd, target, args.rate, args.out)
+        path, analysis, sha = _run_live(cmd, target, args.rate, args.out, args.lang)
     except (ScanError, ScanFileError) as exc:
-        _err(str(exc))
+        _err(_msg(exc, args.lang), args.lang)
         return EXIT_ERROR
     gateway = str(info.gateway) if info and info.gateway else None
-    print(f"Saved scan: {path}\n")
+    print(t("saved_scan", args.lang, path=path) + "\n")
     print(render_analysis(analysis, gateway=gateway, lang=args.lang))
     print()
     _store_and_compare(analysis, sha, args.lang, network=str(target), gateway=gateway)
@@ -213,38 +215,38 @@ def cmd_recheck(args) -> int:
     alerts never change because of a recheck.
     """
     try:
-        info, target = _guarded_target(args.ip, args.allow, args.interface)
+        info, target = _guarded_target(args.ip, args.allow, args.interface, args.lang)
         if target.num_addresses != 1:
-            raise _refuse(f"{target} is a range - recheck takes one device (an IP address)")
+            raise _refuse(t("refuse_range", args.lang, target=target), args.lang)
         ip = str(target.network_address)
         if info is not None and ip == str(info.address):
-            raise _refuse(f"{ip} is this computer - recheck a device on the network")
+            raise _refuse(t("refuse_self", args.lang, ip=ip), args.lang)
     except _Stop as stop:
         return stop.code
 
     base = last_scan_with(ip, args.network)
     if base is None:
-        _err(t("recheck_no_base", args.lang, ip=ip))
+        _err(t("recheck_no_base", args.lang, ip=ip), args.lang)
         return EXIT_ERROR
 
     try:
         cmd = _nmap_command(info, target, args.rate)
     except ScanError as exc:
-        _err(str(exc))
+        _err(str(exc), args.lang)
         return EXIT_ERROR
     if not args.confirm:
-        return _dry_run(cmd)
+        return _dry_run(cmd, args.lang)
 
     try:
-        path, analysis, sha = _run_live(cmd, target, args.rate, args.out)
+        path, analysis, sha = _run_live(cmd, target, args.rate, args.out, args.lang)
     except (ScanError, ScanFileError) as exc:
-        _err(str(exc))
+        _err(_msg(exc, args.lang), args.lang)
         return EXIT_ERROR
     rec = add_recheck(recheck_record(analysis, sha, ip, base))
     if args.json:
         print(json.dumps(rec, indent=2, ensure_ascii=False))
     else:
-        print(f"Saved scan: {path}\n")
+        print(t("saved_scan", args.lang, path=path) + "\n")
         print(render_recheck(rec, args.lang))
     return EXIT_OK
 
@@ -256,7 +258,7 @@ def cmd_analyze(args) -> int:
         if args.json:
             print(json.dumps({"file": Path(args.file).name, "error": str(exc), "network_score": "ERROR"}, indent=2))
         else:
-            _err(f"{Path(args.file).name}: cannot be analysed - {exc}")
+            _err(t("cannot_analyse", args.lang, name=Path(args.file).name, reason=_msg(exc, args.lang)), args.lang)
         return EXIT_ERROR
     if args.json:
         print(json.dumps(analysis_to_dict(analysis, args.gateway), indent=2, ensure_ascii=False))
@@ -265,10 +267,10 @@ def cmd_analyze(args) -> int:
     return EXIT_OK
 
 
-def _print_file_results(results) -> None:
+def _print_file_results(results, lang: str = "en") -> None:
     for r in results:
         if r.analysis is None:
-            print(f"  {r.name:<32} {paint('ERROR', 'high', sys.stdout.isatty())}  {r.error}")
+            print(f"  {r.name:<32} {paint('ERROR', 'high', sys.stdout.isatty())}  {r.problem.text(lang) if r.problem else r.error}")
         else:
             print(f"  {r.name:<32} score {r.analysis.score:>3}   {len(r.analysis.findings)} finding(s)")
 
@@ -284,7 +286,7 @@ def cmd_export(args) -> int:
         return EXIT_ERROR
     out_dir = Path(args.out) if args.out else Path.cwd()
     f_path, s_path = write_csvs(results, out_dir)
-    _print_file_results(results)
+    _print_file_results(results, args.lang)
     rows = sum(len(r.analysis.findings) for r in results if r.analysis)
     print(f"\nWrote {f_path} ({rows} rows) and {s_path} ({len(results)} files)")
     return EXIT_OK
@@ -333,7 +335,7 @@ def cmd_ask(args) -> int:
     try:
         analysis = analyze(load_scan(args.file))
     except ScanFileError as exc:
-        _err(f"{Path(args.file).name}: cannot be analysed - {exc}")
+        _err(t("cannot_analyse", args.lang, name=Path(args.file).name, reason=_msg(exc, args.lang)), args.lang)
         return EXIT_ERROR
     ans = qa_answer(analysis, args.question, lang=args.lang, gateway=args.gateway)
     if args.json:
@@ -367,7 +369,7 @@ def cmd_report(args) -> int:
     try:
         analysis = analyze(load_scan(args.file))
     except ScanFileError as exc:
-        _err(f"{Path(args.file).name}: cannot be analysed - {exc}")
+        _err(t("cannot_analyse", args.lang, name=Path(args.file).name, reason=_msg(exc, args.lang)), args.lang)
         return EXIT_ERROR
     html_text = render_report(analysis, gateway=args.gateway, lang=args.lang)
     if args.out:
@@ -407,7 +409,7 @@ def cmd_diff(args) -> int:
         try:
             analysis, sha = _load_analysis(path)
         except (ScanFileError, OSError) as exc:
-            _err(f"{Path(path).name}: cannot be analysed - {exc}")
+            _err(t("cannot_analyse", args.lang, name=Path(path).name, reason=_msg(exc, args.lang)), args.lang)
             return EXIT_ERROR
         snaps.append(snapshot(analysis, sha, network="compare"))
     d = diff(*snaps)
@@ -424,7 +426,7 @@ def cmd_history_add(args) -> int:
         try:
             analysis, sha = _load_analysis(path)
         except (ScanFileError, OSError) as exc:
-            _err(f"{Path(path).name}: not added - {exc}")
+            _err(t("not_added", args.lang, name=Path(path).name, reason=_msg(exc, args.lang)), args.lang)
             status = EXIT_ERROR
             continue
         _store_and_compare(analysis, sha, args.lang, network=args.network)
@@ -467,15 +469,15 @@ def cmd_history_diff(args) -> int:
 
 def cmd_history_clear(args) -> int:
     count = len(load_all())
-    print(f"This deletes {count} history record(s) and all saved live scans in {netcheck_home()}.")
+    print(t("clear_intro", args.lang, count=count, home=netcheck_home()))
     if not args.yes:
         if not sys.stdin.isatty():
-            _err("add --yes to confirm")
+            _err(t("clear_need_yes", args.lang), args.lang)
             return EXIT_ERROR
-        if input("Type 'yes' to delete: ").strip().lower() != "yes":
-            print("Nothing deleted.")
+        if input(t("clear_prompt", args.lang)).strip().lower() != "yes":
+            print(t("clear_nothing", args.lang))
             return EXIT_OK
-    print(f"Deleted {clear_history()} file(s). Your history is gone.")
+    print(t("clear_done", args.lang, count=clear_history()))
     return EXIT_OK
 
 
@@ -490,7 +492,7 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--version", action="version", version=f"netcheck {__version__}")
     sub = ap.add_subparsers(dest="command", required=True)
 
-    p = sub.add_parser("detect", help="show the active interface, subnet and gateway (FR-01)")
+    p = sub.add_parser("detect", parents=[lang], help="show the active interface, subnet and gateway (FR-01)")
     p.add_argument("--json", action="store_true")
     p.set_defaults(func=cmd_detect)
 
@@ -525,7 +527,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--gateway", help="gateway IP, improves the device-type guess")
     p.set_defaults(func=cmd_analyze)
 
-    p = sub.add_parser("export", help="write findings.csv and scores.csv for a folder or one file (FR-15)")
+    p = sub.add_parser("export", parents=[lang], help="write findings.csv and scores.csv for a folder or one file (FR-15)")
     p.add_argument("folder", help="folder of scan files (hidden files skipped), or one scan file")
     p.add_argument("-o", "--out", help="output folder (default: current folder)")
     p.add_argument("--pattern", default="*.xml", help="file pattern (default: *.xml)")
@@ -592,7 +594,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--json", action="store_true")
     p.set_defaults(func=cmd_history_diff)
 
-    p = hsub.add_parser("clear", help="delete my history (all records and saved live scans)")
+    p = hsub.add_parser("clear", parents=[lang], help="delete my history (all records and saved live scans)")
     p.add_argument("--yes", action="store_true", help="do not ask for confirmation")
     p.set_defaults(func=cmd_history_clear)
     return ap
