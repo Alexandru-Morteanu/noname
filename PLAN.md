@@ -361,6 +361,32 @@ Finding     ip, port?, protocol?, code, severity, points, evidence (text built f
 ```
 
 ### 6.4 Interfaces the UI and other streams use
+
+**Start here (UI): `netcheck.api`, one call per screen.** Plain JSON-safe dicts; nothing raises for a bad
+file (`{"ok": False, "error": {"en", "ro"}}`, the same sentence as the CLI). Every number, order and text
+comes from the functions below, so the UI, the CLI and the CSV cannot disagree (`tests/test_api.py` checks it).
+```text
+api.home(path, lang, gateway=None, network=None) ->
+    {ok, file, scanned_at, score, band: {level: good|medium|high, label: {en, ro}},
+     most_dangerous_ip, fix_first, next_fixes: [3 rows of fix_plan], total_fixes,
+     devices: [{ip, name, named_by_user, device_type, device_type_label, vendor, hostname, mac_masked,
+                risk_points, worst_severity, findings, open_ports, unknown}]   # worst first
+     alert: new_things(...) | None}                                         # FR-13, if the file is in the history
+    fix_first = the CLI's "what first" (worst problem on the most dangerous device):
+                {ip, port, protocol, code, severity, points, title, explanation, steps, analogy, effort,
+                 references, where, first_step, score_before, score_after, points_gained}
+    band: any high finding shows at most "medium" (needs attention), never "good"
+api.device(path, ip, lang) -> {ok, <device row as above>, ports: [...], finding_list: [finding texts]}
+api.finding(path, ip, code, port, lang) -> {ok, <finding text>, why: why(...), helper_card: helper_card(...)}
+api.history(network=None, lang) -> {ok, network, scans: [{id, file, scanned_at, score, findings, change}],
+                                    trend: [scores], last_change: diff + new_things | None, rechecks}
+api.receipt(ref=None, lang) -> {ok, receipt, check, verdict: {en, ro}}
+names: history.set_name / get_name / forget_name (the device "name" above uses them)
+scan progress: scanner.run_scan(..., on_progress=cb) + report.progress_text(p, lang)
+```
+Live scans stay in the CLI (guardrail + sudo); the UI shows their results.
+
+Lower-level functions, used by `netcheck.api`:
 ```text
 netcheck.export:   analyze_path(path, pattern) -> list[FileResult]   folder or one file, never raises
                    write_csvs(results, out_dir)
