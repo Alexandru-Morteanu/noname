@@ -60,6 +60,17 @@ STRINGS = {
                    "ro": "Aceasta este prima scanare a acestei rețele în istoric - încă nu avem cu ce compara."},
     "history": {"en": "HISTORY", "ro": "ISTORIC"},
     "history_empty": {"en": "History is empty.", "ro": "Istoricul este gol."},
+    # live scan progress
+    "progress": {"en": "Scanning... {elapsed} · {phase}", "ro": "Scanez... {elapsed} · {phase}"},
+    "progress_left": {"en": "~{left} left in this step", "ro": "~{left} până la finalul pasului"},
+    "progress_done": {"en": "Scan finished in {elapsed}.", "ro": "Scanare terminată în {elapsed}."},
+    "phase_starting": {"en": "starting nmap", "ro": "pornesc nmap"},
+    "phase_discovery": {"en": "finding the devices", "ro": "caut dispozitivele"},
+    "phase_dns": {"en": "looking up device names", "ro": "caut numele dispozitivelor"},
+    "phase_tcp": {"en": "checking TCP ports", "ro": "verific porturile TCP"},
+    "phase_udp": {"en": "checking UDP ports", "ro": "verific porturile UDP"},
+    "phase_service": {"en": "identifying the services", "ro": "identific serviciile"},
+    "phase_scripts": {"en": "reading web page titles", "ro": "citesc titlurile paginilor web"},
     # ask (FR-12)
     "ask_no_evidence": {"en": "(the scan does not contain evidence to answer this)",
                         "ro": "(scanarea nu conține dovezi ca să răspundem la asta)"},

@@ -455,6 +455,34 @@ def render_history(records: List[dict], lang: str = "en", color: Optional[bool] 
     return "\n".join(out).rstrip()
 
 
+# nmap phase name (prefix) -> i18n key; anything else is shown as nmap names it
+_PHASES = (("ARP Ping Scan", "phase_discovery"), ("Ping Scan", "phase_discovery"),
+           ("Parallel DNS", "phase_dns"), ("System DNS", "phase_dns"), ("SYN Stealth Scan", "phase_tcp"),
+           ("Connect Scan", "phase_tcp"), ("UDP Scan", "phase_udp"), ("Service scan", "phase_service"),
+           ("NSE", "phase_scripts"), ("Script Pre-Scan", "phase_scripts"), ("Script Post-Scan", "phase_scripts"))
+
+
+def _clock(seconds) -> str:
+    seconds = int(seconds or 0)
+    return f"{seconds // 60}:{seconds % 60:02d}"
+
+
+def progress_text(p, lang: str = "en") -> str:
+    """One line for a running scan (scanner.ScanProgress), e.g.
+    "Scanning... 1:05 · identifying services 45% · ~0:40 left" - for the CLI and the UI."""
+    if not p.started or not p.task:
+        phase = t("phase_starting", lang)
+    else:
+        key = next((k for prefix, k in _PHASES if p.task.startswith(prefix)), None)
+        phase = t(key, lang) if key else p.task
+    if p.percent is not None:
+        phase += f" {p.percent:.0f}%"
+    line = t("progress", lang, elapsed=_clock(p.elapsed), phase=phase)
+    if p.remaining:
+        line += " · " + t("progress_left", lang, left=_clock(p.remaining))
+    return line
+
+
 def render_why(w: dict, lang: str = "en", color: Optional[bool] = None) -> str:
     """I4-b: one finding traced back to the scan - the rule, the scan lines, each condition."""
     c = (lambda text, style: paint(text, style, color))

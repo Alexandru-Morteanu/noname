@@ -37,7 +37,7 @@ class RecheckTest(unittest.TestCase):
         a = analyze(load_scan(path))
         history.add_record(history.snapshot(a, history.file_sha256(path)))
 
-    def fake_run_scan(self, cmd, out_dir):
+    def fake_run_scan(self, cmd, out_dir, **kwargs):
         out_dir.mkdir(parents=True, exist_ok=True)
         dst = out_dir / "scan_recheck.xml"
         if isinstance(self.scan_file, bytes):
