@@ -11,7 +11,7 @@ import re
 from dataclasses import dataclass
 from typing import Dict, List, Optional, Sequence, Tuple
 
-from .models import Finding, Host, Port, ScanResult, Service
+from ..core.models import Finding, Host, Port, ScanResult, Service
 
 SEVERITY_POINTS = {"high": 20, "medium": 10, "low": 5, "info": 0}
 SEVERITY_ORDER = {"high": 0, "medium": 1, "low": 2, "info": 3}

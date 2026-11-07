@@ -8,8 +8,8 @@ from pathlib import Path
 from unittest import mock
 
 from netcheck import history
-from netcheck.nmap_xml import load_scan, parse_scan_bytes
-from netcheck.rules import analyze
+from netcheck.parse.nmap_xml import load_scan, parse_scan_bytes
+from netcheck.analysis.rules import analyze
 from tests.helpers import host, port, scan_xml
 
 FIXTURES = Path(__file__).parent / "fixtures" / "validation"

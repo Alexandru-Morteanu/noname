@@ -12,5 +12,5 @@ dependencies = []
 [project.scripts]
 netcheck = "netcheck.cli:main"
 
-[tool.setuptools]
-packages = ["netcheck"]
+[tool.setuptools.packages.find]
+include = ["netcheck*"]

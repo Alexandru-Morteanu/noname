@@ -16,9 +16,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import List, Optional, Tuple
 
-from .devices import guess_device_type, mask_mac
-from .models import ip_sort_key
-from .rules import Analysis
+from ..parse.devices import guess_device_type, mask_mac
+from ..core.models import ip_sort_key
+from ..analysis.rules import Analysis
 
 SCHEMA = 1
 

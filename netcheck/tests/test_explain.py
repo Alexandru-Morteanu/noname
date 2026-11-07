@@ -4,11 +4,11 @@ import re
 import unittest
 from pathlib import Path
 
-from netcheck.explain import LANGS, REFS, TEXTS, explain_all, explain_finding
-from netcheck.models import Finding
-from netcheck.nmap_xml import load_scan
+from netcheck.explain.explain import LANGS, REFS, TEXTS, explain_all, explain_finding
+from netcheck.core.models import Finding
+from netcheck.parse.nmap_xml import load_scan
 from netcheck.report import analysis_to_dict, first_fix, most_dangerous_host, render_analysis
-from netcheck.rules import CATALOG, analyze
+from netcheck.analysis.rules import CATALOG, analyze
 
 FIXTURES = Path(__file__).parent / "fixtures" / "validation"
 # a sentence ends with . ! ? followed by whitespace + capital/quote, or end of text

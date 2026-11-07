@@ -16,8 +16,8 @@ from pathlib import Path
 from typing import Optional, Union
 from xml.parsers import expat
 
-from .models import Host, Port, ScanResult, Script, Service
-from .textutil import clean
+from ..core.models import Host, Port, ScanResult, Script, Service
+from ..core.textutil import clean
 
 MAX_FILE_BYTES = 20 * 1024 * 1024  # 20 MB is far above any /24 scan
 

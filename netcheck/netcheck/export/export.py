@@ -9,8 +9,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import List, Optional, Tuple
 
-from .nmap_xml import ScanFileError, load_scan
-from .rules import Analysis, analyze
+from ..parse.nmap_xml import ScanFileError, load_scan
+from ..analysis.rules import Analysis, analyze
 
 FINDINGS_HEADER = ["file", "ip", "port", "finding_code", "severity"]
 SCORES_HEADER = ["file", "network_score"]

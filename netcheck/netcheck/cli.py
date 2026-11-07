@@ -21,13 +21,13 @@ from . import __version__
 from .export import analyze_folder, analyze_path, validate, write_csvs
 from .history import (HistoryError, add_record, clear_history, diff, file_sha256, find_record, latest_network,
                       load_all, netcheck_home, previous_of, snapshot)
-from .i18n import LANGS, default_lang, t
-from .netinfo import NetDetectError, detect_network, lab_networks
-from .nmap_xml import ScanFileError, load_scan
+from .explain.i18n import LANGS, default_lang, t
+from .discovery.netinfo import NetDetectError, detect_network, lab_networks
+from .parse.nmap_xml import ScanFileError, load_scan
 from .report import analysis_to_dict, paint, render_analysis, render_diff, render_history
-from .rules import analyze
-from .scanner import MAX_RATE, ScanError, build_command, display_command, find_nmap, run_scan, top_tcp_ports
-from .scope import ScopeError, build_allowlist, check_target
+from .analysis.rules import analyze
+from .scan.scanner import MAX_RATE, ScanError, build_command, display_command, find_nmap, run_scan, top_tcp_ports
+from .scan.scope import ScopeError, build_allowlist, check_target
 
 EXIT_OK, EXIT_ERROR, EXIT_REFUSED = 0, 1, 3
 
