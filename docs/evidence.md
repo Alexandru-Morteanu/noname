@@ -6,7 +6,7 @@ Use this page to answer "how do you know it works?" for any requirement, in the 
 
 | Kind | What it is | How to show it |
 |---|---|---|
-| **1. Automated tests (CI)** | 115 unit tests, the Validation Set check, a determinism check (two exports byte-identical) and a gitleaks secret scan, run by GitHub Actions on **every push** on Linux, macOS and Windows (+ Python 3.9) | GitHub → **Actions** tab → latest run on `main`, all green. Locally: `cd netcheck && python3 -m unittest discover -s tests -t .` (115 OK) and `python3 -m netcheck validate tests/fixtures/validation` (24/24, 8/8) |
+| **1. Automated tests (CI)** | 145 unit tests, the Validation Set check, the mutation fuzzer (1410 changed copies of the Validation files, each with a known answer), a determinism check (two exports byte-identical) and a gitleaks secret scan, run by GitHub Actions on **every push** on Linux, macOS and Windows (+ Python 3.9) | GitHub → **Actions** tab → latest run on `main`, all green. Locally: `cd netcheck && python3 -m unittest discover -s tests -t .` (145 OK) and `python3 -m netcheck validate tests/fixtures/validation` (24/24, 8/8) |
 | **2. Real artifacts** | The official Validation Set + answer key, and **our own hotspot lab scans** (before / after / recheck), committed after `netcheck sanitize`, plus the lab log | `netcheck/tests/fixtures/validation/`, `netcheck/tests/fixtures/lab/`, [lab-log.md](lab-log.md) |
 | **3. Live commands** | The same commands run in front of the jury, in the order of the 7 live checks | [demo-cheatsheet.md](demo-cheatsheet.md) |
 
@@ -23,7 +23,7 @@ A test name below like `test_lab.LabBeforeAfterTest.test_after` lives in `netche
 | **FR-03** devices: IP, masked MAC, vendor, hostname, type guess | ✅ | `test_safety.PrivacyTest.test_mac_masking`, `test_lab` (real devices), `test_history.test_files_are_private_and_macs_masked` | `python3 -m netcheck analyze <file>` → DEVICES table |
 | **FR-04** top-1000 TCP + UDP 53,123,161,1900,5353, versions | ✅ | `test_scanner` (port list + catalog extras, rate capped at 100); `test_lab.test_scans_were_made_by_the_guarded_scan_command` checks the flags of the **real** lab scans | `python3 -m netcheck scan` (dry run prints the nmap command) |
 | **FR-05** read nmap XML offline | ✅ | `test_validation`, `test_safety.HostileXmlTest` | `python3 -m netcheck analyze <file>` |
-| **FR-06** catalog rules exactly, with port and evidence | ✅ | `test_validation.test_matches_answer_key_exactly` (**24/24 rows, no extra**), `test_rules.RuleTrapsTest` (13 traps: open only, name not port, HTTPS, redirect title, UDP-only, one SMB row, version boundaries…), `test_lab.test_before` (real network) | `validate tests/fixtures/validation` |
+| **FR-06** catalog rules exactly, with port and evidence | ✅ | `test_validation.test_matches_answer_key_exactly` (**24/24 rows, no extra**), `test_rules.RuleTrapsTest` (13 traps: open only, name not port, HTTPS, redirect title, UDP-only, one SMB row, version boundaries…), `test_lab.test_before` (real network), `tools/mutate_check.py` (**1410 mutated files, all as expected**) | `validate tests/fixtures/validation`; `python3 -I tools/mutate_check.py` |
 | **FR-07** explanation ≤ 2 sentences, RO + EN, plain words | ✅ (proofreading open) | `test_explain.CatalogTextTest` (both languages, ≤ 2 sentences, filled only from the scan) | `analyze <file> --lang ro` |
 | **FR-08** 1–5 ordered fix steps | ✅ | `test_explain`, `explain/explain.py` | same output, "Cum rezolvi" |
 | **FR-09** standard score | ✅ | `test_validation` (8/8 scores), `test_rules.test_score_never_below_zero`, `test_lab` (5 and 65) | `analyze` / `export` |
@@ -40,7 +40,7 @@ A test name below like `test_lab.LabBeforeAfterTest.test_after` lives in `netche
 |---|---|---|---|
 | **NFR-01** no secrets, config by env vars | ✅ | gitleaks job in CI on every push (whole history); `tools/git-hooks/pre-commit`; settings only via `NETCHECK_HOME`, `NETCHECK_LANG`, `NETCHECK_ALLOWLIST` | `gitleaks detect --source . --redact --no-banner` → `no leaks found`; the pre-commit hook blocks a staged key (tested) |
 | **NFR-02** masked MACs, local history, one-click delete | ✅ CLI | `test_safety.test_mac_masking`, `test_history.test_files_are_private_and_macs_masked`, `test_history.test_clear_deletes_only_netcheck_files`, `test_recheck.test_delete_my_history_also_deletes_rechecks`, `test_lab.test_no_full_mac_address_is_committed`, `test_sanitize` | `history clear` (UI button: FR-11) |
-| **NFR-03** hostile input | ✅ | `test_safety.HostileXmlTest` (XXE, billion laughs, external DTD, empty, truncated, binary, control chars), `test_report_inventory.test_report_escapes_scan_text` | cheat sheet check 5: broken file → clear error |
+| **NFR-03** hostile input | ✅ | `test_safety.HostileXmlTest` (XXE, billion laughs, external DTD, empty, truncated, binary, control chars), `test_report_inventory.test_report_escapes_scan_text`, `tools/mutate_check.py` (over 20 MB, truncated, XXE, `<script>` titles) | cheat sheet check 5: broken file → clear error |
 | **NFR-04** least privilege | ✅ | only the nmap child runs under `sudo` (`scan/scanner.py`); the analyzer never needs root | the `sudo --` prefix in the dry run |
 | **NFR-05** determinism | ✅ | `test_validation.test_deterministic`, `test_qa.test_deterministic`, CI step "two exports are byte-identical" | `tools/testset-run.sh` compares two runs with `cmp` |
 | **NFR-06** grounded AI | ✅ | `test_qa.test_answer_never_invents_ports`, `test_explain.test_real_findings_are_filled_from_the_scan_only` (no LLM is used; all text comes from the scan) | `ask` shows "based on: ip:port" |
@@ -77,7 +77,6 @@ A test name below like `test_lab.LabBeforeAfterTest.test_after` lives in `netche
 | Open item | Owner |
 |---|---|
 | FR-11 UI, NFR-08 accessibility, live check 2, UI for alerts / delete / broken file | Alexandru (U1–U4) |
-| Mutation fuzzer (accuracy confidence) | Vlad (A12) |
 | venue subnet / `final` release | Vlad (A8 / A9) |
 | "Most dangerous" tie-break, text proofreading, references, non-technical test | Daniil (D2, D3) |
 | Technical summary, hour-20 backup laptop | Daniil (D5, D6) |

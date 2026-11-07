@@ -93,7 +93,7 @@ Alexandru reads data only through the functions in §6.4 and the new ones below,
 |---|---|---|---|
 | A2 | **Done**: gitleaks on the demo laptop, `gitleaks detect` → no leaks found; pre-commit hook enabled and proven to block a fake key | command in the cheat sheet | Daniil runs it |
 | A11 | **Done**: RO/EN for the CLI refusal and error messages (NFR-09, was B5): errors carry a message key (`core/errors.py`), text in `i18n.py`; `scan`, `recheck`, `detect`, `analyze`, `export`, `ask`, `report`, `diff`, `history` follow `--lang` | `REFUSED`, the dry run and the errors follow `--lang` | Daniil reads the Romanian |
-| A12 | **Mutation fuzzer** `tools/mutate_check.py`: hundreds of variants of the Validation files (state open/filtered, renamed service, service moved to another port, TCP↔UDP, versions at the limits, SMB 139/445, titles with and without keywords). **Expected rows are derived from the mutation itself, never by running our rules**, so it is not a tautology | e.g. "500 mutated files, all as expected" for the pitch; every surprise becomes a test or an organizer question | Daniil reviews the expected-result logic |
+| A12 | **Done** (1410 variants, all as expected; also a CI step; 5 bugs planted on purpose were all caught). **Mutation fuzzer** `tools/mutate_check.py`: hundreds of variants of the Validation files (state open/filtered, renamed service, service moved to another port, TCP↔UDP, versions at the limits, SMB 139/445, titles with and without keywords). **Expected rows are derived from the mutation itself, never by running our rules**, so it is not a tautology | e.g. "500 mutated files, all as expected" for the pitch; every surprise becomes a test or an organizer question | Daniil reviews the expected-result logic |
 | A4 | **Done**: NFR-07 met. A /24 took 153.9 s on the real hotspot (`docs/lab-log.md`). The scan command stays as tested: no `-T4` or `--host-timeout` added untested. The 137 s one-device recheck is accepted | — | — |
 | I2-b | **Proof receipt** backend: `history.proof_receipt(scan_record, recheck_record)` → before/after times, what closed, what is still open, SHA-256 of both scan files | test on `tests/fixtures/lab/` | Alexandru uses it in U5 |
 | I4-b | **"Why do we say this?"** backend: `analysis.rules.why(finding, scan)` → the exact scan entry (port, state, service, product, version, title) and the catalog rule that fired, in plain words | test on the Validation Set | Daniil reads the wording |
@@ -154,7 +154,7 @@ Each idea has **one backend owner** (data, in Python, tested) and the **UI part 
 | FR-12 Q&A, FR-13 alerts (CLI), FR-14 report | ✅ | UI for alerts → U2 |
 | NFR-01 no secrets | ✅ | CI + demo laptop (A2 done) |
 | NFR-02 one-click delete | 🟡 | UI button → U2 |
-| NFR-03 hostile input | 🟡 | oversized test → A12 (fuzzer covers it); UI escaping + `Host` check → U1 |
+| NFR-03 hostile input | 🟡 | oversized, truncated, XXE, `<script>` title/hostname: done in the fuzzer (A12); UI escaping + `Host` check → U1 |
 | NFR-07 performance | ✅ | a /24 in 153.9 s; command left as tested (A4 done) |
 | NFR-08 accessibility | ❌ | U4 |
 | NFR-09 RO + EN everywhere | ✅ / 🟡 | CLI messages done (A11); text quality → D3 |
@@ -497,7 +497,7 @@ sudo -- nmap -sS -sU -sV --script http-title \
 ## 9. Security and privacy (NFR-01 to NFR-04)
 
 - **Secrets:** configuration only through environment variables; gitleaks in CI and as a pre-commit hook; `gitleaks detect` on the demo laptop (A2).
-- **Hostile input (as built):** the parser guard of §7.1; tests for XXE, billion laughs, external DTD, empty, truncated, binary, wrong root, control and bidi characters. **Missing:** an oversized file and a `<script>` banner/title fixture (A12, the fuzzer).
+- **Hostile input (as built):** the parser guard of §7.1; tests for XXE, billion laughs, external DTD, empty, truncated, binary, wrong root, control and bidi characters. The fuzzer (A12) adds an oversized file, truncation at 10 points of every file, junk after the root, CRLF/BOM, and `<script>` in titles and hostnames.
 - **UI hardening (U1, Alexandru):**
   - Jinja autoescape (or explicit escaping), never `|safe` on scan data;
   - a CSP header without inline scripts;
@@ -646,7 +646,7 @@ Proposal; it is confirmed when the sections are assigned at H12.
 |---|---|---|
 | 0:00–0:45 | Problem: nobody knows what is on their Wi-Fi; our user is a parent or grandparent | Daniil |
 | 0:45–3:30 | Demo on the UI: traffic light → "Fix this first" (score preview) → fix → "Check now" (`recheck`) → receipt, score rises | Alexandru (UI) + Vlad (live scan) |
-| 3:30–5:00 | Numbers: Validation Set 24/24, mutation fuzzer N/N, lab 5 → 65, a /24 in 153.9 s, the test count | Daniil |
+| 3:30–5:00 | Numbers: Validation Set 24/24, mutation fuzzer 1410/1410, lab 5 → 65, a /24 in 153.9 s, the test count | Daniil |
 | 5:00–6:15 | Design and trade-offs: rules not an LLM, the guardrail (one network, `RSH-`, refusals before nmap), privacy, CLI-only privileged scan; limitations (UDP `open\|filtered`, nmap dependency) | Vlad |
 | 6:15–7:00 | Next steps, what we learned | Alexandru |
 
