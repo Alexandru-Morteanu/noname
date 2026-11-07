@@ -32,6 +32,7 @@ from .discovery.netinfo import HOTSPOT_PREFIX, NetDetectError, detect_network, l
 from .parse.nmap_xml import ScanFileError, load_scan
 from .parse.inventory import collect as inventory_collect
 from .qa import answer as qa_answer, answer_to_dict as qa_answer_to_dict
+from .qa import PolishConfig, polish as qa_polish
 from .report import analysis_to_dict, fix_plan, paint, render_analysis, render_diff, render_fix_plan, render_history, render_receipt, render_recheck
 from .report.html_report import render_report
 from .analysis.rules import analyze
@@ -339,15 +340,30 @@ def cmd_ask(args) -> int:
         _err(t("cannot_analyse", args.lang, name=Path(args.file).name, reason=_msg(exc, args.lang)), args.lang)
         return EXIT_ERROR
     ans = qa_answer(analysis, args.question, lang=args.lang, gateway=args.gateway)
+    # D4: optional LLM polish. Off unless NETCHECK_LLM_API_KEY is set; the template
+    # text is always the fallback, and the facts/grounding never change.
+    used_llm = False
+    text = ans.text
+    if args.polish:
+        config = PolishConfig.from_env()
+        if not config.enabled:
+            _err("--polish needs NETCHECK_LLM_API_KEY; showing the built-in answer", args.lang)
+        else:
+            text, used_llm = qa_polish(ans, args.question, lang=args.lang, config=config)
     if args.json:
-        print(json.dumps(qa_answer_to_dict(ans), indent=2, ensure_ascii=False))
+        payload = qa_answer_to_dict(ans)
+        payload["display_text"] = text
+        payload["polished"] = used_llm
+        print(json.dumps(payload, indent=2, ensure_ascii=False))
         return EXIT_OK
     color = sys.stdout.isatty()
-    print(ans.text)
+    print(text)
     if not ans.grounded:
         print(paint("  (the scan does not contain evidence to answer this)", "dim", color))
     elif ans.refs:
         print(paint(f"  based on: {', '.join(ans.refs)}", "dim", color))
+    if used_llm:
+        print(paint("  (wording polished by the optional assistant; the facts are from the scan)", "dim", color))
     return EXIT_OK
 
 
@@ -575,6 +591,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("question", help="e.g. \"which device is most dangerous?\" or \"what about 192.168.1.40?\"")
     p.add_argument("file", help="the scan file to answer from")
     p.add_argument("--gateway", help="gateway IP, improves the device-type guess")
+    p.add_argument("--polish", action="store_true",
+                   help="reword the answer with the optional assistant (needs NETCHECK_LLM_API_KEY; "
+                        "the built-in answer is always the fallback)")
     p.add_argument("--json", action="store_true", help="machine-readable answer for the UI")
     p.set_defaults(func=cmd_ask)
 

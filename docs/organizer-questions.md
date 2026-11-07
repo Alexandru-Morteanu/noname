@@ -48,5 +48,5 @@ Priority: **P1** can change rows in `findings.csv` / `scores.csv` (30% of the sc
 
 | # | Question | Our plan today | Answer |
 |---|---|---|---|
-| 19 | May the UI or assistant use a hosted LLM over the hotspot's mobile data? | Template text by default; LLM optional, with fallback | |
+| 19 | May the UI or assistant use a hosted LLM over the hotspot's mobile data? | Template text by default; `ask --polish` adds optional LLM rewording (off without `NETCHECK_LLM_API_KEY`, output verified, disk-cached, template fallback) | |
 | 20 | Are our own lab scans acceptable in the repo with MAC addresses and hostnames masked? | Commit only sanitized copies | |
