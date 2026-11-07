@@ -22,11 +22,6 @@ SCAN_TIMEOUT_S = 30 * 60
 
 _PORT_LIST = re.compile(r"^[0-9,\-]+$")
 
-# Catalog services whose usual ports are NOT in nmap's top-1000 TCP list
-# (FR-04 says "at least the top 1,000", so we add them):
-# 1883 MQTT, 6379/6380 Redis, 27017 MongoDB, 8554 RTSP (alt), 5901 VNC :1, 2121 FTP (alt).
-EXTRA_TCP_PORTS = (1883, 2121, 5901, 6379, 6380, 8554, 27017)
-
 _SERVICES_FILES = (
     "/opt/homebrew/share/nmap/nmap-services",
     "/usr/local/share/nmap/nmap-services",
@@ -38,6 +33,11 @@ _SERVICES_FILES = (
 
 class ScanError(Exception):
     pass
+
+# Catalog services whose usual ports are NOT in nmap's top-1000 TCP list
+# (FR-04 says "at least the top 1,000", so we add them):
+# 1883 MQTT, 6379/6380 Redis, 27017 MongoDB, 8554 RTSP (alt), 5901 VNC :1, 2121 FTP (alt).
+EXTRA_TCP_PORTS = (1883, 2121, 5901, 6379, 6380, 8554, 27017)
 
 
 def find_nmap() -> str:
