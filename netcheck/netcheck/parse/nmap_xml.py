@@ -16,38 +16,39 @@ from pathlib import Path
 from typing import Optional, Union
 from xml.parsers import expat
 
+from ..core.errors import LocalizedError
 from ..core.models import Host, Port, ScanResult, Script, Service
 from ..core.textutil import clean
 
 MAX_FILE_BYTES = 20 * 1024 * 1024  # 20 MB is far above any /24 scan
 
 
-class ScanFileError(Exception):
-    """The file cannot be used as a scan (unreadable, not XML, not nmap, unsafe)."""
+class ScanFileError(LocalizedError):
+    """The file cannot be used as a scan (unreadable, not XML, not nmap, unsafe); message in EN and RO."""
 
 
 def load_scan(path: Union[str, Path]) -> ScanResult:
     p = Path(path)
     if not p.is_file():
-        raise ScanFileError("file not found or not a regular file")
+        raise ScanFileError("file_missing")
     try:
         with p.open("rb") as fh:
             data = fh.read(MAX_FILE_BYTES + 1)
     except OSError as exc:
-        raise ScanFileError(f"cannot read file ({exc.strerror})") from None
+        raise ScanFileError("file_unreadable", detail=exc.strerror) from None
     return parse_scan_bytes(data, name=p.name)
 
 
 def parse_scan_bytes(data: bytes, name: str = "<memory>") -> ScanResult:
     if not data.strip():
-        raise ScanFileError("file is empty")
+        raise ScanFileError("file_empty")
     if len(data) > MAX_FILE_BYTES:
-        raise ScanFileError(f"file is larger than {MAX_FILE_BYTES // (1024 * 1024)} MB")
+        raise ScanFileError("file_too_big", mb=MAX_FILE_BYTES // (1024 * 1024))
     _guard(data)
     try:
         root = ET.fromstring(data)
     except ET.ParseError as exc:  # pragma: no cover - the guard already parsed it
-        raise ScanFileError(f"not valid XML ({exc})") from None
+        raise ScanFileError("file_not_xml", detail=str(exc)) from None
     return _build(root, name)
 
 
@@ -55,10 +56,10 @@ def _guard(data: bytes) -> None:
     """Well-formedness check that forbids every DTD feature nmap never uses."""
 
     def no_entities(*_args):
-        raise ScanFileError("file declares XML entities - refused for safety")
+        raise ScanFileError("file_entities")
 
     def no_external(*_args):
-        raise ScanFileError("file references external XML resources - refused for safety")
+        raise ScanFileError("file_external")
 
     def doctype(_name, system_id, public_id, _has_internal_subset):
         if system_id or public_id:
@@ -74,14 +75,12 @@ def _guard(data: bytes) -> None:
         parser.Parse(data, True)
     except expat.ExpatError as exc:
         reason = expat.ErrorString(exc.code)
-        raise ScanFileError(
-            f"not valid XML - {reason} at line {exc.lineno} (file truncated or damaged?)"
-        ) from None
+        raise ScanFileError("file_broken_xml", reason=reason, line=exc.lineno) from None
 
 
 def _build(root: ET.Element, name: str) -> ScanResult:
     if root.tag != "nmaprun":
-        raise ScanFileError(f"not an nmap XML file (root element is <{clean(root.tag, 40)}>)")
+        raise ScanFileError("file_not_nmap", tag=clean(root.tag, 40))
 
     start: Optional[int] = None
     try:
@@ -125,7 +124,7 @@ def _build_host(h: ET.Element) -> Optional[Host]:
     try:
         ip = str(ipaddress.ip_address(ip))
     except ValueError:
-        raise ScanFileError(f"invalid IP address in host entry: {clean(ip, 60)!r}") from None
+        raise ScanFileError("file_bad_ip", value=repr(clean(ip, 60))) from None
 
     hostnames = []
     for hn in h.findall("hostnames/hostname"):
@@ -141,9 +140,9 @@ def _build_port(p: ET.Element) -> Port:
     try:
         portid = int(p.get("portid", ""))
     except ValueError:
-        raise ScanFileError(f"invalid port number {clean(p.get('portid'), 20)!r}") from None
+        raise ScanFileError("file_bad_port", value=repr(clean(p.get('portid'), 20))) from None
     if not 0 <= portid <= 65535:
-        raise ScanFileError(f"port number out of range: {portid}")
+        raise ScanFileError("file_port_range", port=portid)
 
     st = p.find("state")
     state = clean(st.get("state") if st is not None else "", 30).lower()

@@ -21,6 +21,7 @@ class FileResult:
     name: str
     analysis: Optional[Analysis] = None
     error: Optional[str] = None
+    problem: Optional[ScanFileError] = None  # the error with its Romanian text, for the CLI and the UI
 
     @property
     def score_text(self) -> str:
@@ -31,7 +32,7 @@ def analyze_file(path: Path) -> FileResult:
     try:
         return FileResult(path.name, analysis=analyze(load_scan(path)))
     except ScanFileError as exc:
-        return FileResult(path.name, error=str(exc))
+        return FileResult(path.name, error=str(exc), problem=exc)
     except Exception as exc:  # never crash on one bad file - continue with the others
         return FileResult(path.name, error=f"unexpected error: {type(exc).__name__}: {exc}")
 

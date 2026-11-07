@@ -46,7 +46,7 @@ A test name below like `test_lab.LabBeforeAfterTest.test_after` lives in `netche
 | **NFR-06** grounded AI | ✅ | `test_qa.test_answer_never_invents_ports`, `test_explain.test_real_findings_are_filled_from_the_scan_only` (no LLM is used; all text comes from the scan) | `ask` shows "based on: ip:port" |
 | **NFR-07** performance | ✅ | offline: the whole Validation Set in < 1 s; live: **a /24 in 153.9 s** on our hotspot ([lab-log.md](lab-log.md)) | `time python3 -m netcheck export …` |
 | **NFR-08** accessibility | ❌ with the UI (Alexandru) | — | — |
-| **NFR-09** RO + EN, simple words | 🟡 | explanations, Q&A, recheck in both languages; CLI error and refusal messages are English only | `--lang ro` |
+| **NFR-09** RO + EN, simple words | ✅ | explanations, Q&A, recheck, and every refusal / warning / error (`test_messages`: each message in both languages, guardrail refusals checked in Romanian) | `scan 8.8.8.8 --confirm --lang ro` → `REFUZAT: …` |
 | **NFR-10** one-command setup, fixtures | ✅ | `netcheck/README.md` (`pip install -e .`), `tests/fixtures/validation/`, `tests/fixtures/lab/`, `tools/lab/fake_services.py` | fresh clone + `validate` |
 
 ## Hotspot lab (brief "Minimum lab")
@@ -77,7 +77,6 @@ A test name below like `test_lab.LabBeforeAfterTest.test_after` lives in `netche
 | Open item | Owner |
 |---|---|
 | FR-11 UI, NFR-08 accessibility, live check 2, UI for alerts / delete / broken file | Alexandru (U1–U4) |
-| NFR-09: CLI refusal and error messages in Romanian | Vlad (A11) |
 | Mutation fuzzer (accuracy confidence) | Vlad (A12) |
 | venue subnet / `final` release | Vlad (A8 / A9) |
 | "Most dangerous" tie-break, text proofreading, references, non-technical test | Daniil (D2, D3) |
