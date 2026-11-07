@@ -386,6 +386,13 @@ scan progress: scanner.run_scan(..., on_progress=cb) + report.progress_text(p, l
 ```
 Live scans stay in the CLI (guardrail + sudo); the UI shows their results.
 
+**Over HTTP, for a browser UI: `netcheck api`** (127.0.0.1:8765, stdlib only). The same five screens as
+`GET /api/home|device|finding|history|receipt` (+ `/api/files`, `/api/names` GET/POST/DELETE, `/api/health`).
+The OpenAPI 3 (Swagger) spec is served at `/api/openapi.json`, a readable list at `/api/docs`, and committed
+as [docs/api/openapi.json](docs/api/openapi.json). Load it in any Swagger viewer. `tests/test_server.py` calls
+every documented operation and checks each answer against the spec. Files are picked by id from `/api/files`
+(never a path); the Host header must be 127.0.0.1/localhost; writes need JSON from a localhost page.
+
 Lower-level functions, used by `netcheck.api`:
 ```text
 netcheck.export:   analyze_path(path, pattern) -> list[FileResult]   folder or one file, never raises

@@ -6,6 +6,7 @@
   netcheck analyze FILE                FR-03/05/06/07/08/09  offline analysis with RO/EN explanations and fixes
   netcheck plan FILE                   I1  best next fix: ordered fix plan with a score preview
   netcheck why FILE [IP]               I4  "why do we say this?": each finding traced to the scan
+  netcheck api [--port N] [--data DIR] FR-11  local JSON API for the UI; Swagger at /api/docs, spec at /api/openapi.json
   netcheck export FOLDER -o OUT        FR-15  findings.csv + scores.csv for a folder
   netcheck validate FOLDER             compare with expected_findings.csv / expected_scores.csv
   netcheck diff OLD.xml NEW.xml        FR-10/13  what changed between two scan files
@@ -455,6 +456,36 @@ def cmd_why(args) -> int:
     return EXIT_OK
 
 
+def cmd_api(args) -> int:
+    """Local JSON API for the UI (OpenAPI/Swagger at /api/openapi.json), or write the spec with --spec."""
+    from .server import OPENAPI, make_server
+    if args.spec:
+        text = json.dumps(OPENAPI, indent=2, ensure_ascii=False) + "\n"
+        if args.spec == "-":
+            sys.stdout.write(text)
+        else:
+            Path(args.spec).write_text(text, encoding="utf-8")
+            print(t("api_spec_written", args.lang, path=args.spec))
+        return EXIT_OK
+    here = Path(__file__).resolve().parent.parent / "tests" / "fixtures"
+    folders = [Path(d) for d in args.data] if args.data else [here / "validation", here / "lab"]
+    folders.append(netcheck_home() / "scans")
+    try:
+        server = make_server(folders, args.port)
+    except OSError as exc:
+        _err(t("api_port_busy", args.lang, port=args.port, reason=exc.strerror or exc), args.lang)
+        return EXIT_ERROR
+    port = server.server_address[1]
+    print(t("api_running", args.lang, url=f"http://127.0.0.1:{port}"), flush=True)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        server.server_close()
+    return EXIT_OK
+
+
 def cmd_report(args) -> int:
     """FR-14: one-page HTML report, printable to PDF."""
     try:
@@ -708,6 +739,14 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--code", help="only this finding code, e.g. HTTP_ADMIN_CLEARTEXT")
     p.add_argument("--json", action="store_true", help="machine-readable, for the UI")
     p.set_defaults(func=cmd_why)
+
+    p = sub.add_parser("api", parents=[lang], help="local JSON API for the UI, with an OpenAPI (Swagger) spec")
+    p.add_argument("--port", type=int, default=8765, help="port on 127.0.0.1 (default 8765; 0 = any free port)")
+    p.add_argument("--data", action="append", metavar="DIR",
+                   help="folder of scan files the UI may open (repeatable; default: the Validation Set and the lab "
+                        "fixtures). $NETCHECK_HOME/scans is always added")
+    p.add_argument("--spec", metavar="FILE", help="only write the OpenAPI spec to FILE ('-' = stdout) and exit")
+    p.set_defaults(func=cmd_api)
 
     p = sub.add_parser("report", parents=[lang], help="one-page HTML report, printable to PDF (FR-14)")
     p.add_argument("file", help="the scan file to report on")

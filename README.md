@@ -29,6 +29,9 @@ python3 -m netcheck history clear --yes        # delete my history
 ```
 All commands: [netcheck/README.md](netcheck/README.md).
 
+**JSON API for the UI** (local only): `python3 -m netcheck api`, then open http://127.0.0.1:8765/api/docs.
+Its OpenAPI (Swagger) spec: [docs/api/openapi.json](docs/api/openapi.json).
+
 **Scanning only on our own hotspot.** The live scan refuses, before nmap starts:
 - public IPs;
 - any network the laptop is not on;
