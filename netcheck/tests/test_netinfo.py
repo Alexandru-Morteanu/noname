@@ -98,6 +98,14 @@ class BuildCommandTest(unittest.TestCase):
         self.assertEqual(cmd[cmd.index("-e") + 1], "wlp62s0")
         self.assertEqual(cmd[-1], "172.20.10.0/28")
 
+    def test_scanner_laptop_is_excluded(self):
+        own = ipaddress.ip_address("172.20.10.3")
+        cmd = build_command("nmap", net("172.20.10.0/28"), "22", 100, "wlp62s0", own)
+        self.assertEqual(cmd[cmd.index("--exclude") + 1], "172.20.10.3")
+        self.assertLess(cmd.index("--exclude"), cmd.index("172.20.10.0/28"))
+        # a target that does not contain our own address needs no --exclude
+        self.assertNotIn("--exclude", build_command("nmap", net("172.20.10.8/29"), "22", 100, None, own))
+
     def test_bad_interface_name_refused(self):
         for bad in ("-oX", "wlan0 --script=vuln", "eth0;id"):
             with self.assertRaises(ScanError, msg=bad):

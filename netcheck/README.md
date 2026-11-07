@@ -31,6 +31,7 @@ run once per clone, from the repository root: `git config core.hooksPath tools/g
 | `netcheck history add FILE...` | FR-10, FR-13 | Stores scans locally and shows what changed since the previous scan of that network |
 | `netcheck history list` / `history diff [A B]` | FR-10 | All stored scans with the score trend / compare two of them (default: last two) |
 | `netcheck history clear --yes` | NFR-02 | Delete my history: all records and saved live scans |
+| `netcheck sanitize RAW.xml CLEAN.xml` | NFR-02, NFR-10 | Copy of a lab scan with MACs (only the manufacturer part kept) and hostnames (device-1, …) masked; checks the findings and score are unchanged; never overwrites |
 
 `--lang ro` (or `NETCHECK_LANG=ro`) switches explanations, fixes and labels to Romanian. `analyze --json`
 contains both languages, ready for the UI.
@@ -70,7 +71,7 @@ A live scan target must pass **all** of these, otherwise the tool prints `REFUSE
 5. At most a /24 (256 addresses).
 6. `--confirm` is required to actually scan. Rate is capped at 100 packets/s.
 
-Only the `nmap` process runs with `sudo` (NFR-04). Scan files are written with owner-only
+The scanner laptop itself is left out with `--exclude <own IP>` (nmap reports no MAC for it, so it would look like an unknown device). Only the `nmap` process runs with `sudo` (NFR-04). Scan files are written with owner-only
 permissions to `~/.netcheck/scans/` (override: `--out` or `NETCHECK_HOME`). Every live scan is
 added to the history automatically and prints alerts for new devices and newly opened ports.
 

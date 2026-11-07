@@ -7,6 +7,7 @@
   netcheck validate FOLDER             compare with expected_findings.csv / expected_scores.csv
   netcheck diff OLD.xml NEW.xml        FR-10/13  what changed between two scan files
   netcheck history add|list|diff|clear FR-10/13  local scan history, NFR-02 delete-my-history
+  netcheck sanitize IN OUT             NFR-02/10  copy a scan with MACs and hostnames masked (lab fixtures)
 """
 
 from __future__ import annotations
@@ -26,6 +27,7 @@ from .netinfo import NetDetectError, detect_network, lab_networks
 from .nmap_xml import ScanFileError, load_scan
 from .report import analysis_to_dict, paint, render_analysis, render_diff, render_history
 from .rules import analyze
+from .sanitize import SanitizeError, sanitize_file
 from .scanner import MAX_RATE, ScanError, build_command, display_command, find_nmap, run_scan, top_tcp_ports
 from .scope import ScopeError, build_allowlist, check_target
 
@@ -123,7 +125,8 @@ def cmd_scan(args) -> int:
         nmap = find_nmap()
         # pin nmap to the hotspot interface (nmap uses its own device names on Windows)
         iface = info.interface if info and target.subnet_of(info.network) and os.name == "posix" else None
-        cmd = build_command(nmap, target, top_tcp_ports(nmap), args.rate, iface)
+        own = info.address if info else None  # never scan the scanner laptop itself
+        cmd = build_command(nmap, target, top_tcp_ports(nmap), args.rate, iface, own)
     except ScanError as exc:
         _err(str(exc))
         return EXIT_ERROR
@@ -219,6 +222,17 @@ def cmd_validate(args) -> int:
     print(paint("PASS - matches the answer key exactly", "good", color) if rep.ok
           else paint("FAIL - does not match the answer key", "high", color))
     return EXIT_OK if rep.ok else EXIT_ERROR
+
+
+def cmd_sanitize(args) -> int:
+    try:
+        macs, hosts = sanitize_file(args.input, args.output)
+    except SanitizeError as exc:
+        _err(str(exc))
+        return EXIT_ERROR
+    print(f"Wrote {args.output}: {macs} MAC address(es) masked, {hosts} hostname(s) replaced; "
+          "findings and score checked unchanged. Safe to commit as a fixture.")
+    return EXIT_OK
 
 
 def cmd_diff(args) -> int:
@@ -346,6 +360,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--scores", help="expected scores CSV (default: FOLDER/expected_scores.csv)")
     p.add_argument("--pattern", default="*.xml")
     p.set_defaults(func=cmd_validate)
+
+    p = sub.add_parser("sanitize", help="copy a scan file with MACs and hostnames masked, to commit as a fixture")
+    p.add_argument("input", help="raw scan file (stays untouched)")
+    p.add_argument("output", help="new file to write (never overwritten)")
+    p.set_defaults(func=cmd_sanitize)
 
     p = sub.add_parser("diff", parents=[lang], help="what changed between two scan files (FR-10/13)")
     p.add_argument("old")

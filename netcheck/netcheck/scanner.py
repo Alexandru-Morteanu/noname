@@ -109,7 +109,8 @@ def top_tcp_ports(nmap: str) -> str:
 
 
 def build_command(nmap: str, target: ipaddress.IPv4Network, tcp_ports: str, rate: int,
-                  interface: Optional[str] = None) -> List[str]:
+                  interface: Optional[str] = None,
+                  exclude: Optional[ipaddress.IPv4Address] = None) -> List[str]:
     if not _PORT_LIST.match(tcp_ports):
         raise ScanError("invalid TCP port list")
     rate = max(1, min(int(rate), MAX_RATE))
@@ -123,6 +124,9 @@ def build_command(nmap: str, target: ipaddress.IPv4Network, tcp_ports: str, rate
         if not _IFACE_NAME.match(interface):
             raise ScanError("invalid interface name")
         cmd += ["-e", interface]  # send only through the hotspot interface
+    if exclude is not None and exclude in target:
+        # the scanner itself: nmap reports no MAC for it, so it would show up as UNKNOWN_DEVICE
+        cmd += ["--exclude", str(ipaddress.IPv4Address(exclude))]
     cmd += ["-oX", "-", str(target)]
     if os.name == "posix" and os.geteuid() != 0:
         cmd = ["sudo", "--"] + cmd
