@@ -20,7 +20,7 @@ python3 -m unittest discover -s tests -t .               # all tests (also run b
 | Owner | Owns | Next up |
 |---|---|---|
 | **Alexandru** (macOS) | **the whole UI** (`web/`, FR-11, accessibility), and the UI half of every idea | U1 `netcheck serve` + Home → U2 pages → U3 Standard results + History → U4 accessibility → U5 ideas |
-| **Vlad** (Linux, scanner + demo laptop) | scan, guardrail, history, `recheck`, `sanitize`, quality tools, hour-20 run, release | I2 / I4 / I7 backends → A8 venue subnet → A9 release → A13 hour-20 run |
+| **Vlad** (Linux, scanner + demo laptop) | scan, guardrail, history, `recheck`, `sanitize`, quality tools, hour-20 run, release | I4 / I7 backends → A8 venue subnet → A9 release → A13 hour-20 run |
 | **Daniil** (Windows) | explanations and texts, `ask`, `report`, ranking, technical summary, backup laptop | D1 lab check → D2 ranking → D3 texts + I8 comparisons → I1/I3/I5 backends → D5 summary |
 
 **Innovation ideas** (fix plan with score preview, fix wizard + proof receipt, "Why do we say this?", helper card with QR, "something new", device names): each has **one backend owner (Vlad or Daniil)**, and Alexandru builds the UI on top. See [PLAN.md §0.6](PLAN.md).

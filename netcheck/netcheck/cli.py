@@ -8,7 +8,7 @@
   netcheck export FOLDER -o OUT        FR-15  findings.csv + scores.csv for a folder
   netcheck validate FOLDER             compare with expected_findings.csv / expected_scores.csv
   netcheck diff OLD.xml NEW.xml        FR-10/13  what changed between two scan files
-  netcheck history add|list|diff|clear FR-10/13  local scan history, NFR-02 delete-my-history
+  netcheck history add|list|diff|receipt|clear  local scan history (FR-10/13), proof receipt (I2), delete-my-history (NFR-02)
   netcheck sanitize IN OUT             NFR-02/10  copy a scan with MACs and hostnames masked (lab fixtures)
 """
 
@@ -23,7 +23,8 @@ from pathlib import Path
 from . import __version__
 from .export import analyze_folder, analyze_path, validate, write_csvs
 from .history import (HistoryError, add_recheck, add_record, clear_history, diff, file_sha256, find_record,
-                      last_scan_with, latest_network, load_all, netcheck_home, previous_of, recheck_record, snapshot)
+                      last_scan_with, latest_network, load_all, load_rechecks, netcheck_home, previous_of, proof_receipt,
+                      recheck_record, snapshot, verify_receipt)
 from .explain.i18n import LANGS, default_lang, t
 from .core.errors import LocalizedError
 from .core.textutil import clean
@@ -31,7 +32,7 @@ from .discovery.netinfo import HOTSPOT_PREFIX, NetDetectError, detect_network, l
 from .parse.nmap_xml import ScanFileError, load_scan
 from .parse.inventory import collect as inventory_collect
 from .qa import answer as qa_answer, answer_to_dict as qa_answer_to_dict
-from .report import analysis_to_dict, fix_plan, paint, render_analysis, render_diff, render_fix_plan, render_history, render_recheck
+from .report import analysis_to_dict, fix_plan, paint, render_analysis, render_diff, render_fix_plan, render_history, render_receipt, render_recheck
 from .report.html_report import render_report
 from .analysis.rules import analyze
 from .parse.sanitize import SanitizeError, sanitize_file
@@ -467,6 +468,31 @@ def cmd_history_diff(args) -> int:
     return EXIT_OK
 
 
+def cmd_history_receipt(args) -> int:
+    """I2-b: the proof receipt of a recheck (default: the latest), checked against the saved scans."""
+    rechecks = load_rechecks()
+    if args.ref:
+        rechecks = [r for r in rechecks if r["id"].startswith(args.ref) or r["id"].startswith("recheck-" + args.ref)]
+        if len(rechecks) != 1:
+            _err(t("receipt_unknown", args.lang, ref=args.ref), args.lang)
+            return EXIT_ERROR
+    elif not rechecks:
+        _err(t("receipt_none", args.lang), args.lang)
+        return EXIT_ERROR
+    rec = rechecks[-1]
+    try:
+        receipt = proof_receipt(find_record(rec["of"], rec["network"]), rec)
+    except HistoryError as exc:
+        _err(_msg(exc, args.lang), args.lang)
+        return EXIT_ERROR
+    check = verify_receipt(receipt)
+    if args.json:
+        print(json.dumps({"receipt": receipt, "check": check}, indent=2, ensure_ascii=False))
+    else:
+        print(render_receipt(receipt, args.lang, check))
+    return EXIT_OK
+
+
 def cmd_history_clear(args) -> int:
     count = len(load_all())
     print(t("clear_intro", args.lang, count=count, home=netcheck_home()))
@@ -593,6 +619,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--network")
     p.add_argument("--json", action="store_true")
     p.set_defaults(func=cmd_history_diff)
+
+    p = hsub.add_parser("receipt", parents=[lang], help="proof receipt of a recheck: times, what closed, SHA-256 of both scans")
+    p.add_argument("ref", nargs="?", help="recheck id or id prefix (default: the latest recheck)")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(func=cmd_history_receipt)
 
     p = hsub.add_parser("clear", parents=[lang], help="delete my history (all records and saved live scans)")
     p.add_argument("--yes", action="store_true", help="do not ask for confirmation")

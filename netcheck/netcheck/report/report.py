@@ -454,6 +454,43 @@ def render_history(records: List[dict], lang: str = "en", color: Optional[bool] 
     return "\n".join(out).rstrip()
 
 
+def render_receipt(receipt: dict, lang: str = "en", check: Optional[dict] = None,
+                   color: Optional[bool] = None) -> str:
+    """I2-b: the proof receipt as text. `check` is the result of history.verify_receipt, if any."""
+    c = (lambda text, style: paint(text, style, color))
+    verdict = receipt["verdict"]
+    style = {"fixed": "good", "clean": "good", "partly_fixed": "medium"}.get(verdict, "high")
+    out = [c(t("receipt", lang, ip=receipt["ip"]), "bold"), "  " + c(t(f"receipt_verdict_{verdict}", lang), style), ""]
+    for side in ("before", "after"):
+        info = receipt[side]
+        line = f"  {t(f'receipt_{side}', lang) + ':':<9} {_when(info['scanned_at'])}  {info['file']}"
+        out.append(line)
+        status = (check or {}).get(side)
+        mark = {"match": c("✔ " + t("receipt_file_match", lang), "good"),
+                "changed": c("✖ " + t("receipt_file_changed", lang), "high"),
+                "missing": c(t("receipt_file_missing", lang), "dim")}.get(status, "")
+        out.append(f"            SHA-256 {info['sha256']}" + (f"  {mark}" if mark else ""))
+    out.append("")
+    sections = (
+        ("✔", "receipt_closed", receipt["closed"], "good"),
+        ("✖", "recheck_still_open", receipt["still_open"], "high"),
+        ("⚠", "recheck_new", receipt["new_findings"], "high"),
+    )
+    for mark, key, items, sec_style in sections:
+        out.append(c(f"  {mark} {t(key, lang)} ({len(items)})", sec_style if items else "dim"))
+        for f in items:
+            where = f"{f['ip']}:{f['port']}" if f["port"] is not None else f["ip"]
+            out.append(f"      {where:<20} {f['code']:<22} {_finding_title(f['code'], lang)}")
+    if receipt["unconfirmed"]:
+        out.append("  " + c(t("recheck_unreachable", lang), "medium"))
+    out.append("")
+    out.append("  " + t("receipt_score", lang, before=receipt["score_before"], after=receipt["score_after_estimate"]))
+    out.append(c(f"  {t('receipt_fingerprint', lang)}: {receipt['fingerprint']}", "dim"))
+    if check is not None and not check["fingerprint_ok"]:
+        out.append("  " + c(t("receipt_edited", lang), "high"))
+    return "\n".join(out)
+
+
 def render_recheck(rec: dict, lang: str = "en", color: Optional[bool] = None) -> str:
     """The proof for "I fixed it": one device scanned again, compared with the last full scan."""
     c = (lambda text, style: paint(text, style, color))
