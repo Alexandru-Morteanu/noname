@@ -2,6 +2,7 @@
 
   netcheck detect                      FR-01  interface, subnet, gateway
   netcheck scan [TARGET] --confirm     FR-02/03/04  guarded live scan (nmap), saved to history + alerts
+  netcheck recheck IP --confirm        one device again after a fix: resolved / still open (device-only)
   netcheck analyze FILE                FR-03/05/06/07/08/09  offline analysis with RO/EN explanations and fixes
   netcheck export FOLDER -o OUT        FR-15  findings.csv + scores.csv for a folder
   netcheck validate FOLDER             compare with expected_findings.csv / expected_scores.csv
@@ -20,12 +21,12 @@ from pathlib import Path
 
 from . import __version__
 from .export import analyze_folder, analyze_path, validate, write_csvs
-from .history import (HistoryError, add_record, clear_history, diff, file_sha256, find_record, latest_network,
-                      load_all, netcheck_home, previous_of, snapshot)
+from .history import (HistoryError, add_recheck, add_record, clear_history, diff, file_sha256, find_record,
+                      last_scan_with, latest_network, load_all, netcheck_home, previous_of, recheck_record, snapshot)
 from .explain.i18n import LANGS, default_lang, t
 from .discovery.netinfo import NetDetectError, detect_network, lab_networks
 from .parse.nmap_xml import ScanFileError, load_scan
-from .report import analysis_to_dict, paint, render_analysis, render_diff, render_history
+from .report import analysis_to_dict, paint, render_analysis, render_diff, render_history, render_recheck
 from .analysis.rules import analyze
 from .parse.sanitize import SanitizeError, sanitize_file
 from .scan.scanner import MAX_RATE, ScanError, build_command, display_command, find_nmap, run_scan, top_tcp_ports
@@ -85,66 +86,100 @@ def cmd_detect(args) -> int:
     return EXIT_OK
 
 
-def cmd_scan(args) -> int:
-    # 1. one network only, allowlist and target - checked before anything else
+class _Stop(Exception):
+    """A refusal or error that was already printed; carries the exit code."""
+
+    def __init__(self, code: int):
+        super().__init__(code)
+        self.code = code
+
+
+def _refuse(msg: str) -> _Stop:
+    print(paint("REFUSED: ", "high", sys.stdout.isatty()) + msg)
+    return _Stop(EXIT_REFUSED)
+
+
+def _guarded_target(target_text, allow, interface):
+    """FR-02, shared by scan and recheck: one network only, allowlist, target in scope.
+
+    Returns (netinfo or None, target network). Prints and raises _Stop before any process starts.
+    """
     detected = info = None
     lab = ()
     try:
-        info = detect_network(args.interface)
+        info = detect_network(interface)
         detected, lab = info.network, info.lab_networks
     except NetDetectError as exc:
-        if args.interface:
-            print(paint("REFUSED: ", "high", sys.stdout.isatty()) + str(exc))
-            return EXIT_REFUSED
+        if interface:
+            raise _refuse(str(exc))
         lab = lab_networks()  # setup D: no real network, only the local Docker lab
         if not lab:
             _err(f"cannot detect your network ({exc}) - connect to the team hotspot")
-            return EXIT_REFUSED
+            raise _Stop(EXIT_REFUSED)
 
-    if info is not None and info.other_networks and not args.interface:
-        print(paint("REFUSED: ", "high", sys.stdout.isatty())
-              + f"this laptop is also connected to {', '.join(info.other_networks)}. "
-              "The scanner must be on the team hotspot only: disconnect the other network(s), "
-              f"or name the hotspot interface with --interface (detected default: {info.interface}).")
-        return EXIT_REFUSED
+    if info is not None and info.other_networks and not interface:
+        raise _refuse(f"this laptop is also connected to {', '.join(info.other_networks)}. "
+                      "The scanner must be on the team hotspot only: disconnect the other network(s), "
+                      f"or name the hotspot interface with --interface (detected default: {info.interface}).")
 
     try:
-        allowlist = build_allowlist(args.allow or (), detected, lab)
-        target_text = args.target or (str(detected) if detected else "")
+        allowlist = build_allowlist(allow or (), detected, lab)
+        target_text = target_text or (str(detected) if detected else "")
         if not target_text:
             raise ScopeError("no target given and no network detected")
         target = check_target(target_text, allowlist)
     except ScopeError as exc:
-        print(paint("REFUSED: ", "high", sys.stdout.isatty()) + str(exc))
-        return EXIT_REFUSED
-
+        raise _refuse(str(exc))
     print(f"In scope: {target} (allowlist: {', '.join(str(a) for a in allowlist)})", flush=True)
+    return info, target
+
+
+def _nmap_command(info, target, rate):
+    """The nmap argument list (raises ScanError)."""
+    nmap = find_nmap()
+    # pin nmap to the hotspot interface (nmap uses its own device names on Windows)
+    iface = info.interface if info and target.subnet_of(info.network) and os.name == "posix" else None
+    own = info.address if info else None  # never scan the scanner laptop itself
+    return build_command(nmap, target, top_tcp_ports(nmap), rate, iface, own)
+
+
+def _run_live(cmd, target, rate, out=None):
+    """Run nmap (only nmap gets root) and return (path, analysis, sha256); raises ScanError/ScanFileError."""
+    out_dir = Path(out) if out else netcheck_home() / "scans"
+    print(f"Scanning {target} at <= {min(rate, MAX_RATE)} packets/s. This can take a few minutes...")
+    if cmd[0] == "sudo":
+        print("nmap needs administrator rights for this scan - you may be asked for your password.", flush=True)
+    path = run_scan(cmd, out_dir)
+    analysis, sha = _load_analysis(path)
+    return path, analysis, sha
+
+
+def _dry_run(cmd) -> int:
+    print("Dry run - nothing was scanned. Command that would run:")
+    print("  " + display_command(cmd))
+    print("Add --confirm to start the live scan (only on a network you own!).")
+    return EXIT_OK
+
+
+def cmd_scan(args) -> int:
+    # 1. one network only, allowlist and target - checked before anything else
+    try:
+        info, target = _guarded_target(args.target, args.allow, args.interface)
+    except _Stop as stop:
+        return stop.code
 
     # 2. nmap command
     try:
-        nmap = find_nmap()
-        # pin nmap to the hotspot interface (nmap uses its own device names on Windows)
-        iface = info.interface if info and target.subnet_of(info.network) and os.name == "posix" else None
-        own = info.address if info else None  # never scan the scanner laptop itself
-        cmd = build_command(nmap, target, top_tcp_ports(nmap), args.rate, iface, own)
+        cmd = _nmap_command(info, target, args.rate)
     except ScanError as exc:
         _err(str(exc))
         return EXIT_ERROR
-
     if not args.confirm:
-        print("Dry run - nothing was scanned. Command that would run:")
-        print("  " + display_command(cmd))
-        print("Add --confirm to start the live scan (only on a network you own!).")
-        return EXIT_OK
+        return _dry_run(cmd)
 
     # 3. live scan - only nmap runs privileged
-    out_dir = Path(args.out) if args.out else netcheck_home() / "scans"
-    print(f"Scanning {target} at <= {min(args.rate, MAX_RATE)} packets/s. This can take a few minutes...")
-    if cmd[0] == "sudo":
-        print("nmap needs administrator rights for this scan - you may be asked for your password.", flush=True)
     try:
-        path = run_scan(cmd, out_dir)
-        analysis, sha = _load_analysis(path)
+        path, analysis, sha = _run_live(cmd, target, args.rate, args.out)
     except (ScanError, ScanFileError) as exc:
         _err(str(exc))
         return EXIT_ERROR
@@ -153,6 +188,49 @@ def cmd_scan(args) -> int:
     print(render_analysis(analysis, gateway=gateway, lang=args.lang))
     print()
     _store_and_compare(analysis, sha, args.lang, network=str(target), gateway=gateway)
+    return EXIT_OK
+
+
+def cmd_recheck(args) -> int:
+    """Scan ONE device again after a fix and compare it with that device in the last full scan.
+
+    Stored apart from the network history (device-only), so the network score, trend and
+    alerts never change because of a recheck.
+    """
+    try:
+        info, target = _guarded_target(args.ip, args.allow, args.interface)
+        if target.num_addresses != 1:
+            raise _refuse(f"{target} is a range - recheck takes one device (an IP address)")
+        ip = str(target.network_address)
+        if info is not None and ip == str(info.address):
+            raise _refuse(f"{ip} is this computer - recheck a device on the network")
+    except _Stop as stop:
+        return stop.code
+
+    base = last_scan_with(ip, args.network)
+    if base is None:
+        _err(t("recheck_no_base", args.lang, ip=ip))
+        return EXIT_ERROR
+
+    try:
+        cmd = _nmap_command(info, target, args.rate)
+    except ScanError as exc:
+        _err(str(exc))
+        return EXIT_ERROR
+    if not args.confirm:
+        return _dry_run(cmd)
+
+    try:
+        path, analysis, sha = _run_live(cmd, target, args.rate, args.out)
+    except (ScanError, ScanFileError) as exc:
+        _err(str(exc))
+        return EXIT_ERROR
+    rec = add_recheck(recheck_record(analysis, sha, ip, base))
+    if args.json:
+        print(json.dumps(rec, indent=2, ensure_ascii=False))
+    else:
+        print(f"Saved scan: {path}\n")
+        print(render_recheck(rec, args.lang))
     return EXIT_OK
 
 
@@ -340,6 +418,18 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--rate", type=int, default=MAX_RATE, help=f"max packets/second (capped at {MAX_RATE})")
     p.add_argument("--out", help="folder for scan XML files (default: $NETCHECK_HOME/scans)")
     p.set_defaults(func=cmd_scan)
+
+    p = sub.add_parser("recheck", parents=[lang],
+                       help="scan ONE device again after a fix and show what is resolved (device-only, network history unchanged)")
+    p.add_argument("ip", help="IPv4 address of the device (must be in the last full scan)")
+    p.add_argument("--allow", action="append", metavar="CIDR", help="same as for scan")
+    p.add_argument("--interface", metavar="IF", help="same as for scan")
+    p.add_argument("--network", help="history group to compare with (default: the latest scan that saw this device)")
+    p.add_argument("--confirm", action="store_true", help="really run the live scan (otherwise dry run)")
+    p.add_argument("--rate", type=int, default=MAX_RATE, help=f"max packets/second (capped at {MAX_RATE})")
+    p.add_argument("--out", help="folder for scan XML files (default: $NETCHECK_HOME/scans)")
+    p.add_argument("--json", action="store_true", help="machine-readable result for the UI")
+    p.set_defaults(func=cmd_recheck)
 
     p = sub.add_parser("analyze", parents=[lang], help="analyse one nmap XML file offline (FR-05..09)")
     p.add_argument("file")

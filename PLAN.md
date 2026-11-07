@@ -71,7 +71,7 @@ Rule for everything below: **nobody verifies their own work alone.** Every PR is
 | A2 | Install gitleaks on the demo laptop; `gitleaks detect` on the repo | clean result, command in the cheat sheet | C runs it once |
 | A3 | (`netcheck sanitize` is built, with tests.) Before/after pair: `lab_before.xml` → stop Redis, fake telnet, fake FTP → `lab_after.xml`; `netcheck sanitize`; commit both into `tests/fixtures/lab/` | `netcheck diff` shows exactly those findings resolved and the expected score rise | B recomputes the expected score by hand first; C greps the committed files for full MAC addresses |
 | A4 | (`--exclude <own IP>` is built, with tests.) Time the real scan (`-v --stats-every 10s`), then tune: `--host-timeout` ≈ 300 s (never shorter than the slowest host measured) and `-T4` if it helps | a /24 hotspot scan < 5 min (NFR-07), no host silently dropped | B compares the dry-run command flag by flag with the standard files' `args` |
-| A5 | `netcheck recheck <ip> --confirm` (innovation, CLI side): scans one device as a `/32` through the same guardrail, compares it with **that device** in the last full scan, prints "Resolved ✓" / "still open"; stored as a **device-only record** that never changes the network score, trend or alerts | unit test: a recheck never makes other devices look removed | B reviews the PR |
+| A5 | (Built, with tests.) `netcheck recheck <ip> --confirm` (innovation, CLI side): scans one device as a `/32` through the same guardrail, compares it with **that device** in the last full scan, prints "Resolved ✓" / "still open"; stored as a **device-only record** that never changes the network score, trend or alerts | unit test: a recheck never makes other devices look removed | B reviews the PR |
 | A6 | History hygiene: one `NETCHECK_HOME` per dataset (lab demo, Validation Set, Test Set), before/after pairs chosen explicitly (`history diff A B`, `--network <name>`); `export` never writes history (already true) | documented in the README and the cheat sheet | C follows it on Windows |
 | A7 | Demo cheat sheet `docs/demo-cheatsheet.md` for the 7 live checks | every command copy-pasteable | C runs every command word for word |
 | A8 | Venue subnet for the guardrail demo, read from a phone's Wi-Fi details (the scanner never joins the venue Wi-Fi) | written in the cheat sheet | — |
@@ -322,7 +322,7 @@ tools/git-hooks/pre-commit     gitleaks on staged changes
 | `netcheck validate FOLDER` | Compare with `expected_findings.csv` / `expected_scores.csv` | user |
 | `netcheck diff OLD.xml NEW.xml` | What changed between two files (nothing stored) | user |
 | `netcheck history add\|list\|diff\|clear` | FR-10/13, NFR-02: local history, diff, alerts, delete my history | user |
-| *planned:* `netcheck recheck IP --confirm` | A5: one device, device-only history record | nmap child under `sudo` |
+| `netcheck recheck IP [--network N] [--json] --confirm` | A5 (built): one device, device-only record in `$NETCHECK_HOME/rechecks` | nmap child under `sudo` |
 | *planned:* `netcheck inventory FOLDER` | B1: services, states, versions, titles | user |
 | *planned:* `netcheck sanitize IN OUT` | A3: mask MACs and hostnames in a copy | user |
 | *planned:* `netcheck serve` | C1: the UI on `127.0.0.1` | user |
