@@ -70,6 +70,58 @@ class CatalogTextTest(unittest.TestCase):
         self.assertIn("Router Login", ex.text)
 
 
+class ReferenceAccuracyTest(unittest.TestCase):
+    """D3: the OWASP IoT 2018 and CIS v8.1 names we cite must be the official ones.
+
+    Verified against owasp.org (IoT Top 10 2018) and csf.tools (CIS v8.1).
+    These guard against silently drifting back to wrong titles (e.g. OWASP I7 is
+    "Insecure Data Transfer and Storage", not "Insecure Data Transfer"; CIS 7 is
+    "Continuous Vulnerability Management").
+    """
+
+    # OWASP IoT Top 10 2018 - exact official names
+    OWASP_2018 = {
+        "I2": "Insecure Network Services",
+        "I3": "Insecure Ecosystem Interfaces",
+        "I5": "Use of Insecure or Outdated Components",
+        "I6": "Insufficient Privacy Protection",
+        "I7": "Insecure Data Transfer and Storage",
+        "I8": "Lack of Device Management",
+        "I9": "Insecure Default Settings",
+    }
+
+    def test_owasp_references_use_official_2018_names(self):
+        for code, refs in REFS.items():
+            for ref in refs:
+                if ref.startswith("OWASP IoT "):
+                    tag = ref[len("OWASP IoT "):]  # e.g. "I7 Insecure Data Transfer and Storage"
+                    num, name = tag.split(" ", 1)
+                    self.assertIn(num, self.OWASP_2018, f"{code}: unknown OWASP item {num}")
+                    self.assertEqual(name, self.OWASP_2018[num],
+                                     f"{code}: OWASP {num} name is not the official 2018 title")
+
+    def test_no_legacy_owasp_2014_wording(self):
+        # the 2014 list had "Insecure Network Services" as I3 and different I-names;
+        # a bare "Insecure Data Transfer" (no "and Storage") is the giveaway of a stale ref
+        for code, refs in REFS.items():
+            for ref in refs:
+                self.assertNotRegex(ref, r"Insecure Data Transfer$", f"{code}: stale OWASP I7 wording")
+
+    def test_cis_control_level_names_are_current(self):
+        joined = " | ".join(r for refs in REFS.values() for r in refs)
+        # control-level names we cite must match CIS v8.1 exactly
+        if "Access Control" in joined:
+            self.assertIn("Access Control Management", joined)
+        if "Vulnerability Management" in joined:
+            self.assertIn("Continuous Vulnerability Management", joined)
+        if "Network Infrastructure" in joined:
+            self.assertIn("Network Infrastructure Management", joined)
+        # and the old bare forms must be gone
+        self.assertNotRegex(joined, r"CIS 6 Access Control(?!\sManagement)")
+        self.assertNotRegex(joined, r"CIS 7 Vulnerability Management")
+        self.assertNotRegex(joined, r"CIS 12 Network Infrastructure(?!\sManagement)")
+
+
 class FirstFixTest(unittest.TestCase):
     def test_first_fix_is_on_the_most_dangerous_device(self):
         for analysis in all_analyses():
