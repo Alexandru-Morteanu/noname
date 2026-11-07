@@ -33,6 +33,9 @@ run once per clone, from the repository root: `git config core.hooksPath tools/g
 | `netcheck history list` / `history diff [A B]` | FR-10 | All stored scans with the score trend / compare two of them (default: last two) |
 | `netcheck history clear --yes` | NFR-02 | Delete my history: all records and saved live scans |
 | `netcheck sanitize RAW.xml CLEAN.xml` | NFR-02, NFR-10 | Copy of a lab scan with MACs (only the manufacturer part kept) and hostnames (device-1, …) masked; checks the findings and score are unchanged; never overwrites |
+| `netcheck ask "QUESTION" FILE [--lang ro] [--json]` | FR-12 | Grounded Q&A over one scan: answers from the scan only (most dangerous device, first fix, score, a device or port, the findings) and says plainly when the scan cannot answer. Deterministic, no LLM needed |
+| `netcheck report FILE [-o OUT.html] [--lang ro]` | FR-14 | One-page, self-contained HTML report (score, devices, findings, fixes) a user can open and Print → Save as PDF for their IT supplier |
+| `netcheck inventory FOLDER\|FILE` | dev aid | Lists every distinct service / state / product / version / page title across the scan files (used to spot new services before writing a rule) |
 
 `--lang ro` (or `NETCHECK_LANG=ro`) switches explanations, fixes and labels to Romanian. `analyze --json`
 contains both languages, ready for the UI.
@@ -136,14 +139,16 @@ netcheck/
   core/      models.py  textutil.py      shared data model + text helpers
   discovery/ netinfo.py                  stage 1: FR-01 interface/subnet/gateway
   scan/      scope.py  scanner.py        stage 2: FR-02 guardrail + nmap wrapper
-  parse/     nmap_xml.py  devices.py  sanitize.py   stage 3: safe parser, MAC masking / type guess, fixture sanitizer
+  parse/     nmap_xml.py  devices.py  sanitize.py  inventory.py   stage 3: safe parser, MAC masking / type guess, fixture sanitizer, dev inventory
   analysis/  rules.py                    stage 4: catalog rules + standard score
-  history/   store.py                    stage 5: history, before/after diff, alerts
+  history/   store.py                    stage 5: history, before/after diff, alerts, recheck
   explain/   explain.py  i18n.py         stage 6: RO/EN explanations + fixes
   export/    export.py                   stage 7: findings.csv / scores.csv + validation
-  report/    report.py                   shared terminal + JSON rendering (CLI and UI)
+  qa/        qa.py                        FR-12: grounded question-and-answer assistant
+  report/    report.py  html_report.py   shared terminal + JSON rendering; FR-14 one-page HTML report
   web/                                   stage 8: UI (not built yet)
 tests/fixtures/validation/   public Validation Set + answer key
 ```
 
-Not done yet: UI (FR-11), Q&A assistant (FR-12), HTML report (FR-14).
+Not done yet: UI (FR-11, owned by the UI stream). The Q&A assistant (FR-12) and HTML report (FR-14)
+are built here as CLI commands and plain functions the UI can call (`qa.answer`, `report.html_report.render_report`).

@@ -27,7 +27,10 @@ from .explain.i18n import LANGS, default_lang, t
 from .core.textutil import clean
 from .discovery.netinfo import HOTSPOT_PREFIX, NetDetectError, detect_network, lab_networks, wifi_ssid
 from .parse.nmap_xml import ScanFileError, load_scan
+from .parse.inventory import collect as inventory_collect
+from .qa import answer as qa_answer, answer_to_dict as qa_answer_to_dict
 from .report import analysis_to_dict, paint, render_analysis, render_diff, render_history, render_recheck
+from .report.html_report import render_report
 from .analysis.rules import analyze
 from .parse.sanitize import SanitizeError, sanitize_file
 from .scan.scanner import MAX_RATE, ScanError, build_command, display_command, find_nmap, run_scan, top_tcp_ports
@@ -324,6 +327,64 @@ def cmd_sanitize(args) -> int:
     return EXIT_OK
 
 
+def cmd_ask(args) -> int:
+    """FR-12: grounded Q&A over one scan file. Deterministic, scan-only answers."""
+    try:
+        analysis = analyze(load_scan(args.file))
+    except ScanFileError as exc:
+        _err(f"{Path(args.file).name}: cannot be analysed - {exc}")
+        return EXIT_ERROR
+    ans = qa_answer(analysis, args.question, lang=args.lang, gateway=args.gateway)
+    if args.json:
+        print(json.dumps(qa_answer_to_dict(ans), indent=2, ensure_ascii=False))
+        return EXIT_OK
+    color = sys.stdout.isatty()
+    print(ans.text)
+    if not ans.grounded:
+        print(paint("  (the scan does not contain evidence to answer this)", "dim", color))
+    elif ans.refs:
+        print(paint(f"  based on: {', '.join(ans.refs)}", "dim", color))
+    return EXIT_OK
+
+
+def cmd_report(args) -> int:
+    """FR-14: one-page HTML report, printable to PDF."""
+    try:
+        analysis = analyze(load_scan(args.file))
+    except ScanFileError as exc:
+        _err(f"{Path(args.file).name}: cannot be analysed - {exc}")
+        return EXIT_ERROR
+    html_text = render_report(analysis, gateway=args.gateway, lang=args.lang)
+    if args.out:
+        out = Path(args.out)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(html_text, encoding="utf-8")
+        print(f"Wrote {out} - open it in a browser and use Print > Save as PDF to share it.")
+    else:
+        sys.stdout.write(html_text)
+    return EXIT_OK
+
+
+def cmd_inventory(args) -> int:
+    """Developer aid: distinct services/states/versions/titles across a folder or file."""
+    target = Path(args.path)
+    if not target.exists():
+        _err(f"{target} does not exist")
+        return EXIT_ERROR
+    rows = inventory_collect(target)
+    if not rows:
+        print("No services found (no readable scan files).")
+        return EXIT_OK
+    header = ["proto", "state", "service", "product", "version", "tunnel", "title", "count"]
+    table = [header] + [[r.protocol, r.state, r.service, r.product, r.version, r.tunnel,
+                         (r.title[:40] if r.title else ""), str(r.count)] for r in rows]
+    widths = [max(len(row[i]) for row in table) for i in range(len(header))]
+    for i, row in enumerate(table):
+        line = "  ".join(c.ljust(widths[j]) for j, c in enumerate(row)).rstrip()
+        print(paint(line, "dim", sys.stdout.isatty()) if i == 0 else line)
+    return EXIT_OK
+
+
 def cmd_diff(args) -> int:
     """Compare two scan files directly (nothing is stored)."""
     snaps = []
@@ -466,6 +527,23 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("input", help="raw scan file (stays untouched)")
     p.add_argument("output", help="new file to write (never overwritten)")
     p.set_defaults(func=cmd_sanitize)
+
+    p = sub.add_parser("ask", parents=[lang], help="ask a plain-language question about one scan (FR-12)")
+    p.add_argument("question", help="e.g. \"which device is most dangerous?\" or \"what about 192.168.1.40?\"")
+    p.add_argument("file", help="the scan file to answer from")
+    p.add_argument("--gateway", help="gateway IP, improves the device-type guess")
+    p.add_argument("--json", action="store_true", help="machine-readable answer for the UI")
+    p.set_defaults(func=cmd_ask)
+
+    p = sub.add_parser("report", parents=[lang], help="one-page HTML report, printable to PDF (FR-14)")
+    p.add_argument("file", help="the scan file to report on")
+    p.add_argument("-o", "--out", help="output HTML file (default: stdout)")
+    p.add_argument("--gateway", help="gateway IP, improves the device-type guess")
+    p.set_defaults(func=cmd_report)
+
+    p = sub.add_parser("inventory", help="dev aid: list distinct services/versions/titles in a folder or file")
+    p.add_argument("path", help="folder of scan files, or one scan file")
+    p.set_defaults(func=cmd_inventory)
 
     p = sub.add_parser("diff", parents=[lang], help="what changed between two scan files (FR-10/13)")
     p.add_argument("old")
