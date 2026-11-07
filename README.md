@@ -15,21 +15,21 @@ python3 -m unittest discover -s tests -t .               # all tests (also run b
 - any Wi-Fi not named `RSH-…`;
 - any scan without `--confirm`.
 
-## Who does what (one owner per task, details and task IDs in [PLAN.md §0.5](PLAN.md))
+## Who does what (numbered tasks, one owner each: [PLAN.md §0.5](PLAN.md))
 
 | Owner | Owns | Next up |
 |---|---|---|
-| **Alexandru** (macOS) | **the whole UI** (`web/`, FR-11, accessibility), and the UI half of every idea | U1 `netcheck serve` + Home → U2 pages → U3 Standard results + History → U4 accessibility → U5 ideas |
-| **Vlad** (Linux, scanner + demo laptop) | scan, guardrail, history, `recheck`, `sanitize`, quality tools, hour-20 run, release | A8 venue subnet → A9 release → A13 hour-20 run |
-| **Daniil** (Windows) | explanations and texts, `ask`, `report`, ranking, technical summary, backup laptop | D1 lab check → D2 ranking → D3 texts + I8 comparisons → I1/I3/I5 backends → D5 summary |
+| **Alexandru** (macOS) | **the whole UI** (`web/`, FR-11, accessibility), including the UI of every idea | #27 `netcheck serve` + Home → #28 pages → #29 Standard results + History → #30 accessibility → #31–#36 idea UIs |
+| **Daniil** (Windows, backup laptop) | **the LLM**: provider, privacy of what is sent, verification, template fallback | #40 choose the LLM → #41 privacy test → #43 fallback rehearsal → #44 backup drill |
+| **Vlad** (Linux, scanner + demo laptop) | **quality assurance and everything else**: tests, UI QA, rehearsals, hour-20 run, releases, pitch, all non-UI non-LLM code | #45 venue subnet → #46 organizer questions → #47–#51 QA → #54 hour-20 run → #56 release |
 
-**Innovation ideas** (fix plan with score preview, fix wizard + proof receipt, "Why do we say this?", helper card with QR, "something new", device names): each has **one backend owner (Vlad or Daniil)**, and Alexandru builds the UI on top. See [PLAN.md §0.6](PLAN.md).
+**Innovation ideas** (fix plan with score preview, fix wizard + proof receipt, "Why do we say this?", helper card with QR, "something new", device names): every backend is done (#17–#23); Alexandru builds the UIs (#31–#36). See [PLAN.md §0.6](PLAN.md).
 
 ### To avoid doing the same work twice
 1. **Check the owner** in PLAN.md §0.5 before you start anything. If it is not yours, ask its owner.
 2. **The UI never re-implements** a rule, a score or a text. It calls the Python functions in PLAN.md §6.4 and the idea backends. If something is missing, ask its owner.
 3. **Own branch → PR → green CI → merge into `main`**, after bringing the latest `main` into your branch. PRs that touch only docs are merged right away.
-4. Write in your PR description which task IDs it closes (e.g. "closes A11").
+4. Write in your PR description which task numbers it closes (e.g. "closes #27").
 
 ## Where everything is
 | You need | Go to |

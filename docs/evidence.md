@@ -68,17 +68,18 @@ A test name below like `test_lab.LabBeforeAfterTest.test_after` lives in `netche
 | 1 | Re-run one Test Set file = upload | ✅ | `test_validation.test_single_file_export_matches_the_folder_export`; cheat sheet check 1 prints `RE-RUN MATCHES THE UPLOAD` |
 | 2 | Juror uses the UI unaided | ❌ UI in progress | fallback: `analyze <file> --short` |
 | 3 | Explain 3 findings | ✅ (CLI) | `analyze <file> --lang ro` |
-| 4 | Guardrail refuses public IP + venue | ✅ | cheat sheet check 4; venue subnet to note at the venue (A8) |
+| 4 | Guardrail refuses public IP + venue | ✅ | cheat sheet check 4; venue subnet to note at the venue (#45) |
 | 5 | Broken file: clear error, no crash | ✅ (CLI) | `analyze V7_broken.xml` |
 | 6 | Own lab before/after | ✅ | `history diff` in `~/.netcheck-lab`; spare: `tests/fixtures/lab/` |
 | 7 | No secrets | ✅ | CI gitleaks job + `gitleaks detect` on the demo laptop → no leaks found |
 
-## Still open: who closes what (task IDs from PLAN.md §0.5)
-| Open item | Owner |
-|---|---|
-| FR-11 UI, NFR-08 accessibility, live check 2, UI for alerts / delete / broken file | Alexandru (U1–U4) |
-| venue subnet / `final` release | Vlad (A8 / A9) |
-| "Most dangerous" tie-break, text proofreading, references, non-technical test | Daniil (D2, D3) |
-| Technical summary, hour-20 backup laptop | Daniil (D5, D6) |
-| Lab second check | Daniil (D1) |
-| Innovation ideas I1–I9 (backend + UI) | see PLAN.md §0.6 |
+## Still open: who closes what (task numbers from PLAN.md §0.5)
+| Open item | Task | Owner |
+|---|---|---|
+| FR-11 UI, NFR-08 accessibility, live check 2, UI for alerts / delete / broken file | #27–#30 | Alexandru |
+| Innovation idea UIs (all backends done) | #31–#36 | Alexandru |
+| LLM: provider, privacy test, fallback rehearsal | #40–#43 | Daniil |
+| Backup laptop drill at H19 | #44 | Daniil |
+| Venue subnet, organizer questions | #45, #46 | Vlad |
+| Unaided user tests, non-technical reader, UI QA | #47–#49 | Vlad |
+| Fresh-clone gate, live-check rehearsal, `rc`, hour-20 run, summary numbers, `final` release | #50–#56 | Vlad |
