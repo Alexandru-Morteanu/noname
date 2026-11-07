@@ -10,6 +10,7 @@ from .qa import Answer, answer, answer_to_dict
 from .polish import PolishConfig, polish, rejection_reason, validate_polish, scan_fact_tokens
 from .router import Route, RouteContext, route
 from .multiquery import expand
+from .compose import compose
 
 __all__ = ["Answer", "answer", "answer_to_dict", "PolishConfig", "polish", "rejection_reason",
-           "validate_polish", "scan_fact_tokens", "Route", "RouteContext", "route", "expand"]
+           "validate_polish", "scan_fact_tokens", "Route", "RouteContext", "route", "expand", "compose"]

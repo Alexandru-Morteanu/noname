@@ -184,19 +184,24 @@ def allowed_tokens(ans: Answer) -> Set[str]:
 
 def validate_polish(candidate: str, original: Answer, allowed: Set[str],
                     redact: Iterable[str] = (),
-                    scan_facts: Optional[Tuple[Set[str], Set[str]]] = None) -> bool:
+                    scan_facts: Optional[Tuple[Set[str], Set[str]]] = None,
+                    max_chars: Optional[int] = None,
+                    max_sentences: Optional[int] = None) -> bool:
     """True only if `candidate` is a safe rewording of `original`.
 
     Rejects: empty text, anything too long, any new number (not in `allowed` nor in
     the wider `scan_facts` set when given), any CVE id / URL / email / phone number at
     all, and any redacted hostname echoed back.
     """
-    return rejection_reason(candidate, original, allowed, redact, scan_facts) is None
+    return rejection_reason(candidate, original, allowed, redact, scan_facts,
+                            max_chars, max_sentences) is None
 
 
 def rejection_reason(candidate: str, original: Answer, allowed: Set[str],
                      redact: Iterable[str] = (),
-                     scan_facts: Optional[Tuple[Set[str], Set[str]]] = None) -> Optional[str]:
+                     scan_facts: Optional[Tuple[Set[str], Set[str]]] = None,
+                     max_chars: Optional[int] = None,
+                     max_sentences: Optional[int] = None) -> Optional[str]:
     """None if `candidate` is a safe rewording, otherwise a short, specific reason
     (used both to reject and, when retrying, to tell the model exactly what to fix).
 
@@ -210,14 +215,16 @@ def rejection_reason(candidate: str, original: Answer, allowed: Set[str],
     """
     fact_numbers, fact_ips = scan_facts if scan_facts else (set(), set())
     allowed_numbers = allowed | fact_numbers
+    char_limit = MAX_CHARS if max_chars is None else max_chars
+    sentence_limit = MAX_SENTENCES if max_sentences is None else max_sentences
 
     text = (candidate or "").strip()
     if not text:
         return "the text was empty"
-    if len(text) > MAX_CHARS:
-        return f"the text was longer than {MAX_CHARS} characters"
-    if len(_SENTENCE_END.findall(text)) > MAX_SENTENCES:
-        return f"there were more than {MAX_SENTENCES} sentences"
+    if len(text) > char_limit:
+        return f"the text was longer than {char_limit} characters"
+    if len(_SENTENCE_END.findall(text)) > sentence_limit:
+        return f"there were more than {sentence_limit} sentences"
     # defence in depth: the model never sees a hostname, so it must never emit one
     low = text.lower()
     for term in redact:
