@@ -77,7 +77,7 @@ added to the history automatically and prints alerts for new devices and newly o
 
 ## Explanations and fixes (FR-07, FR-08)
 
-Built-in text for every catalog code in English and Romanian (`netcheck/explain.py`): a title, at
+Built-in text for every catalog code in English and Romanian (`netcheck/explain/explain.py`): a title, at
 most 2 sentences of explanation, 1–5 ordered steps, and OWASP IoT Top 10 / CIS Controls v8
 references. Placeholders are filled only from the scan (IP, hostname, product, version, page
 title), so the text never mentions a port, version or device that the scan did not show. No LLM is
@@ -111,14 +111,21 @@ are still processed.
 
 ## Layout
 
+The package mirrors the analysis pipeline — one sub-package per stage:
+
 ```
 netcheck/
-  nmap_xml.py   safe parser            rules.py    catalog + score
-  devices.py    MAC masking, type guess report.py   terminal + JSON output
-  netinfo.py    FR-01 detection        scope.py    FR-02 guardrail
-  scanner.py    nmap wrapper           export.py   CSV export + validation
-  explain.py    RO/EN texts + fixes    i18n.py     interface strings RO/EN
-  history.py    history, diff, alerts  cli.py      commands
+  cli.py  __main__.py          command wiring + entry point
+  core/      models.py  textutil.py      shared data model + text helpers
+  discovery/ netinfo.py                  stage 1: FR-01 interface/subnet/gateway
+  scan/      scope.py  scanner.py        stage 2: FR-02 guardrail + nmap wrapper
+  parse/     nmap_xml.py  devices.py  sanitize.py   stage 3: safe parser, MAC masking / type guess, fixture sanitizer
+  analysis/  rules.py                    stage 4: catalog rules + standard score
+  history/   store.py                    stage 5: history, before/after diff, alerts
+  explain/   explain.py  i18n.py         stage 6: RO/EN explanations + fixes
+  export/    export.py                   stage 7: findings.csv / scores.csv + validation
+  report/    report.py                   shared terminal + JSON rendering (CLI and UI)
+  web/                                   stage 8: UI (not built yet)
 tests/fixtures/validation/   public Validation Set + answer key
 ```
 

@@ -4,9 +4,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from netcheck.nmap_xml import parse_scan_bytes
-from netcheck.rules import analyze
-from netcheck.sanitize import SanitizeError, sanitize_bytes, sanitize_file
+from netcheck.parse.nmap_xml import parse_scan_bytes
+from netcheck.analysis.rules import analyze
+from netcheck.parse.sanitize import SanitizeError, sanitize_bytes, sanitize_file
 
 FIXTURES = Path(__file__).parent / "fixtures" / "validation"
 

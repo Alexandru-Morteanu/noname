@@ -9,11 +9,11 @@ import textwrap
 import time
 from typing import Dict, List, Optional
 
-from .devices import device_label, guess_device_type, is_random_mac, mask_mac
-from .explain import LANGS, explain_finding
-from .i18n import t
-from .models import Finding, Host
-from .rules import CATALOG, SEVERITY_ORDER, Analysis, http_title
+from ..parse.devices import device_label, guess_device_type, is_random_mac, mask_mac
+from ..explain.explain import LANGS, explain_finding
+from ..explain.i18n import t
+from ..core.models import Finding, Host
+from ..analysis.rules import CATALOG, SEVERITY_ORDER, Analysis, http_title
 
 _COLORS = {"high": "31", "medium": "33", "low": "36", "info": "37", "good": "32", "bold": "1", "dim": "2"}
 _CATALOG_ORDER = {code: i for i, code in enumerate(CATALOG)}
@@ -222,7 +222,7 @@ def _when(ts) -> str:
 
 
 def _finding_title(code: str, lang: str) -> str:
-    from .explain import TEXTS  # local import keeps module start-up light
+    from ..explain.explain import TEXTS  # local import keeps module start-up light
     return TEXTS.get(code, {}).get(lang, {}).get("title", code)
 
 
@@ -252,7 +252,7 @@ def render_diff(d, lang: str = "en", color: Optional[bool] = None) -> str:
         out.append(f"      [{t('tag_new', lang)} -{f['points']:>2}] {where:<20} {f['code']:<22} {_finding_title(f['code'], lang)}")
     out.append("")
 
-    from .history import describe_host, describe_port
+    from ..history.store import describe_host, describe_port
     sections = (
         ("new_devices", [describe_host(h) for h in d.new_devices]),
         ("removed_devices", [describe_host(h) for h in d.removed_devices]),

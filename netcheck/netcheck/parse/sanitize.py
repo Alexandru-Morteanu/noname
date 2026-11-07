@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Dict, Tuple, Union
 
 from .nmap_xml import ScanFileError, parse_scan_bytes
-from .rules import analyze
+from ..analysis.rules import analyze
 
 _MAC_ANYWHERE = re.compile(r"\b([0-9A-Fa-f]{2})([:-])([0-9A-Fa-f]{2})\2([0-9A-Fa-f]{2})\2[0-9A-Fa-f]{2}\2[0-9A-Fa-f]{2}\2[0-9A-Fa-f]{2}\b")
 

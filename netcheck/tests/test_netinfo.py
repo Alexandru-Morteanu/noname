@@ -8,9 +8,9 @@ import unittest
 from unittest import mock
 
 from netcheck import cli
-from netcheck.netinfo import (NetDetectError, NetInfo, choose_network, is_virtual, parse_linux_addrs,
+from netcheck.discovery.netinfo import (NetDetectError, NetInfo, choose_network, is_virtual, parse_linux_addrs,
                               parse_linux_routes, parse_macos_ifconfig, parse_macos_route, parse_windows_lines)
-from netcheck.scanner import ScanError, build_command
+from netcheck.scan.scanner import ScanError, build_command
 
 LINUX_ADDRS = """\
 1: lo    inet 127.0.0.1/8 scope host lo\\       valid_lft forever preferred_lft forever

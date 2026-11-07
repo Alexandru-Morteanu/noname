@@ -15,9 +15,9 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional
 
-from .devices import device_label, guess_device_type
-from .models import Finding, Host
-from .rules import Analysis, http_title
+from ..parse.devices import device_label, guess_device_type
+from ..core.models import Finding, Host
+from ..analysis.rules import Analysis, http_title
 
 LANGS = ("en", "ro")
 

@@ -4,9 +4,9 @@ import os
 import unittest
 from unittest import mock
 
-from netcheck.devices import mask_mac
-from netcheck.nmap_xml import ScanFileError, parse_scan_bytes
-from netcheck.scope import ScopeError, build_allowlist, check_target, parse_network
+from netcheck.parse.devices import mask_mac
+from netcheck.parse.nmap_xml import ScanFileError, parse_scan_bytes
+from netcheck.scan.scope import ScopeError, build_allowlist, check_target, parse_network
 from tests.helpers import host, port, scan_xml
 
 

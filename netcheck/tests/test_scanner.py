@@ -1,7 +1,7 @@
 import ipaddress
 import unittest
 
-from netcheck.scanner import EXTRA_TCP_PORTS, _compact, _expand, build_command, with_extra_ports
+from netcheck.scan.scanner import EXTRA_TCP_PORTS, _compact, _expand, build_command, with_extra_ports
 
 
 class ScannerPortsTest(unittest.TestCase):
