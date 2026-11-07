@@ -115,7 +115,7 @@ Alexandru reads data only through the functions in §6.4 and the new ones below,
 | I5-b | **"Something new"** backend: plain sentences for the new devices and newly opened ports of a `history.diff` ("Your new camera opened a video stream anyone on your Wi-Fi can watch") | test on V6a/V6b and a crafted diff | Alexandru |
 | D4 | Optional LLM polish for `ask` (§10 Layer 2), only after the above; the template answer stays the fallback ✅ built: `qa/polish.py` + `ask --polish`; off unless `NETCHECK_LLM_API_KEY` is set, output verified (no invented number/IP/CVE/URL/phone, length capped), disk-cached, template fallback on any failure | — | Vlad |
 | D5 | One-page technical summary (draft at H18, numbers at H21) ✅ built: [docs/technical-summary.md](docs/technical-summary.md) (what/how/why-trust/measured/limits, all numbers verified) | in `docs/` | Vlad |
-| D6 | Hour-20: reviewer of the run, and the **backup laptop** (Windows, fresh clone of the `rc` commit, `export` on the Validation Set compared with `cmp`) | ready by H19 | Vlad |
+| D6 | Hour-20: reviewer of the run, and the **backup laptop** (Windows, fresh clone of the `rc` commit, `export` on the Validation Set compared with `cmp`) ✅ runbook [docs/backup-laptop-runbook.md](docs/backup-laptop-runbook.md) + Windows mirror `tools/testset-run.ps1`; drilled on the Windows laptop (export twice byte-identical, LF/no-BOM, check_results PASS). Re-run the readiness drill at H19 | ready by H19 | Vlad |
 
 **Shared:** pitch (sections assigned at H12, everyone speaks about what they built), rehearsals, signed rules of engagement.
 
@@ -619,7 +619,7 @@ Test layers:
 **`tools/testset-run.sh <TESTSET_DIR> rc` does steps 2–6 in one go:** a fresh clone of the tag, `inventory` (if present), the export twice with `cmp`, the format checks of `tools/check_results.py`, and `RUN.txt` with the commit, the exact command and the SHA-256 of both files. Steps 1, 7 and 8 stay human.
 
 1. **Freeze:** `main` = tag `rc`, CI green, gitleaks clean.
-2. **Fresh clone** of that exact commit into a new folder; run the setup. **Backup:** Daniil's Windows laptop has the same fresh clone ready (D6); if the Linux laptop fails, the run moves there, and determinism makes the output identical.
+2. **Fresh clone** of that exact commit into a new folder; run the setup. **Backup:** Daniil's Windows laptop has the same fresh clone ready (D6, runbook in [docs/backup-laptop-runbook.md](docs/backup-laptop-runbook.md), Windows mirror `tools/testset-run.ps1`); if the Linux laptop fails, the run moves there, and determinism (LF-only, no-BOM CSVs) makes the output byte-identical.
    - Use a **separate history** for the Test Set: `export NETCHECK_HOME=~/.netcheck-testset` before loading it into the UI, so it never mixes with the lab demo history (A6).
 3. Run `netcheck inventory <testset>` and read every service, state, product and version. Look for near-miss names, `open|filtered`, versions near a threshold, hosts with no MAC or vendor, and the unreadable file. Decide strictly by the catalog text.
 4. Run `netcheck export <testset> -o results/` and **write down the exact command**.
