@@ -6,7 +6,7 @@ For the jury session (H21–24): 7 minutes of pitch, then 8 minutes of live chec
 cd ~/projects/noname/netcheck
 ```
 
-Every command below has been run once on the Validation Set. Placeholders are in `<ANGLE_BRACKETS>`. Before the session, a teammate who did not write this page runs it once word for word (PLAN.md A7, second check).
+Every command below has been run once on the Validation Set. Placeholders are in `<ANGLE_BRACKETS>`. Before the session, a teammate who did not write this page runs it once word for word (PLAN.md #51).
 
 ---
 
@@ -21,7 +21,7 @@ Every command below has been run once on the Validation Set. Placeholders are in
 | Test Set results kept | `tools/testset-run.sh <TESTSET_DIR> rc` (run from the repo root), then `cp -r ~/testset-run-*/results ~/testset-results` | same files as the upload (`RUN.txt` has their SHA-256) |
 | Test Set folder kept | `<TESTSET_DIR>` = ………… | — |
 
-**One history per dataset** (PLAN.md §11, task A6). The Validation Set and the Test Set all use `192.168.1.0/24`. In one shared history they would be paired by subnet and produce fake diffs and alerts. So each dataset gets its own `NETCHECK_HOME`:
+**One history per dataset** (PLAN.md §11). The Validation Set and the Test Set all use `192.168.1.0/24`. In one shared history they would be paired by subnet and produce fake diffs and alerts. So each dataset gets its own `NETCHECK_HOME`:
 
 | Dataset | `NETCHECK_HOME` | Used for |
 |---|---|---|
@@ -67,6 +67,11 @@ python3 -m netcheck analyze <TESTSET_DIR>/<FILE>.xml --lang ro
 ```
 Each finding shows a plain explanation (at most 2 sentences), numbered fix steps and the evidence (port, service, version, title). Use `--lang en` for English.
 
+If the jury asks "how do you know?", show the rule and the exact scan line behind one finding:
+```bash
+python3 -m netcheck why <TESTSET_DIR>/<FILE>.xml <IP> --code <CODE> --lang ro
+```
+
 ## 4. Guardrail: a public IP and the venue network must be refused
 
 ```bash
@@ -97,20 +102,22 @@ export NETCHECK_HOME=~/.netcheck-lab
 python3 -m netcheck history list --lang ro
 python3 -m netcheck history diff --lang ro
 ```
-**Expected:** our lab before → after, the resolved findings and the score going up. The real numbers are in the pitch (PLAN.md A3).
+**Expected:** our lab before → after, the resolved findings and the score going up. Our numbers: score **5 → 65**, 4 findings resolved ([lab-log.md](lab-log.md)).
 
 Optional proof for one device (the innovation): fix something on a target, then
 ```bash
 python3 -m netcheck recheck <TARGET_IP> --confirm --lang ro
 ```
-It lists what was fixed under "✔ Rezolvat", and leaves the network history untouched.
+It lists what was fixed under "✔ Rezolvat", and leaves the network history untouched. Then show the proof receipt (times, what closed, SHA-256 of both scans, checked against the saved files):
+```bash
+python3 -m netcheck history receipt --lang ro
+```
 
 **Spare, if the lab history is lost:** re-ingest the sanitized lab files into a fresh history, or show the Validation pair.
 ```bash
 NETCHECK_HOME=~/.netcheck-lab-spare python3 -m netcheck history add tests/fixtures/lab/lab_before.xml tests/fixtures/lab/lab_after.xml --network lab --lang ro
 NETCHECK_HOME=~/.netcheck-validation python3 -m netcheck history diff --lang ro
 ```
-(The lab fixtures' final path is set when they are committed, PLAN.md A3.)
 
 ## 7. No secrets in the repository
 
@@ -129,3 +136,4 @@ gitleaks detect --source ~/projects/noname --redact --no-banner
 | sudo password prompt | type it yourself; the tool never stores it |
 | The hotspot drops | checks 1, 3, 5 and 7 need no network; for 6 use the spare history |
 | The UI does not start | answer check 2 with `analyze --short` (above) |
+| The LLM is slow or unreachable | `unset NETCHECK_LLM_API_KEY`: every answer is the built-in template text (the brief's required fallback) |

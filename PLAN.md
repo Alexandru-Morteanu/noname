@@ -79,11 +79,11 @@ Done by re-reading `rules.py`, `nmap_xml.py`, `export.py` and `report.py` agains
 | 3 | Live scan and guardrail: `detect`, one network, allowlist, /24 limit, `--confirm`, `--exclude`, `sanitize` | Vlad | — |
 | 4 | Wi-Fi name must start with `RSH-` before a scan of the connected network | Vlad | A10 |
 | 5 | `export`: LF line endings, one file or a folder, hidden `._` files skipped | Vlad | G1, G2 |
-| 6 | `recheck`: one device again after a fix (PR #9) | Vlad | — |
+| 6 | `recheck`: one device again after a fix (PR #9) | Vlad | A5 |
 | 7 | `ask` (Q&A), `report` (HTML), `inventory` (PR #11) | Daniil | — |
 | 8 | Hotspot lab: before/after on `RSH-NONAME`, score 5 → 65, fixtures + `test_lab.py`, [docs/lab-log.md](docs/lab-log.md) | Vlad | A1, A3 |
 | 9 | Lab second check: every finding on .43 traced to a service he started | Daniil | D1 |
-| 10 | Hour-20 tools and demo docs: `tools/testset-run.sh`, `tools/check_results.py`, [docs/demo-cheatsheet.md](docs/demo-cheatsheet.md), [docs/evidence.md](docs/evidence.md) | Vlad | — |
+| 10 | Hour-20 tools and demo docs: `tools/testset-run.sh`, `tools/check_results.py`, [docs/demo-cheatsheet.md](docs/demo-cheatsheet.md), [docs/evidence.md](docs/evidence.md), one history per dataset | Vlad | A6, A7 |
 | 11 | gitleaks on the demo laptop (no leaks) and a pre-commit hook proven to block a fake key | Vlad | A2 |
 | 12 | Scan speed: a /24 in 153.9 s (NFR-07); the scan command left as tested | Vlad | A4 |
 | 13 | RO/EN for every CLI refusal, warning and error (NFR-09) | Vlad | A11 (B5) |
@@ -124,7 +124,7 @@ Alexandru reads data only through the functions in §6.4 and the backends above 
 | # | Task | Owner | Done when | Was |
 |---|---|---|---|---|
 | 40 | Choose the LLM: a cloud API key or a local model (any OpenAI-compatible endpoint through `NETCHECK_LLM_ENDPOINT`, e.g. Ollama). The key lives only in the environment. Write the choice in the technical summary's "LLM use" | Daniil | choice written down; works on the demo laptop | — |
-| 41 | Privacy test: what is sent to the LLM never contains a MAC, hostname, raw banner or device name (#23) | Daniil | a unit test checks the exact request body | — |
+| 41 | Privacy test: what is sent to the LLM never contains a MAC, hostname, raw banner or device name (#23). **QA found (2026-11-07):** `qa._device_name` (`qa/qa.py:161`) puts the hostname or vendor into the answer text, and `polish.py` sends that text, so today a hostname can leave the laptop when `--polish` is on | Daniil | a unit test checks the exact request body | — |
 | 42 | *If time:* the same verified, optional polish for explanations and fix steps (the brief allows it), template text as the fallback | Daniil | off by default; tests show the fallback | — |
 | 43 | Fallback rehearsal: with the network or the key gone, every answer is template text and the demo still works | Daniil | rehearsed on the demo laptop | — |
 | 44 | Backup laptop readiness drill at H19 (his Windows laptop) | Daniil | runbook re-run, `cmp` identical | D6 |
@@ -137,9 +137,9 @@ Alexandru reads data only through the functions in §6.4 and the backends above 
 | 47 | Unaided user tests by H17, once in each language: someone who didn't build it gets the jury question | Vlad | every hesitation reported to Alexandru | U7 |
 | 48 | Bonus: a non-technical person reads three codes in Romanian | Vlad | notes for the pitch | D3 |
 | 49 | UI QA: the Standard results page equals the CSV row by row; `Host` check and escaping tested; keyboard and contrast run | Vlad | findings reported to Alexandru, fixed | — |
-| 50 | G-core: validate 24/24 from a fresh clone on all 3 laptops; mutation fuzzer green | Vlad | before H16 | — |
+| 50 | G-core: validate 24/24 from a fresh clone on all 3 laptops; mutation fuzzer green. **Linux ✅ 2026-11-07** (fresh clone of `677f82a`, no install: 193 tests, 24/24, fuzzer 1410/1410, CSVs byte-identical to the answer key); macOS and Windows: ask Alexandru and Daniil to run the same 4 commands | Vlad | before H16 | — |
 | 51 | G-freeze: rehearse all 7 live checks; gitleaks clean | Vlad | H19 | — |
-| 52 | Pitch: assign the sections at H12, collect the numbers; everyone speaks about what they built | Vlad | rehearsed twice | — |
+| 52 | Pitch: assign the sections at H12, collect the numbers; everyone speaks about what they built. Draft ✅ [docs/pitch.md](docs/pitch.md) (script, checked numbers, demo path without the UI, jury Q&A) | Vlad | rehearsed twice | — |
 | 53 | Tag `rc` at the H19 code freeze | Vlad | tag pushed | — |
 | 54 | Hour-20 run (§15.1), the driver | Vlad | `tools/testset-run.sh` output and `RUN.txt` kept | A13 |
 | 55 | Technical summary: refresh the numbers at H21 | Vlad | numbers match the run | D5 |
