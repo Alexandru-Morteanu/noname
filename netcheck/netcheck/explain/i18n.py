@@ -76,6 +76,20 @@ STRINGS = {
     "recheck_no_base": {
         "en": "There is no earlier scan of {ip} in the history, so there is nothing to compare with. Run a full scan first: netcheck scan --confirm",
         "ro": "Nu există o scanare anterioară a lui {ip} în istoric, deci nu avem cu ce compara. Fă întâi o scanare completă: netcheck scan --confirm"},
+    # I1-b best-next-fix plan
+    "fix_plan": {"en": "FIX PLAN - biggest win first", "ro": "PLAN DE REPARARE - cel mai mare câștig întâi"},
+    "fix_plan_empty": {"en": "Nothing to fix - the network is already clean.",
+                       "ro": "Nimic de reparat - rețeaua este deja curată."},
+    "fix_plan_step": {"en": "Fix this -> score {before} -> {after} · {effort}",
+                      "ro": "Rezolvă asta -> scor {before} -> {after} · {effort}"},
+    "fix_plan_gain": {"en": "+{gain} points", "ro": "+{gain} puncte"},
+    # I5-b "something new"
+    "new_nothing": {"en": "Nothing new since the last scan.", "ro": "Nimic nou de la ultima scanare."},
+    "new_device_plain": {"en": "A new device appeared: {where}.", "ro": "A apărut un dispozitiv nou: {where}."},
+    "new_port_plain": {"en": "On {ip}, {what} is now open.", "ro": "Pe {ip}, {what} este acum deschis."},
+    # I3-b helper card
+    "helper_plain_title": {"en": "For you", "ro": "Pentru tine"},
+    "helper_tech_title": {"en": "For the person who helps you", "ro": "Pentru cine te ajută"},
 }
 
 

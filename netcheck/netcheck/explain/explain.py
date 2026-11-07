@@ -30,6 +30,8 @@ class Explanation:
     text: str
     steps: List[str]
     refs: List[str] = field(default_factory=list)
+    analogy: str = ""          # I8: one memorable everyday comparison
+    effort: str = ""           # I1-b: how hard the first fix is, in plain words
 
 
 # Recognised references (bonus signal): OWASP IoT Top 10 (2018) and CIS Controls v8.
@@ -49,6 +51,106 @@ REFS: Dict[str, List[str]] = {
     "PRINTER_RAW_EXPOSED": ["OWASP IoT I2 Insecure Network Services", "CIS 4.8"],
     "UNKNOWN_DEVICE": ["OWASP IoT I8 Lack of Device Management", "CIS 1.1", "CIS 1.2"],
     "SSH_OPEN": ["CIS 4.8", "CIS 5.2"],
+}
+
+# I8 - "everyday comparisons": one memorable line per code, RO + EN. These are
+# flavour, never a claim about the scan, so they take no placeholders.
+ANALOGIES: Dict[str, Dict[str, str]] = {
+    "TELNET_OPEN": {
+        "en": "Telnet is like shouting your password across a crowded room - everyone nearby hears it.",
+        "ro": "Telnet e ca și cum ți-ai striga parola într-o cameră plină - o aude toată lumea din jur.",
+    },
+    "RDP_EXPOSED": {
+        "en": "It is like leaving the key to your whole computer under the doormat for anyone who knocks.",
+        "ro": "E ca și cum ai lăsa cheia întregului calculator sub preș, pentru oricine bate la ușă.",
+    },
+    "VNC_EXPOSED": {
+        "en": "It is like a window with the curtains open - anyone passing by can watch, and some can climb in.",
+        "ro": "E ca o fereastră cu perdelele trase - oricine trece poate privi, iar unii pot și intra.",
+    },
+    "DB_EXPOSED": {
+        "en": "It is like leaving your filing cabinet unlocked in a public hallway.",
+        "ro": "E ca și cum ai lăsa dulapul cu dosare descuiat pe un hol public.",
+    },
+    "CAMERA_STREAM_EXPOSED": {
+        "en": "It is like putting your home-camera feed on a screen in the front window.",
+        "ro": "E ca și cum ai pune imaginea camerei de acasă pe un ecran în vitrina de la stradă.",
+    },
+    "OUTDATED_SERVICE": {
+        "en": "It is like a lock whose master key was leaked years ago - thieves already have a copy.",
+        "ro": "E ca o broască a cărei cheie universală s-a aflat acum ani - hoții au deja o copie.",
+    },
+    "FTP_CLEARTEXT": {
+        "en": "It is like mailing your letters on open postcards that every postman can read.",
+        "ro": "E ca și cum ai trimite scrisorile pe cărți poștale deschise, pe care le citește orice poștaș.",
+    },
+    "HTTP_ADMIN_CLEARTEXT": {
+        "en": "It is like typing your password on a sign everyone on the street can read.",
+        "ro": "E ca și cum ți-ai scrie parola pe o pancartă pe care o citește oricine de pe stradă.",
+    },
+    "SMB_EXPOSED": {
+        "en": "It is like leaving your front door open with a sign saying 'files inside, help yourself'.",
+        "ro": "E ca și cum ai lăsa ușa deschisă cu un anunț: „fișiere înăuntru, serviți-vă”.",
+    },
+    "MQTT_EXPOSED": {
+        "en": "It is like a house intercom anyone outside can listen to - and press the buttons on.",
+        "ro": "E ca un interfon al casei pe care oricine de afară îl poate asculta - și apăsa butoanele.",
+    },
+    "UPNP_EXPOSED": {
+        "en": "It is a door that lets your gadgets cut new doors into the house without asking you.",
+        "ro": "E o ușă care le permite gadgeturilor să mai taie uși în casă fără să te întrebe.",
+    },
+    "SNMP_EXPOSED": {
+        "en": "It is like an info desk that answers anyone's questions about your house - often with the factory password 'public'.",
+        "ro": "E ca un birou de informații care răspunde oricui despre casa ta - deseori cu parola din fabrică „public”.",
+    },
+    "PRINTER_RAW_EXPOSED": {
+        "en": "It is like a letterbox anyone on the street can post pages into.",
+        "ro": "E ca o cutie poștală în care oricine de pe stradă poate băga pagini.",
+    },
+    "UNKNOWN_DEVICE": {
+        "en": "It is like a stranger standing in your hallway that nobody in the house recognises.",
+        "ro": "E ca un necunoscut care stă pe holul tău și pe care nimeni din casă nu-l recunoaște.",
+    },
+    "SSH_OPEN": {
+        "en": "It is a solid, locked door - safe as long as the key (its password) is strong.",
+        "ro": "E o ușă solidă și încuiată - sigură atâta timp cât cheia (parola) e puternică.",
+    },
+}
+
+# I1-b - how much work the first fix is, in plain words. Used by report.fix_plan
+# to say "about 2 min, no tools". Keyed by catalog code; RO + EN.
+EFFORT: Dict[str, Dict[str, str]] = {
+    # a setting you toggle off in a menu
+    "TELNET_OPEN": {"en": "about 5 min, settings only", "ro": "circa 5 min, doar din setări"},
+    "RDP_EXPOSED": {"en": "about 2 min, settings only", "ro": "circa 2 min, doar din setări"},
+    "VNC_EXPOSED": {"en": "about 2 min, settings only", "ro": "circa 2 min, doar din setări"},
+    "FTP_CLEARTEXT": {"en": "about 5 min, settings only", "ro": "circa 5 min, doar din setări"},
+    "SMB_EXPOSED": {"en": "about 5 min, settings only", "ro": "circa 5 min, doar din setări"},
+    "UPNP_EXPOSED": {"en": "about 2 min on the router", "ro": "circa 2 min, din router"},
+    "SNMP_EXPOSED": {"en": "about 5 min, settings only", "ro": "circa 5 min, doar din setări"},
+    "PRINTER_RAW_EXPOSED": {"en": "about 5 min, settings only", "ro": "circa 5 min, doar din setări"},
+    "HTTP_ADMIN_CLEARTEXT": {"en": "about 10 min, settings only", "ro": "circa 10 min, doar din setări"},
+    "MQTT_EXPOSED": {"en": "about 10 min, settings only", "ro": "circa 10 min, doar din setări"},
+    # needs a password or a key
+    "DB_EXPOSED": {"en": "about 15 min, set a password", "ro": "circa 15 min, pune o parolă"},
+    "CAMERA_STREAM_EXPOSED": {"en": "about 10 min, change the password", "ro": "circa 10 min, schimbă parola"},
+    # needs an update, which takes longer
+    "OUTDATED_SERVICE": {"en": "about 20 min, needs an update", "ro": "circa 20 min, necesită o actualizare"},
+    # identify / check
+    "UNKNOWN_DEVICE": {"en": "about 10 min to track it down", "ro": "circa 10 min ca să-l depistezi"},
+    "SSH_OPEN": {"en": "about 5 min if you want to turn it off", "ro": "circa 5 min dacă vrei să-l oprești"},
+}
+
+# I1-b - rough effort rank (lower = easier) for ordering the fix plan when two
+# fixes give the same point gain: a menu toggle beats a password beats an update.
+EFFORT_RANK: Dict[str, int] = {
+    "RDP_EXPOSED": 1, "VNC_EXPOSED": 1, "UPNP_EXPOSED": 1,
+    "TELNET_OPEN": 2, "FTP_CLEARTEXT": 2, "SMB_EXPOSED": 2, "SNMP_EXPOSED": 2,
+    "PRINTER_RAW_EXPOSED": 2, "SSH_OPEN": 2,
+    "HTTP_ADMIN_CLEARTEXT": 3, "MQTT_EXPOSED": 3, "UNKNOWN_DEVICE": 3,
+    "CAMERA_STREAM_EXPOSED": 4, "DB_EXPOSED": 4,
+    "OUTDATED_SERVICE": 5,
 }
 
 TEXTS: Dict[str, Dict[str, dict]] = {
@@ -467,9 +569,87 @@ def explain_finding(f: Finding, host: Optional[Host], lang: str = "en", gateway:
         text=fill(tpl["text"]),
         steps=[fill(s) for s in tpl["steps"]],
         refs=list(REFS.get(f.code, [])),
+        analogy=ANALOGIES.get(f.code, {}).get(lang, ""),
+        effort=EFFORT.get(f.code, {}).get(lang, ""),
     )
 
 
 def explain_all(analysis: Analysis, lang: str = "en", gateway: Optional[str] = None) -> Dict[tuple, Explanation]:
     hosts = {h.ip: h for h in analysis.scan.hosts}
     return {(f.ip, f.port, f.code): explain_finding(f, hosts.get(f.ip), lang, gateway) for f in analysis.findings}
+
+
+def helper_card(f: Finding, host: Optional[Host], lang: str = "en", gateway: Optional[str] = None) -> dict:
+    """I3-b: a two-layer "ask my helper" card for one finding, text only.
+
+    - plain:     what a non-technical owner needs - the problem and the first step.
+    - technical: what the nephew / IT person needs - device, port, service, version
+                 and the MASKED MAC (never the raw one, NFR-02).
+    - share_text: a compact plain-text block the UI can turn into a QR code so the
+                  owner can send it on WhatsApp. No internet is needed to build it.
+
+    The QR image itself is drawn by the UI; this function only returns the text.
+    """
+    from ..explain.i18n import t  # local import keeps module start-up light
+
+    lang = lang if lang in LANGS else "en"
+    ex = explain_finding(f, host, lang, gateway)
+
+    service = product = version = title = ""
+    mac_masked = ""
+    if host is not None:
+        from ..parse.devices import mask_mac
+        mac_masked = mask_mac(host.mac)
+        if f.port is not None:
+            for p in host.ports:
+                if p.portid == f.port and (f.protocol is None or p.protocol == f.protocol):
+                    service = p.service.name or ""
+                    product = p.service.product or ""
+                    version = p.service.version or ""
+                    title = http_title(p) or ""
+                    break
+
+    where_label = f"{f.ip}:{f.port}" if f.port is not None else f.ip
+    technical_lines = [where_label]
+    if f.protocol and f.port is not None:
+        technical_lines.append(f"{f.protocol}/{f.port}")
+    svc = " ".join(x for x in (product or service, version) if x)
+    if svc:
+        technical_lines.append(svc)
+    if title:
+        technical_lines.append(f'"{title}"')
+    technical_lines.append(f"code {f.code}")
+    if mac_masked and mac_masked != "-":
+        technical_lines.append(f"MAC {mac_masked}")
+
+    plain_lines = [ex.title, ex.text]
+    if ex.steps:
+        plain_lines.append(ex.steps[0])
+
+    share_text = "netcheck\n" + "\n".join(plain_lines + ["", "---"] + technical_lines)
+
+    return {
+        "ip": f.ip,
+        "port": f.port,
+        "code": f.code,
+        "severity": f.severity,
+        "plain": {
+            "heading": t("helper_plain_title", lang),
+            "title": ex.title,
+            "text": ex.text,
+            "first_step": ex.steps[0] if ex.steps else "",
+        },
+        "technical": {
+            "heading": t("helper_tech_title", lang),
+            "where": where_label,
+            "protocol": f.protocol,
+            "port": f.port,
+            "service": service,
+            "product": product,
+            "version": version,
+            "http_title": title,
+            "mac_masked": mac_masked,
+            "code": f.code,
+        },
+        "share_text": share_text,
+    }
