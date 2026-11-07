@@ -90,7 +90,7 @@ Rule for everything below: **nobody verifies their own work alone.** Every PR is
 
 **B: Analyzer and quality**
 1. ~~CSV line endings: write with `lineterminator="\n"` (today `\r\n`)~~ Done in PR #1; the official answer key uses LF.
-2. **G1 + G2 first** (small, P1): skip hidden files in `export`; accept a single file in `export`.
+2. ~~**G1 + G2 first** (small, P1): skip hidden files in `export`; accept a single file in `export`.~~ Done in PR #1, with tests.
    - **Done when:** tests prove both, and `export V3_small_office.xml` gives exactly the V3 rows of the folder export.
 3. `netcheck inventory <folder>` (§6.2) for hour 0 and hour 20.
 4. **Trap + mutation fixtures** (§7.5), about 10 files.

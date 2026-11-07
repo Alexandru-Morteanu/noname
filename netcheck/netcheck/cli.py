@@ -18,7 +18,7 @@ import sys
 from pathlib import Path
 
 from . import __version__
-from .export import analyze_folder, validate, write_csvs
+from .export import analyze_folder, analyze_path, validate, write_csvs
 from .history import (HistoryError, add_record, clear_history, diff, file_sha256, find_record, latest_network,
                       load_all, netcheck_home, previous_of, snapshot)
 from .i18n import LANGS, default_lang, t
@@ -178,13 +178,13 @@ def _print_file_results(results) -> None:
 
 
 def cmd_export(args) -> int:
-    folder = Path(args.folder)
-    if not folder.is_dir():
-        _err(f"{folder} is not a folder")
+    target = Path(args.folder)
+    if not target.is_dir() and not target.is_file():
+        _err(f"{target} is not a folder or a file")
         return EXIT_ERROR
-    results = analyze_folder(folder, args.pattern)
+    results = analyze_path(target, args.pattern)
     if not results:
-        _err(f"no files matching {args.pattern!r} in {folder}")
+        _err(f"no files matching {args.pattern!r} in {target}")
         return EXIT_ERROR
     out_dir = Path(args.out) if args.out else Path.cwd()
     f_path, s_path = write_csvs(results, out_dir)
@@ -334,8 +334,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--gateway", help="gateway IP, improves the device-type guess")
     p.set_defaults(func=cmd_analyze)
 
-    p = sub.add_parser("export", help="write findings.csv and scores.csv for a folder (FR-15)")
-    p.add_argument("folder")
+    p = sub.add_parser("export", help="write findings.csv and scores.csv for a folder or one file (FR-15)")
+    p.add_argument("folder", help="folder of scan files (hidden files skipped), or one scan file")
     p.add_argument("-o", "--out", help="output folder (default: current folder)")
     p.add_argument("--pattern", default="*.xml", help="file pattern (default: *.xml)")
     p.set_defaults(func=cmd_export)
