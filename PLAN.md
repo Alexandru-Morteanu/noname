@@ -34,7 +34,7 @@ We continue from Alexandru's repo `github.com/Alexandru-Morteanu/noname` (packag
 | `netinfo.py` | `netcheck detect`: interface, subnet, gateway (FR-01) |
 | `devices.py` | Masked MAC (random MACs fully masked), device-type guess (FR-03) |
 | `explain.py`, `i18n.py` | RO/EN explanation + 1–5 steps per code (FR-07, FR-08) |
-| `history.py` | Local history in `~/.netcheck` (JSON, owner-only), diff, alerts, `history clear` (FR-10, FR-13, NFR-02) |
+| `history/store.py` | Local history in `~/.netcheck` (JSON, owner-only), diff, alerts, `history clear` (FR-10, FR-13, NFR-02) |
 | `report.py`, `cli.py` | Terminal report incl. most dangerous device + first fix, `analyze --json` for the UI |
 | `tests/` | unittest: rules, safety, explain, history, Validation Set |
 
@@ -93,7 +93,7 @@ Rule for everything below: **nobody verifies their own work alone.** Every PR is
 | B9 | One-page technical summary | real numbers filled in at H21 | Vlad and C read it |
 | B10 | Hour-20 backup laptop: the Mac with a fresh clone of the `rc` commit | `export` on the Validation Set gives the same bytes as on Linux (`cmp`) | Vlad |
 
-#### C: third teammate (Windows): the UI, texts, accessibility
+#### C: Daniil (Windows): the UI, texts, accessibility
 | # | Task | Done when | Second check |
 |---|---|---|---|
 | C0 | Host the Windows lab targets for A1: file sharing (SMB), Remote Desktop if Windows Pro, fake telnet :2323 and fake FTP :21 (`220 (vsFTPd 2.3.4)`) Python listeners, no real login | visible in Vlad's scan | Vlad |
@@ -164,7 +164,7 @@ Rule for everything below: **nobody verifies their own work alone.** Every PR is
 | Bonus: Romanian tested with a non-technical person | ❌ | C5 |
 
 ### 0.8 Schedule from H2 (replaces §5 from here on)
-| Hours | A: Vlad | B: Alexandru | C: third teammate |
+| Hours | A: Vlad | B: Alexandru | C: Daniil |
 |---|---|---|---|
 | **2–3** | A1 lab session; A2 gitleaks | B0 Mac targets; then B1 inventory | C0 Windows targets; then C1 UI skeleton |
 | **3–6** | A3 before/after + sanitize; A4 timing and tuning | B2 trap set (C does the second check); B3 | C1 Home with picker and "Fix this first" |
@@ -241,7 +241,7 @@ Should: FR-12 (grounded Q&A), FR-13 (change alerts). Could: FR-14 (one-page repo
 |---|---|---|
 | **A: Live scan, lab, safety, history, release** | **Vlad** (Linux, the scanner and demo laptop) | `netinfo`, `scope`, `scanner`, `recheck`, `sanitize`; the hotspot lab and every capture; `history` hygiene for the demo; repo, CI, gitleaks; demo cheat sheet; the `final` release |
 | **B: Analyzer correctness and data** | **Alexandru** (macOS) | `nmap_xml`, `rules`, `export`, `report` ranking; trap and hostile tests; `inventory`; RO/EN CLI messages; the Standard results and History UI pages; Q&A; technical summary; hour-20 backup laptop |
-| **C: Experience** | **third teammate** (Windows) | the web UI (Home, Devices, Detail, Import, settings, "I fixed it", report); accessibility; proofreading the RO/EN texts and the references; unaided user tests |
+| **C: Experience** | **Daniil** (Windows) | the web UI (Home, Devices, Detail, Import, settings, "I fixed it", report); accessibility; proofreading the RO/EN texts and the references; unaided user tests |
 | **Shared** | everyone | lab targets on their own laptop (Mac: Docker + fake SSH; Windows: SMB/RDP + fake telnet/FTP); second checks; pitch; rehearsals |
 
 Each person may use Claude Code; CLAUDE.md applies to everyone.
@@ -291,16 +291,21 @@ Superseded by **§0.8** (schedule from H2). Fixed checkpoints stay: **H3** lab r
 
 The live scan only produces nmap XML, so lab scans, the Validation Set and the Test Set all go through **one code path**. The analyzer, history and UI run unprivileged (NFR-04). The UI renders from the same functions as the CSV and the CLI, so they cannot disagree.
 
-### 6.1 Repository layout
+### 6.1 Repository layout (after Daniil's refactor, PR #7: one sub-package per pipeline stage)
 ```
 netcheck/                      project folder: pyproject.toml, README.md
-  netcheck/                    the package
-    cli.py  __main__.py  _version.py
-    nmap_xml.py  models.py  rules.py  export.py          analyzer (FR-05/06/09/15)
-    netinfo.py  scope.py  scanner.py  devices.py         live scan (FR-01..04)
-    explain.py  i18n.py  report.py  textutil.py          texts and output (FR-07/08)
-    history.py                                           history, diff, alerts (FR-10/13)
-    web/                                                 UI (C1, to come)
+  netcheck/                    the package: cli.py  __main__.py  _version.py
+    discovery/netinfo.py       1  network detection (FR-01)
+    scan/scope.py, scanner.py  2  guardrail and live scan (FR-02/04)
+    parse/nmap_xml.py          3  safe parser (FR-05, NFR-03)
+    parse/devices.py, sanitize.py    MAC masking, device type, lab fixtures (FR-03, NFR-02)
+    analysis/rules.py          4  catalog, rules, standard score (FR-06/09)
+    history/store.py           5  history, diff, alerts (FR-10/13)
+    explain/explain.py, i18n.py  6  RO/EN texts and fix steps (FR-07/08, NFR-09)
+    export/export.py           7  CSV export and answer-key validation (FR-15)
+    report/report.py              terminal + JSON rendering shared by the CLI and the UI
+    web/                       8  UI (C1, to come)
+    core/models.py, textutil.py   data model and text cleaning
   tests/                       unittest; fixtures/validation (official), lab/ and traps/ to come
 docs/                          organizer-questions.md; demo-cheatsheet.md, technical-summary.md to come
 tools/git-hooks/pre-commit     gitleaks on staged changes
@@ -337,14 +342,14 @@ Finding     ip, port?, protocol?, code, severity, points, evidence (text built f
 
 ### 6.4 Interfaces the UI and other streams use
 ```text
-export.analyze_path(path, pattern) -> list[FileResult]       folder or one file, never raises
-export.write_csvs(results, out_dir)
-rules.analyze(scan) -> Analysis(scan, findings, score)
-report.analysis_to_dict(analysis, gateway) -> dict           = `analyze --json`
-report.most_dangerous_host(analysis), report.first_fix(analysis, lang, gateway)
-explain.explain_finding(finding, host, lang, gateway) -> Explanation
-history.snapshot(...), history.add_record(record), history.load_all(network),
-history.diff(old, new), history.clear_history()
+netcheck.export:   analyze_path(path, pattern) -> list[FileResult]   folder or one file, never raises
+                   write_csvs(results, out_dir)
+netcheck.analysis.rules: analyze(scan) -> Analysis(scan, findings, score)
+netcheck.report:   analysis_to_dict(analysis, gateway) -> dict        = `analyze --json`
+                   most_dangerous_host(analysis), first_fix(analysis, lang, gateway)
+netcheck.explain.explain: explain_finding(finding, host, lang, gateway) -> Explanation
+netcheck.history:  snapshot(...), add_record(record), load_all(network),
+                   diff(old, new), clear_history()
 ```
 
 ---
@@ -519,7 +524,7 @@ sudo -- nmap -sS -sU -sV --script http-title \
 
 ## 11. History and change alerts (FR-10, FR-13)
 
-**As built (`history.py`):**
+**As built (`history/store.py`):**
 - One JSON file per scan in `~/.netcheck/history` (override with `NETCHECK_HOME`), owner-only; the same file (by SHA-256) is stored once.
 - Scans are grouped by the range in the nmap command line, or by `--network <name>`.
 - **Diff** between two scans of one group (or any two chosen by hand): new and removed devices (by IP), opened and closed ports, resolved and new findings, score change and trend.
