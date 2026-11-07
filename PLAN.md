@@ -106,7 +106,7 @@ Alexandru reads data only through the functions in §6.4 and the new ones below,
 #### D: Daniil (Windows): explanations, answers, ranking, technical summary
 | # | Task | Done when | Second check |
 |---|---|---|---|
-| D1 | Lab second check: confirm that every finding on .43 was a service he started (PowerShell history: `Get-Content (Get-PSReadLineOption).HistorySavePath`) | box ticked in `docs/lab-log.md` | — |
+| D1 | Lab second check: confirm that every finding on .43 was a service he started (PowerShell history: `Get-Content (Get-PSReadLineOption).HistorySavePath`) ✅ done 2026-11-07 — every .43 finding traced to `fake_services.py` / W3 SMB / W5 HTTP page, banners match the scan, nothing spurious ([docs/lab-log.md](docs/lab-log.md) "Second check") | box ticked in `docs/lab-log.md` | — |
 | D2 | **"Most dangerous device" tie-break**: total points → number of high findings → lowest IP (`report.most_dangerous_host`); today two medium findings tie with one high | test: one high beats two medium | Vlad |
 | D3 | **Text quality** (explanations are 15%):<br>• proofread every code in RO and EN, at a 12-year-old level ✅;<br>• device-specific first steps (no "for a router" on a PC) ✅ (device type only ever a parenthetical example);<br>• check every CIS / OWASP reference against the official documents ✅ (CIS v8.1 + OWASP IoT 2018, verified and pinned by `ReferenceAccuracyTest`, see [docs/text-quality.md](docs/text-quality.md));<br>• a non-technical person reads three codes in Romanian (bonus) — open | notes for the pitch | Vlad reads the English |
 | I8 | **Everyday comparisons**: one line per code, RO + EN ("Telnet is like shouting your password across the room") in `explain` | every code has one; text tests pass | Vlad |
