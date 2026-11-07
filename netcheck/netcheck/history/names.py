@@ -12,7 +12,6 @@ import ipaddress
 import json
 from typing import Dict, Iterable, Optional
 
-from ..core.errors import LocalizedError
 from ..core.textutil import clean
 from .store import HistoryError, _private_dir, _write_json, netcheck_home
 
@@ -21,7 +20,7 @@ MAX_NAME = 40
 ANY_NETWORK = "*"  # a name that applies on every network
 
 
-class DeviceNameError(HistoryError, LocalizedError):
+class DeviceNameError(HistoryError):
     pass
 
 

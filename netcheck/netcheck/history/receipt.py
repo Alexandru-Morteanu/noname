@@ -15,13 +15,12 @@ import time
 from pathlib import Path
 from typing import Optional
 
-from ..core.errors import LocalizedError
 from .store import HistoryError, file_sha256, scans_dir
 
 RECEIPT_SCHEMA = 1
 
 
-class ReceiptError(HistoryError, LocalizedError):
+class ReceiptError(HistoryError):
     pass
 
 

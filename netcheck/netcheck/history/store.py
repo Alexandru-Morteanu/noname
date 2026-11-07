@@ -16,6 +16,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import List, Optional, Tuple
 
+from ..core.errors import LocalizedError
 from ..parse.devices import guess_device_type, mask_mac
 from ..core.models import ip_sort_key
 from ..analysis.rules import Analysis
@@ -23,8 +24,8 @@ from ..analysis.rules import Analysis
 SCHEMA = 1
 
 
-class HistoryError(Exception):
-    pass
+class HistoryError(LocalizedError):
+    """A history problem the user sees; the message exists in English and Romanian."""
 
 
 def netcheck_home() -> Path:
@@ -168,8 +169,8 @@ def find_record(ref: str, network: Optional[str] = None) -> dict:
     if len(matches) == 1:
         return matches[0]
     if not matches:
-        raise HistoryError(f"no scan '{ref}' in the history")
-    raise HistoryError(f"'{ref}' matches {len(matches)} scans - use a longer id")
+        raise HistoryError("hist_no_scan", ref=ref)
+    raise HistoryError("hist_ambiguous", ref=ref, count=len(matches))
 
 
 def clear_history() -> int:
