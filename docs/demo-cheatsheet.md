@@ -16,7 +16,7 @@ Every command below has been run once on the Validation Set. Placeholders are in
 |---|---|---|
 | Laptop on the hotspot **only** | `nmcli -t -f active,ssid dev wifi \| grep '^yes'` | `yes:RSH-…`; venue Wi-Fi forgotten, cable unplugged |
 | One real network | `python3 -m netcheck detect` | no `WARNING` line |
-| gitleaks installed | `gitleaks version` | prints a version |
+| gitleaks installed | `which gitleaks` | `/usr/bin/gitleaks` (the Ubuntu build prints no version number) |
 | Venue subnet noted (from a **phone's** Wi-Fi details, never by joining it) | write it here: `<VENUE_CIDR>` = ………… | — |
 | Test Set results kept | `tools/testset-run.sh <TESTSET_DIR> rc` (run from the repo root), then `cp -r ~/testset-run-*/results ~/testset-results` | same files as the upload (`RUN.txt` has their SHA-256) |
 | Test Set folder kept | `<TESTSET_DIR>` = ………… | — |

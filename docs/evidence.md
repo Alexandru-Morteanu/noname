@@ -38,7 +38,7 @@ A test name below like `test_lab.LabBeforeAfterTest.test_after` lives in `netche
 
 | Req | Status | Proof | Show it live |
 |---|---|---|---|
-| **NFR-01** no secrets, config by env vars | ✅ CI / 🟡 demo laptop | gitleaks job in CI on every push (whole history); `tools/git-hooks/pre-commit`; settings only via `NETCHECK_HOME`, `NETCHECK_LANG`, `NETCHECK_ALLOWLIST` | `gitleaks detect --source . --redact` (gitleaks still to be installed on the demo laptop, A2) |
+| **NFR-01** no secrets, config by env vars | ✅ | gitleaks job in CI on every push (whole history); `tools/git-hooks/pre-commit`; settings only via `NETCHECK_HOME`, `NETCHECK_LANG`, `NETCHECK_ALLOWLIST` | `gitleaks detect --source . --redact --no-banner` → `no leaks found`; the pre-commit hook blocks a staged key (tested) |
 | **NFR-02** masked MACs, local history, one-click delete | ✅ CLI | `test_safety.test_mac_masking`, `test_history.test_files_are_private_and_macs_masked`, `test_history.test_clear_deletes_only_netcheck_files`, `test_recheck.test_delete_my_history_also_deletes_rechecks`, `test_lab.test_no_full_mac_address_is_committed`, `test_sanitize` | `history clear` (UI button: FR-11) |
 | **NFR-03** hostile input | ✅ | `test_safety.HostileXmlTest` (XXE, billion laughs, external DTD, empty, truncated, binary, control chars), `test_report_inventory.test_report_escapes_scan_text` | cheat sheet check 5: broken file → clear error |
 | **NFR-04** least privilege | ✅ | only the nmap child runs under `sudo` (`scan/scanner.py`); the analyzer never needs root | the `sudo --` prefix in the dry run |
@@ -71,7 +71,7 @@ A test name below like `test_lab.LabBeforeAfterTest.test_after` lives in `netche
 | 4 | Guardrail refuses public IP + venue | ✅ | cheat sheet check 4; venue subnet to note at the venue (A8) |
 | 5 | Broken file: clear error, no crash | ✅ (CLI) | `analyze V7_broken.xml` |
 | 6 | Own lab before/after | ✅ | `history diff` in `~/.netcheck-lab`; spare: `tests/fixtures/lab/` |
-| 7 | No secrets | ✅ CI / 🟡 laptop | CI gitleaks job; install gitleaks on the demo laptop (A2) |
+| 7 | No secrets | ✅ | CI gitleaks job + `gitleaks detect` on the demo laptop → no leaks found |
 
 ## Still open: who closes what (task IDs from PLAN.md §0.5)
 | Open item | Owner |
@@ -79,7 +79,7 @@ A test name below like `test_lab.LabBeforeAfterTest.test_after` lives in `netche
 | FR-11 UI, NFR-08 accessibility, live check 2, UI for alerts / delete / broken file | Alexandru (U1–U4) |
 | NFR-09: CLI refusal and error messages in Romanian | Vlad (A11) |
 | Mutation fuzzer (accuracy confidence) | Vlad (A12) |
-| gitleaks on the demo laptop / venue subnet / `final` release | Vlad (A2 / A8 / A9) |
+| venue subnet / `final` release | Vlad (A8 / A9) |
 | "Most dangerous" tie-break, text proofreading, references, non-technical test | Daniil (D2, D3) |
 | Technical summary, hour-20 backup laptop | Daniil (D5, D6) |
 | Lab second check | Daniil (D1) |
