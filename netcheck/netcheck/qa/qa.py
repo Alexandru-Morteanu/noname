@@ -315,43 +315,104 @@ def _answer_about_port_anywhere(analysis, portid, lang, gateway) -> Answer:
 # public entry point
 # --------------------------------------------------------------------------
 
-def answer(analysis: Analysis, question: str, lang: str = "en", gateway: Optional[str] = None) -> Answer:
-    """Answer one question about `analysis`, grounded only in the scan."""
+def _dispatch(analysis, route, lang, gateway) -> Optional[Answer]:
+    """Run the deterministic answer builder for a resolved route, or None if the route
+    is 'cannot'/unresolved. Facts come only from these builders - never from the router."""
+    kind = route.kind
+    if kind == "about_port" and route.port is not None:
+        if route.ip:
+            return _answer_about_port(analysis, route.ip, route.port, lang, gateway)
+        return _answer_about_port_anywhere(analysis, route.port, lang, gateway)
+    if kind == "about_ip" and route.ip:
+        return _answer_about_ip(analysis, route.ip, lang, gateway)
+    if kind == "intent":
+        builders = {
+            "most_dangerous": lambda: _answer_most_dangerous(analysis, lang, gateway),
+            "first_fix": lambda: _answer_first_fix(analysis, lang, gateway),
+            "score": lambda: _answer_score(analysis, lang),
+            "count_devices": lambda: _answer_count_devices(analysis, lang),
+            "list_devices": lambda: _answer_list_devices(analysis, lang, gateway),
+            "findings": lambda: _answer_findings(analysis, lang, gateway),
+        }
+        build = builders.get(route.intent)
+        if build is not None:
+            return build()
+    return None
+
+
+def _keyword_route(analysis, q, lang):
+    """The deterministic matcher as a Route-like decision. Never fails, never needs a
+    network. This is the safety net under the optional LLM router."""
+    from .router import Route  # local import avoids a cycle at module load
+
+    ips = _ips_in(q)
+    port = _port_in(q)
+    if ips:
+        if port is not None:
+            return Route(kind="about_port", ip=ips[0], port=port, source="keyword")
+        return Route(kind="about_ip", ip=ips[0], source="keyword")
+    if port is not None:
+        return Route(kind="about_port", ip=None, port=port, source="keyword")
+    intent = _match(q, _INTENTS)
+    if intent:
+        return Route(kind="intent", intent=intent, source="keyword")
+    if _cannot(q):
+        return Route(kind="cannot", source="keyword")
+    return Route(kind="unknown", source="keyword")
+
+
+def answer(analysis: Analysis, question: str, lang: str = "en", gateway: Optional[str] = None,
+           use_router: bool = False) -> Answer:
+    """Answer one question about `analysis`, grounded only in the scan.
+
+    Routing (which grounded answer to run) can come from two places:
+      * the deterministic keyword matcher (default, offline, identical every run);
+      * an optional LLM *intent router* (`use_router=True` and NETCHECK_LLM_API_KEY set)
+        that handles phrasings the keywords miss ("how do I improve safety?").
+
+    The router only *classifies*; every fact still comes from the deterministic
+    builders below. If the router is off, errors, or returns anything that does not
+    resolve to a concrete answer, the keyword matcher is used - so behaviour degrades
+    to the deterministic path, never to a guess.
+    """
     if lang not in LANGS:
         lang = "en"
     q = (question or "").strip().lower()
     if not q:
         return Answer(_tr("unknown", lang), False, "unknown")
 
-    ips = _ips_in(q)
-    port = _port_in(q)
+    # Layer 1b: optional LLM router first. It may resolve the question to a concrete
+    # route; if it declines, hallucinates, or errors, route() returns None.
+    route = None
+    if use_router:
+        try:
+            from .router import route as llm_route, RouteContext
+            ctx = RouteContext(
+                ips=tuple(h.ip for h in analysis.scan.hosts),
+                ports=tuple(sorted({p.portid for h in analysis.scan.hosts for p in h.ports})),
+                hostnames=tuple(h.hostname for h in analysis.scan.hosts if h.hostname),
+            )
+            route = llm_route(question, lang, ctx)
+        except Exception:  # noqa: BLE001 - any router failure -> deterministic fallback
+            route = None
 
-    # A concrete IP (and maybe a port) in the question takes priority.
-    if ips:
-        if port is not None:
-            return _answer_about_port(analysis, ips[0], port, lang, gateway)
-        return _answer_about_ip(analysis, ips[0], lang, gateway)
-    if port is not None:
-        return _answer_about_port_anywhere(analysis, port, lang, gateway)
+    if route is not None:
+        if route.kind == "cannot":
+            return Answer(_tr("cannot", lang), False, "cannot")
+        resolved = _dispatch(analysis, route, lang, gateway)
+        if resolved is not None:
+            return resolved
+        # router gave something that did not resolve -> fall through to keywords
 
-    intent = _match(q, _INTENTS)
-    if intent == "most_dangerous":
-        return _answer_most_dangerous(analysis, lang, gateway)
-    if intent == "first_fix":
-        return _answer_first_fix(analysis, lang, gateway)
-    if intent == "score":
-        return _answer_score(analysis, lang)
-    if intent == "count_devices":
-        return _answer_count_devices(analysis, lang)
-    if intent == "list_devices":
-        return _answer_list_devices(analysis, lang, gateway)
-    if intent == "findings":
-        return _answer_findings(analysis, lang, gateway)
-
-    # Honestly decline questions the scan cannot answer.
-    if _cannot(q):
+    # Layer 1: deterministic keyword matcher (the always-available safety net).
+    kw = _keyword_route(analysis, q, lang)
+    if kw.kind == "cannot":
         return Answer(_tr("cannot", lang), False, "cannot")
-
+    if kw.kind == "unknown":
+        return Answer(_tr("unknown", lang), False, "unknown")
+    resolved = _dispatch(analysis, kw, lang, gateway)
+    if resolved is not None:
+        return resolved
     return Answer(_tr("unknown", lang), False, "unknown")
 
 

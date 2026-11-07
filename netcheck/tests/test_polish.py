@@ -174,7 +174,9 @@ class CacheTest(unittest.TestCase):
         ans = _answer_most_dangerous()
         reply = "Your camera 192.168.1.40 is the one to fix first, with 30 risk points over 2 findings."
         with tempfile.TemporaryDirectory() as d:
-            config = _enabled_config(d)
+            # judge off so the first call makes exactly one client call (reword only);
+            # this test is about the cache, not the judge.
+            config = PolishConfig(api_key="test-key", judge=False, cache_dir=d)
             c1 = FakeClient(reply=reply)
             t1, u1 = polish(ans, "q", "en", config=config, client=c1)
             self.assertTrue(u1)
@@ -227,11 +229,28 @@ class RetryFeedbackTest(unittest.TestCase):
     GOOD = "Your camera 192.168.1.40 is the main risk, with 30 points from 2 findings."
     BAD = "Your camera 192.168.1.40 has 99 risk points; see CVE-2021-0001."
 
-    def test_off_by_default_no_retry_single_call(self):
+    # These tests isolate the retry *circuit* (reword + one fed retry), so they turn the
+    # semantic judge OFF to count only reword calls; the judge has its own tests below.
+
+    def test_on_by_default_retries_once(self):
+        # retry is now ON by default: a bad first attempt is retried, not dropped.
         ans = _answer_most_dangerous()
         client = SequenceClient([self.BAD, self.GOOD])
         with tempfile.TemporaryDirectory() as d:
-            text, used = polish(ans, "q", "en", config=_enabled_config(d), client=client)  # retry_feedback False
+            # default config (retry on) but judge off to count reword calls cleanly
+            config = PolishConfig(api_key="k", judge=False, cache_dir=d)
+            text, used = polish(ans, "q", "en", config=config, client=client)
+        self.assertEqual(text, self.GOOD)       # recovered on the retry
+        self.assertTrue(used)
+        self.assertEqual(client.calls, 2)       # first + one retry
+
+    def test_retry_can_be_disabled(self):
+        # NETCHECK_LLM_RETRY=0 -> one attempt only, bad first attempt -> template.
+        ans = _answer_most_dangerous()
+        client = SequenceClient([self.BAD, self.GOOD])
+        with tempfile.TemporaryDirectory() as d:
+            config = PolishConfig(api_key="k", retry_feedback=False, judge=False, cache_dir=d)
+            text, used = polish(ans, "q", "en", config=config, client=client)
         self.assertEqual(text, ans.text)        # first (bad) attempt -> template
         self.assertFalse(used)
         self.assertEqual(client.calls, 1)       # and NO second call
@@ -239,9 +258,8 @@ class RetryFeedbackTest(unittest.TestCase):
     def test_retry_recovers_with_a_second_attempt(self):
         ans = _answer_most_dangerous()
         client = SequenceClient([self.BAD, self.GOOD])
-        config = PolishConfig(api_key="k", retry_feedback=True)
         with tempfile.TemporaryDirectory() as d:
-            config = PolishConfig(api_key="k", retry_feedback=True, cache_dir=d)
+            config = PolishConfig(api_key="k", retry_feedback=True, judge=False, cache_dir=d)
             text, used = polish(ans, "q", "en", config=config, client=client)
         self.assertEqual(text, self.GOOD)
         self.assertTrue(used)
@@ -251,7 +269,7 @@ class RetryFeedbackTest(unittest.TestCase):
         ans = _answer_most_dangerous()
         client = SequenceClient([self.BAD, self.GOOD])
         with tempfile.TemporaryDirectory() as d:
-            config = PolishConfig(api_key="k", retry_feedback=True, cache_dir=d)
+            config = PolishConfig(api_key="k", retry_feedback=True, judge=False, cache_dir=d)
             polish(ans, "q", "en", config=config, client=client)
         # the 2nd prompt must carry the specific reason (the invented number 99) and the bad text
         retry_prompt = client.users[1]
@@ -262,7 +280,7 @@ class RetryFeedbackTest(unittest.TestCase):
         ans = _answer_most_dangerous()
         client = SequenceClient([self.BAD, "Still wrong: 77 ports and CVE-2021-0002."])
         with tempfile.TemporaryDirectory() as d:
-            config = PolishConfig(api_key="k", retry_feedback=True, cache_dir=d)
+            config = PolishConfig(api_key="k", retry_feedback=True, judge=False, cache_dir=d)
             text, used = polish(ans, "q", "en", config=config, client=client)
         self.assertEqual(text, ans.text)        # both invalid -> template
         self.assertFalse(used)
@@ -272,14 +290,16 @@ class RetryFeedbackTest(unittest.TestCase):
         ans = _answer_most_dangerous()
         client = SequenceClient([self.GOOD, "would never be used"])
         with tempfile.TemporaryDirectory() as d:
-            config = PolishConfig(api_key="k", retry_feedback=True, cache_dir=d)
+            config = PolishConfig(api_key="k", retry_feedback=True, judge=False, cache_dir=d)
             text, used = polish(ans, "q", "en", config=config, client=client)
         self.assertEqual(text, self.GOOD)
         self.assertTrue(used)
         self.assertEqual(client.calls, 1)       # valid first time -> no retry even when enabled
 
     def test_env_flag_controls_retry(self):
-        for value, expected in (("1", True), ("true", True), ("on", True), ("0", False), ("", False)):
+        # retry is ON by default now: unset/empty -> True; only a falsey value turns it off.
+        for value, expected in (("1", True), ("true", True), ("on", True), ("0", False),
+                                ("off", False), ("", True)):
             try:
                 os.environ["NETCHECK_LLM_RETRY"] = value
                 os.environ["NETCHECK_LLM_API_KEY"] = "k"
@@ -287,6 +307,125 @@ class RetryFeedbackTest(unittest.TestCase):
             finally:
                 os.environ.pop("NETCHECK_LLM_RETRY", None)
                 os.environ.pop("NETCHECK_LLM_API_KEY", None)
+        # unset entirely -> default True
+        os.environ.pop("NETCHECK_LLM_RETRY", None)
+        os.environ["NETCHECK_LLM_API_KEY"] = "k"
+        try:
+            self.assertTrue(PolishConfig.from_env().retry_feedback)
+        finally:
+            os.environ.pop("NETCHECK_LLM_API_KEY", None)
+
+
+class RoutingClient:
+    """A fake that answers the reword call and the judge call differently, by looking
+    at the system prompt (the judge's prompt says 'reviewer'/'recenzent')."""
+
+    def __init__(self, reword_replies, judge_replies):
+        self.reword = list(reword_replies)
+        self.judge = list(judge_replies)
+        self.reword_calls = 0
+        self.judge_calls = 0
+        self.reword_users = []
+        self.judge_users = []
+
+    def complete(self, system, user):
+        low = system.lower()
+        if "reviewer" in low or "recenzent" in low:
+            self.judge_users.append(user)
+            r = self.judge[min(self.judge_calls, len(self.judge) - 1)]
+            self.judge_calls += 1
+            return r
+        self.reword_users.append(user)
+        r = self.reword[min(self.reword_calls, len(self.reword) - 1)]
+        self.reword_calls += 1
+        return r
+
+
+class JudgeTest(unittest.TestCase):
+    """Layer 3b: the semantic judge catches meaning distortion that numbers can't,
+    drives exactly one fed retry, and fails open when unreliable."""
+
+    GOOD = "Your camera 192.168.1.40 is the main risk, with 30 points from 2 findings."
+    # numerically clean (same numbers) but MEANING flipped - deterministic check passes
+    DISTORTED = "Your camera 192.168.1.40 is perfectly safe; nothing to worry about, 30/2."
+
+    def _ans(self):
+        return _answer_most_dangerous()
+
+    def test_judge_blocks_a_distorted_rewrite_then_retry_recovers(self):
+        ans = self._ans()
+        client = RoutingClient(
+            reword_replies=[self.DISTORTED, self.GOOD],         # 1st distorted, retry good
+            judge_replies=['{"faithful": false, "reason": "flipped the risk to safe"}',
+                           '{"faithful": true}'],               # judge rejects then accepts
+        )
+        with tempfile.TemporaryDirectory() as d:
+            config = PolishConfig(api_key="k", retry_feedback=True, judge=True, cache_dir=d)
+            text, used = polish(ans, "q", "en", config=config, client=client)
+        self.assertEqual(text, self.GOOD)       # recovered via the judge-fed retry
+        self.assertTrue(used)
+        self.assertEqual(client.reword_calls, 2)
+        self.assertEqual(client.judge_calls, 2)
+
+    def test_judge_feedback_is_in_the_retry_prompt(self):
+        ans = self._ans()
+        client = RoutingClient([self.DISTORTED, self.GOOD],
+                               ['{"faithful": false, "reason": "flipped the risk to safe"}',
+                                '{"faithful": true}'])
+        with tempfile.TemporaryDirectory() as d:
+            config = PolishConfig(api_key="k", retry_feedback=True, judge=True, cache_dir=d)
+            polish(ans, "q", "en", config=config, client=client)
+        # the 2nd reword prompt (the retry) must carry the judge's specific reason
+        self.assertEqual(client.reword_calls, 2)
+        retry_prompt = client.reword_users[1]
+        self.assertIn("flipped the risk to safe", retry_prompt)
+        self.assertIn("rejected", retry_prompt.lower())
+
+    def test_judge_fails_open_on_malformed_verdict(self):
+        # judge returns junk -> treated as faithful -> the clean rewrite stands
+        ans = self._ans()
+        client = RoutingClient([self.GOOD], ["not json at all"])
+        with tempfile.TemporaryDirectory() as d:
+            config = PolishConfig(api_key="k", retry_feedback=True, judge=True, cache_dir=d)
+            text, used = polish(ans, "q", "en", config=config, client=client)
+        self.assertEqual(text, self.GOOD)
+        self.assertTrue(used)
+
+    def test_distorted_both_times_falls_back_to_template(self):
+        ans = self._ans()
+        client = RoutingClient([self.DISTORTED, self.DISTORTED],
+                               ['{"faithful": false, "reason": "flipped"}',
+                                '{"faithful": false, "reason": "still flipped"}'])
+        with tempfile.TemporaryDirectory() as d:
+            config = PolishConfig(api_key="k", retry_feedback=True, judge=True, cache_dir=d)
+            text, used = polish(ans, "q", "en", config=config, client=client)
+        self.assertEqual(text, ans.text)        # judge blocked both -> template
+        self.assertFalse(used)
+
+    def test_judge_can_be_disabled(self):
+        # judge off: a distorted-but-numerically-clean rewrite is NOT caught (by design,
+        # the deterministic check only guards numbers). Proves the judge is what blocks it.
+        ans = self._ans()
+        client = RoutingClient([self.DISTORTED], ['{"faithful": false}'])
+        with tempfile.TemporaryDirectory() as d:
+            config = PolishConfig(api_key="k", retry_feedback=True, judge=False, cache_dir=d)
+            text, used = polish(ans, "q", "en", config=config, client=client)
+        self.assertEqual(text, self.DISTORTED)  # accepted because judge is off
+        self.assertTrue(used)
+        self.assertEqual(client.judge_calls, 0)
+
+    def test_judge_env_flag_default_on(self):
+        os.environ["NETCHECK_LLM_API_KEY"] = "k"
+        try:
+            os.environ.pop("NETCHECK_LLM_JUDGE", None)
+            self.assertTrue(PolishConfig.from_env().judge)          # default on
+            os.environ["NETCHECK_LLM_JUDGE"] = "0"
+            self.assertFalse(PolishConfig.from_env().judge)         # explicit off
+            os.environ["NETCHECK_LLM_JUDGE"] = "on"
+            self.assertTrue(PolishConfig.from_env().judge)
+        finally:
+            os.environ.pop("NETCHECK_LLM_JUDGE", None)
+            os.environ.pop("NETCHECK_LLM_API_KEY", None)
 
 
 class RedactionTest(unittest.TestCase):

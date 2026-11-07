@@ -7,6 +7,8 @@ the assistant works offline and reads the same way every time.
 """
 
 from .qa import Answer, answer, answer_to_dict
-from .polish import PolishConfig, polish, rejection_reason, validate_polish
+from .polish import PolishConfig, polish, rejection_reason, validate_polish, scan_fact_tokens
+from .router import Route, RouteContext, route
 
-__all__ = ["Answer", "answer", "answer_to_dict", "PolishConfig", "polish", "rejection_reason", "validate_polish"]
+__all__ = ["Answer", "answer", "answer_to_dict", "PolishConfig", "polish", "rejection_reason",
+           "validate_polish", "scan_fact_tokens", "Route", "RouteContext", "route"]
