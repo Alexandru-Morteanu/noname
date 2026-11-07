@@ -201,3 +201,58 @@ def lab_networks() -> Tuple[ipaddress.IPv4Network, ...]:
     except (NetDetectError, ValueError):
         return ()
     return tuple(sorted({a.iface.network for a in addrs if _usable(a) and is_virtual(a.interface)}))
+
+
+# --------------------------------------------------------------------------
+# Wi-Fi name (A10): the team hotspot must be called RSH-<team-number>
+# --------------------------------------------------------------------------
+
+HOTSPOT_PREFIX = "RSH-"
+
+
+def parse_nmcli_wifi(out: str, interface: str) -> Optional[str]:
+    """`nmcli -t -f ACTIVE,SSID,DEVICE dev wifi` -> the active SSID on `interface` (':' is escaped as '\\:')."""
+    for line in out.splitlines():
+        parts = re.split(r"(?<!\\):", line)
+        if len(parts) == 3 and parts[0] == "yes" and parts[2] == interface:
+            return parts[1].replace("\\:", ":").replace("\\\\", "\\") or None
+    return None
+
+
+def parse_networksetup(out: str) -> Optional[str]:
+    """macOS `networksetup -getairportnetwork <iface>`; newer macOS may hide the name (-> None)."""
+    m = re.match(r"\s*Current Wi-Fi Network:\s*(.+?)\s*$", out)
+    return m.group(1) if m else None
+
+
+def parse_netsh_wlan(out: str, interface: str) -> Optional[str]:
+    """Windows `netsh wlan show interfaces`: the SSID of the block whose Name is `interface`."""
+    name = ssid = None
+    for line in out.splitlines() + [""]:
+        if not line.strip():
+            if name == interface and ssid:
+                return ssid
+            name = ssid = None
+            continue
+        m = re.match(r"^\s*(Name|SSID)\s*:\s*(.*?)\s*$", line)
+        if m:
+            if m.group(1) == "Name":
+                name = m.group(2)
+            else:
+                ssid = m.group(2)
+    return None
+
+
+def wifi_ssid(interface: str) -> Optional[str]:
+    """Name of the Wi-Fi network on `interface`, or None if not Wi-Fi or it cannot be read."""
+    system = platform.system()
+    try:
+        if system == "Linux":
+            return parse_nmcli_wifi(_run(["nmcli", "-t", "-f", "ACTIVE,SSID,DEVICE", "dev", "wifi"]), interface)
+        if system == "Darwin":
+            return parse_networksetup(_run(["networksetup", "-getairportnetwork", interface]))
+        if system == "Windows":
+            return parse_netsh_wlan(_run(["netsh", "wlan", "show", "interfaces"]), interface)
+    except NetDetectError:
+        return None
+    return None

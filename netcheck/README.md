@@ -43,7 +43,7 @@ Before/after demo:
 netcheck diff tests/fixtures/validation/V6a_before.xml tests/fixtures/validation/V6b_after.xml --lang ro
 ```
 
-Hour 20 (Test Set):
+Hour 20 (Test Set) - `tools/testset-run.sh <TESTSET_DIR> rc` does the whole run and its checks; by hand:
 
 ```bash
 netcheck export path/to/test_set -o results/
@@ -60,17 +60,19 @@ python3 -m unittest discover -s tests -t .
 
 A live scan target must pass **all** of these, otherwise the tool prints `REFUSED` and exits with code 3:
 
-1. The laptop is on **one real network only**. If it is also on the venue Wi-Fi, Ethernet or a VPN,
+1. The laptop is on **the team hotspot**: if its Wi-Fi name can be read and does not start with `RSH-`,
+   the scan is refused (a cable or USB tethering only prints a warning).
+2. The laptop is on **one real network only**. If it is also on the venue Wi-Fi, Ethernet or a VPN,
    the scan is refused until that network is disconnected or the hotspot is named with
    `--interface IF` (nmap is then pinned to it with `-e`). Docker/VM networks do not count.
-2. IPv4 address or CIDR only — hostnames are refused (DNS could point anywhere).
-3. Completely inside private space (10/8, 172.16/12, 192.168/16). Public IPs, loopback and the mobile
+3. IPv4 address or CIDR only — hostnames are refused (DNS could point anywhere).
+4. Completely inside private space (10/8, 172.16/12, 192.168/16). Public IPs, loopback and the mobile
    operator's carrier-grade NAT range (100.64/10) are refused **even if put on the allowlist**.
-4. Completely inside the allowlist. The default is the subnet this laptop is connected to.
+5. Completely inside the allowlist. The default is the subnet this laptop is connected to.
    `--allow CIDR` (repeatable) or `NETCHECK_ALLOWLIST` can only narrow it or pick a local Docker lab
    network (setup D); they can never add a network the laptop is not on.
-5. At most a /24 (256 addresses).
-6. `--confirm` is required to actually scan. Rate is capped at 100 packets/s.
+6. At most a /24 (256 addresses).
+7. `--confirm` is required to actually scan. Rate is capped at 100 packets/s.
 
 The scanner laptop itself is left out with `--exclude <own IP>` (nmap reports no MAC for it, so it would look like an unknown device). Only the `nmap` process runs with `sudo` (NFR-04). Scan files are written with owner-only
 permissions to `~/.netcheck/scans/` (override: `--out` or `NETCHECK_HOME`). Every live scan is

@@ -49,6 +49,7 @@ class RecheckTest(unittest.TestCase):
     def recheck(self, *argv):
         out = io.StringIO()
         with mock.patch.object(cli, "detect_network", return_value=LAPTOP), \
+                mock.patch.object(cli, "wifi_ssid", return_value="RSH-TEST"), \
                 mock.patch.object(cli, "find_nmap", return_value="nmap"), \
                 mock.patch.object(cli, "top_tcp_ports", return_value="22,23,80,443"), \
                 mock.patch.object(cli, "run_scan", side_effect=self.fake_run_scan) as run, \

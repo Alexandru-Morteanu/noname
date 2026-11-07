@@ -24,7 +24,8 @@ from .export import analyze_folder, analyze_path, validate, write_csvs
 from .history import (HistoryError, add_recheck, add_record, clear_history, diff, file_sha256, find_record,
                       last_scan_with, latest_network, load_all, netcheck_home, previous_of, recheck_record, snapshot)
 from .explain.i18n import LANGS, default_lang, t
-from .discovery.netinfo import NetDetectError, detect_network, lab_networks
+from .core.textutil import clean
+from .discovery.netinfo import HOTSPOT_PREFIX, NetDetectError, detect_network, lab_networks, wifi_ssid
 from .parse.nmap_xml import ScanFileError, load_scan
 from .report import analysis_to_dict, paint, render_analysis, render_diff, render_history, render_recheck
 from .analysis.rules import analyze
@@ -130,6 +131,16 @@ def _guarded_target(target_text, allow, interface):
         target = check_target(target_text, allowlist)
     except ScopeError as exc:
         raise _refuse(str(exc))
+
+    if info is not None and target.subnet_of(info.network):  # the hotspot, not a local Docker lab network
+        ssid = wifi_ssid(info.interface)
+        if ssid is None:
+            print(paint("WARNING: ", "medium", sys.stdout.isatty())
+                  + f"could not read the Wi-Fi name of {info.interface} (cable, USB tethering, or the system hides it). "
+                  f"Make sure this is the team hotspot {HOTSPOT_PREFIX}<team-number>.", flush=True)
+        elif not ssid.startswith(HOTSPOT_PREFIX):
+            raise _refuse(f"this laptop is on the Wi-Fi '{clean(ssid, 64)}', not the team hotspot "
+                          f"({HOTSPOT_PREFIX}<team-number>). Connect to the team hotspot first.")
     print(f"In scope: {target} (allowlist: {', '.join(str(a) for a in allowlist)})", flush=True)
     return info, target
 
