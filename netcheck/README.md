@@ -89,6 +89,27 @@ references. Placeholders are filled only from the scan (IP, hostname, product, v
 title), so the text never mentions a port, version or device that the scan did not show. No LLM is
 needed; if one is added later, this text stays the fallback.
 
+### Optional LLM polish for `ask` (off by default)
+
+`netcheck ask --polish` can reword an answer to be warmer with an LLM. It is **off** unless
+`NETCHECK_LLM_API_KEY` is set; the facts never change and the built-in answer is always the
+fallback (on a bad key, timeout or any invented number/IP/link, you simply get the deterministic
+answer). The reworded text is cached on disk, so a question reads the same way twice and works
+offline after the first time.
+
+Settings come from environment variables, or from a local `.env` file (git-ignored, loaded
+automatically; a real environment variable always wins over `.env`):
+
+```bash
+cp .env.example .env         # then put your key in .env
+# .env:  NETCHECK_LLM_API_KEY=sk-...   (optional: NETCHECK_LLM_MODEL, _ENDPOINT, _TIMEOUT)
+python3 -m netcheck ask "which device is most dangerous?" scan.xml --polish
+```
+
+`gpt-4o-mini` (the default) is more than enough — each call is a few hundred tokens, about
+one-hundredth of a cent. Never commit `.env`; only `.env.example` is committed.
+
+
 ## History (FR-10) and privacy (NFR-02)
 
 Stored only in `~/.netcheck/history/` as one JSON file per scan, owner-only permissions, MACs

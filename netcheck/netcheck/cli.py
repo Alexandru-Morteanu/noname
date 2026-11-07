@@ -31,6 +31,7 @@ from .core.models import ip_sort_key
 from .explain.i18n import LANGS, default_lang, t
 from .core.errors import LocalizedError
 from .core.textutil import clean
+from .core.dotenv import load_dotenv
 from .discovery.netinfo import HOTSPOT_PREFIX, NetDetectError, detect_network, lab_networks, wifi_ssid
 from .parse.nmap_xml import ScanFileError, load_scan
 from .parse.inventory import collect as inventory_collect
@@ -712,6 +713,9 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv=None) -> int:
+    # Load a local, git-ignored .env (if any) before anything reads the environment.
+    # Real environment variables always win; a missing/bad .env is ignored.
+    load_dotenv()
     args = build_parser().parse_args(argv)
     try:
         return args.func(args)
