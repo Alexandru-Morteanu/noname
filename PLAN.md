@@ -23,6 +23,22 @@ The brief (`R Systems Hackathon 2026 - Participant Brief.pdf`) is the contract. 
 
 We continue from Alexandru's repo `github.com/Alexandru-Morteanu/noname` (package in `netcheck/`). It already matches this plan on almost everything that scores. **The code is the source of truth for names**; where this plan describes something the code already does differently but acceptably, the code wins (listed in §0.3).
 
+> ### ⚠️ Work in progress — claimed, do NOT duplicate (updated 2026-11-07)
+>
+> The package was reorganised into pipeline-stage sub-packages (merged to `main`, PR #7):
+> `core/ discovery/ scan/ parse/ analysis/ history/ explain/ export/ report/ web/`.
+> Import from the new paths (e.g. `from netcheck.analysis.rules import analyze`).
+>
+> **Dextar is building these now on branch `feature/qa-report-recheck`. Do not start them elsewhere:**
+> - **FR-12** grounded Q&A assistant → new `qa/` sub-package + `netcheck ask` command.
+> - **FR-14** one-page HTML report → `report/` + `netcheck report` command (print-to-PDF friendly).
+> - **Innovation** `netcheck recheck <ip> --confirm` (CLI side of "I fixed it, with proof") — device-only history record.
+> - *(dev aid)* `netcheck inventory FOLDER` to list services/states/versions/titles.
+>
+> **Still free for C / the UI owner: the whole `web/` sub-package (FR-11).** The UI is NOT being built here.
+> It reads `report.analysis_to_dict`, the new `qa.answer()` and the `history` functions, so it never
+> re-implements a rule. The Q&A/report/recheck work above exposes plain functions the UI can call.
+
 ### 0.2 Already done (do not rebuild)
 | Module | Covers |
 |---|---|
@@ -131,10 +147,10 @@ Rule for everything below: **nobody verifies their own work alone.** Every PR is
 | FR-08 1–5 ordered steps | ✅ | `explain.py` + tests |
 | FR-09 standard score | ✅ | Validation Set 8/8 |
 | FR-10 history + diff + trend | 🟡 | CLI done; lab before/after → A3; history hygiene → A6; UI page → B7 |
-| FR-11 simple UI | ❌ | **critical path** → C1–C4, B7 |
-| FR-12 grounded Q&A (Should) | ❌ | B8 |
+| FR-11 simple UI | ❌ | **critical path**, owned by C / UI stream → C1–C4, B7. NOT built by the Q&A/report work. |
+| FR-12 grounded Q&A (Should) | 🟡 | **in progress (Dextar, `feature/qa-report-recheck`):** deterministic `qa/` module + `netcheck ask` |
 | FR-13 change alerts (Should) | 🟡 | CLI done; UI → C2 |
-| FR-14 report (Could) | ❌ | C6 |
+| FR-14 report (Could) | 🟡 | **in progress (Dextar, `feature/qa-report-recheck`):** `netcheck report` one-page HTML |
 | FR-15 one-command export | ✅ | folder or single file, hidden files skipped, LF |
 | NFR-01 no secrets | 🟡 | gitleaks in CI + hook; demo laptop → A2 |
 | NFR-02 masked MACs, local history, one-click delete | 🟡 | masked in CLI/JSON/history; `history clear`; UI button → C2 |
@@ -158,7 +174,7 @@ Rule for everything below: **nobody verifies their own work alone.** Every PR is
 | Deliverable: pitch (≥ 2 speakers) | ❌ | §15.3, sections assigned at H12 |
 | Deliverable: tagged release `final` by H22 | ❌ | A9 |
 | Deliverable: signed rules of engagement | ❌ | everyone, hour 0 |
-| Innovation (10%) | ❌ | "one fix at a time, with proof" → A5 + C3 |
+| Innovation (10%) | 🟡 | "one fix at a time, with proof": `netcheck recheck` **in progress (Dextar)** + UI "I fixed it" → C3 |
 | Bonus: CIS / OWASP mapping | 🟡 | references in `explain.py`; verify → C5 |
 | Bonus: measured before/after | ❌ | A3 numbers into the pitch |
 | Bonus: Romanian tested with a non-technical person | ❌ | C5 |
@@ -322,8 +338,10 @@ tools/git-hooks/pre-commit     gitleaks on staged changes
 | `netcheck validate FOLDER` | Compare with `expected_findings.csv` / `expected_scores.csv` | user |
 | `netcheck diff OLD.xml NEW.xml` | What changed between two files (nothing stored) | user |
 | `netcheck history add\|list\|diff\|clear` | FR-10/13, NFR-02: local history, diff, alerts, delete my history | user |
-| *planned:* `netcheck recheck IP --confirm` | A5: one device, device-only history record | nmap child under `sudo` |
-| *planned:* `netcheck inventory FOLDER` | B1: services, states, versions, titles | user |
+| `netcheck recheck IP --confirm` | Innovation: one device, device-only history record (in progress, Dextar) | nmap child under `sudo` |
+| `netcheck ask "question" FILE` | FR-12: grounded Q&A, deterministic first, optional LLM (in progress, Dextar) | user |
+| `netcheck report FILE -o OUT.html` | FR-14: one-page HTML report, print-to-PDF (in progress, Dextar) | user |
+| `netcheck inventory FOLDER` | dev aid: services, states, versions, titles (in progress, Dextar) | user |
 | *planned:* `netcheck sanitize IN OUT` | A3: mask MACs and hostnames in a copy | user |
 | *planned:* `netcheck serve` | C1: the UI on `127.0.0.1` | user |
 
