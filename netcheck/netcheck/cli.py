@@ -36,7 +36,7 @@ from .discovery.netinfo import NetDetectError, team_hotspot, detect_network, lab
 from .parse.nmap_xml import ScanFileError, load_scan
 from .parse.inventory import collect as inventory_collect
 from .qa import answer as qa_answer, answer_to_dict as qa_answer_to_dict
-from .qa import PolishConfig, polish as qa_polish
+from .qa import PolishConfig, polish as qa_polish, scan_fact_tokens as qa_scan_facts
 from .report import analysis_to_dict, fix_plan, paint, progress_text, render_analysis, render_diff, render_fix_plan, render_history, render_receipt, render_recheck, render_why
 from .report.html_report import render_report
 from .analysis.rules import analyze
@@ -387,19 +387,26 @@ def cmd_ask(args) -> int:
     except ScanFileError as exc:
         _err(t("cannot_analyse", args.lang, name=Path(args.file).name, reason=_msg(exc, args.lang)), args.lang)
         return EXIT_ERROR
-    ans = qa_answer(analysis, args.question, lang=args.lang, gateway=args.gateway)
-    # D4: optional LLM polish. Off unless NETCHECK_LLM_API_KEY is set; the template
-    # text is always the fallback, and the facts/grounding never change.
+    # LLM layer. The *router* runs by default whenever a key is configured, so natural
+    # phrasings the keywords miss ("how do I improve safety?") still land on the right
+    # grounded answer. The *rewording* (warmer prose) stays behind --polish. Either way
+    # the facts and the grounding decision come from the deterministic builders.
+    config = PolishConfig.from_env()
+    ans = qa_answer(analysis, args.question, lang=args.lang, gateway=args.gateway,
+                    use_router=config.enabled)
     used_llm = False
     text = ans.text
     if args.polish:
-        config = PolishConfig.from_env()
         if not config.enabled:
             _err("--polish needs NETCHECK_LLM_API_KEY; showing the built-in answer", args.lang)
         else:
             # privacy: never send device hostnames off the machine (teammate #41)
             hostnames = [h.hostname for h in analysis.scan.hosts if h.hostname]
-            text, used_llm = qa_polish(ans, args.question, lang=args.lang, config=config, redact=hostnames)
+            # grounding: validate the rewording against the whole scan's facts, not
+            # only this one answer sentence (so a legitimately-implied number is kept)
+            facts = qa_scan_facts(analysis)
+            text, used_llm = qa_polish(ans, args.question, lang=args.lang, config=config,
+                                       redact=hostnames, scan_facts=facts)
     if args.json:
         payload = qa_answer_to_dict(ans)
         payload["display_text"] = text
