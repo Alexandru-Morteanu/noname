@@ -23,10 +23,28 @@ The brief (`R Systems Hackathon 2026 - Participant Brief.pdf`) is the contract. 
 
 We continue from Alexandru's repo `github.com/Alexandru-Morteanu/noname` (package in `netcheck/`). It already matches this plan on almost everything that scores. **The code is the source of truth for names**; where this plan describes something the code already does differently but acceptably, the code wins (listed in §0.3).
 
-> ### Status (updated after the lab, 2026-11-07)
-> The package is organised in pipeline-stage sub-packages (PR #7): `core/ discovery/ scan/ parse/ analysis/ history/ explain/ export/ report/ qa/ web/`.
-> Built and merged: tasks #1–#26 (§0.5), including every idea backend (#17–#23).
-> **The UI (`web/`, FR-11) belongs to Alexandru only, the LLM to Daniil, everything else to Vlad.** The task list is in §0.5 and the ideas in §0.6.
+> ### Where we stopped (2026-11-07, 22:45, before the break; `main` at PR #50)
+> - **Done and merged:** tasks #1–#26 and #57–#70 (§0.5). Every idea backend (#17–#23), the UI backend
+>   `netcheck.api` (#61) and its HTTP server with Swagger (#62).
+> - **Checks on `main`:**
+>   - CI is green on Linux, macOS, Windows and Python 3.9;
+>   - 289 tests pass;
+>   - Validation Set 24/24 rows and 8/8 scores;
+>   - mutation fuzzer 1410/1410;
+>   - gitleaks clean;
+>   - the hour-20 script was rehearsed on the Validation Set and its output equals the answer key;
+>   - 0 hostnames or MACs reach the LLM (`test_llm_privacy`).
+> - **The only big gap is the UI (#27–#39).** `web/` is still empty and no UI branch is pushed.
+>   - Its backend is ready: `python3 -m netcheck api`, then Swagger at http://127.0.0.1:8765/api/docs.
+>   - Everything else in the brief that is not UI is covered (§0.8).
+> - **Next, by owner:**
+>   - **Alexandru:** the UI, #27–#30 first.
+>   - **Daniil:** #40 (rewrite the summary's "LLM use"), #43, #44.
+>   - **Vlad:** #45 and #46 at the venue, then #47–#49 once the UI exists, #50 on Mac/Windows, then #51–#56 on the clock.
+> - **Layout:** pipeline-stage sub-packages `core/ discovery/ scan/ parse/ analysis/ history/ explain/ export/ report/ qa/ server/ web/`.
+>   Docs: `docs/demo/` (cheat sheet, pitch, summary, backup runbook), `docs/process/` (evidence, lab log, organizer questions),
+>   `docs/design/`, `docs/api/openapi.json`.
+> - **Owners:** the UI (`web/`, FR-11) belongs to Alexandru only, the LLM to Daniil, everything else to Vlad.
 
 ### 0.2 Already done (do not rebuild)
 | Module | Covers |
@@ -101,8 +119,26 @@ Done by re-reading `rules.py`, `nmap_xml.py`, `export.py` and `report.py` agains
 | 25 | One-page technical summary, first version ([docs/demo/technical-summary.md](docs/demo/technical-summary.md)) | Daniil | D5 |
 | 26 | Backup laptop runbook ([docs/demo/backup-laptop-runbook.md](docs/demo/backup-laptop-runbook.md)) + Windows `tools/testset-run.ps1`, drilled once | Daniil | D6 |
 
+#### Done since the renumbering (numbers continue after the open tasks)
+| # | Task | Owner | PR |
+|---|---|---|---|
+| 57 | QA sweep: every command on every file, broken and hostile files, both languages, 1344 runs, no crash. Fixed: `history add` kept the lab subnet (nmap args were cut at 300 chars); `history`, `detect` and `ask` notes now in RO | Vlad | #35, #39 |
+| 58 | Root README: setup without pip (Ubuntu's Python refuses it), file analysis and live scan commands; cheat sheet with `why` and `history receipt` | Vlad | #33, #39 |
+| 59 | Live scan progress ("Scanez... 1:05 · identific serviciile 45%") from nmap's `--stats-every`; Ctrl+C / timeout stop nmap through sudo | Vlad | #41 |
+| 60 | Guardrail: the Wi-Fi must be exactly `RSH-NONAME` (other teams' `RSH-…` hotspots refused); CLAUDE.md rule #1 updated | Vlad | #42 |
+| 61 | UI backend `netcheck.api`: one call per screen (home, device, finding, history, receipt), same answers as the CLI and the CSV | Vlad | #44 |
+| 62 | `netcheck api`: local JSON API (127.0.0.1, Host check, files by id, CSRF-safe writes), OpenAPI spec `docs/api/openapi.json`, classic Swagger UI at `/api/docs` (vendored, no CDN), grouped by tag | Vlad | #45, #46, #48 |
+| 63 | QA test: no hostname or MAC ever reaches the LLM, through every LLM layer (`tests/test_llm_privacy.py`) | Vlad | #50 |
+| 64 | Stdlib `.env` loader for the optional LLM key (`.env` is git-ignored) | Daniil | #32 |
+| 65 | UTF-8 console output, so Romanian prints on any console (Windows) | Daniil | #34 |
+| 66 | LLM polish: optional one retry with feedback when the check rejects a rewording | Daniil | #36 |
+| 67 | Hostnames redacted before anything is sent to the LLM (fixes #41) | Daniil | #37 |
+| 68 | Agentic LLM layer: intent router + semantic judge (facts still decided by code) | Daniil | #43 |
+| 69 | Multi-query expansion and the composer (several grounded answers into one paragraph), both verified, template fallback | Daniil | #47, #49 |
+| 70 | Docs reorganised (`docs/demo`, `docs/process`, `docs/design`); UI design references | Daniil | #38, #40 |
+
 #### Open: UI (Alexandru)
-Alexandru reads data only through the functions in §6.4 and the backends above (#18–#23). He **never re-implements a rule or a text**. If the UI needs data that doesn't exist yet, he asks its owner instead of computing it in the UI.
+Alexandru reads data only through the functions in §6.4 and the backends above (#18–#23). **The backend is ready:** in Python, `netcheck.api` (#61); over HTTP, `python3 -m netcheck api` with Swagger at `/api/docs` (#62). He **never re-implements a rule or a text**. If the UI needs data that doesn't exist yet, he asks its owner instead of computing it in the UI.
 
 | # | Task | Owner | Done when | Was |
 |---|---|---|---|---|
@@ -123,7 +159,7 @@ Alexandru reads data only through the functions in §6.4 and the backends above 
 #### Open: LLM (Daniil)
 | # | Task | Owner | Done when | Was |
 |---|---|---|---|---|
-| 40 | Choose the LLM: a cloud API key or a local model (any OpenAI-compatible endpoint through `NETCHECK_LLM_ENDPOINT`, e.g. Ollama). The key lives only in the environment. Write the choice in the technical summary's "LLM use" | Daniil | choice written down; works on the demo laptop | — |
+| 40 | Choose the LLM: a cloud API key or a local model (any OpenAI-compatible endpoint through `NETCHECK_LLM_ENDPOINT`, e.g. Ollama). The key lives only in the environment. Write the choice in the technical summary's "LLM use" **Now:** OpenAI-compatible endpoint with `NETCHECK_LLM_API_KEY` (`.env.example`). The summary still describes only the rewording; it must also cover the router, multi-query, composer and judge (#66–#69) and the privacy test (#63). | Daniil | choice written down; works on the demo laptop | — |
 | 41 | Privacy test: what is sent to the LLM never contains a MAC, hostname, raw banner or device name (#23). **✅ Fixed by Daniil (PR #37, hostnames redacted) and verified by QA:** `tests/test_llm_privacy.py` runs `ask --polish` with a key and a recording fake client through every LLM layer (router, multi-query, composer, polish, judge); no hostname or MAC is sent, even when the user types one; the test fails if the redaction is removed | Daniil | a unit test checks the exact request body | — |
 | 42 | *If time:* the same verified, optional polish for explanations and fix steps (the brief allows it), template text as the fallback | Daniil | off by default; tests show the fallback | — |
 | 43 | Fallback rehearsal: with the network or the key gone, every answer is template text and the demo still works | Daniil | rehearsed on the demo laptop | — |
@@ -132,11 +168,11 @@ Alexandru reads data only through the functions in §6.4 and the backends above 
 #### Open: quality assurance and everything else (Vlad)
 | # | Task | Owner | Done when | Was |
 |---|---|---|---|---|
-| 45 | Venue subnet for live check 4, read from a phone (the scanner never joins the venue Wi-Fi) | Vlad | in the cheat sheet | A8 |
+| 45 | Venue subnet for live check 4, read from a phone (the scanner never joins the venue Wi-Fi) **Candidate:** the venue Wi-Fi `UnivBuc` is `10.11.0.0/16` (seen when the laptop joined it by mistake; the guardrail refused the scan). Confirm it is the venue network, then write it in the cheat sheet. | Vlad | in the cheat sheet | A8 |
 | 46 | Ask the organizers the questions in [docs/process/organizer-questions.md](docs/process/organizer-questions.md) and write the answers in; question 19 (hosted LLM allowed?) goes to Daniil for #40 | Vlad | answered rows filled in | A14 |
-| 47 | Unaided user tests by H17, once in each language: someone who didn't build it gets the jury question | Vlad | every hesitation reported to Alexandru | U7 |
+| 47 | Unaided user tests by H17, once in each language: someone who didn't build it gets the jury question Waits for the UI. | Vlad | every hesitation reported to Alexandru | U7 |
 | 48 | Bonus: a non-technical person reads three codes in Romanian | Vlad | notes for the pitch | D3 |
-| 49 | UI QA: the Standard results page equals the CSV row by row; `Host` check and escaping tested; keyboard and contrast run | Vlad | findings reported to Alexandru, fixed | — |
+| 49 | UI QA: the Standard results page equals the CSV row by row; `Host` check and escaping tested; keyboard and contrast run Waits for the UI. Data is already pinned: `tests/test_api.py` and `tests/test_server.py` check every screen against the CLI and the CSV. | Vlad | findings reported to Alexandru, fixed | — |
 | 50 | G-core: validate 24/24 from a fresh clone on all 3 laptops; mutation fuzzer green. **Linux ✅ 2026-11-07** (fresh clone of `677f82a`, no install: 193 tests, 24/24, fuzzer 1410/1410, CSVs byte-identical to the answer key); macOS and Windows: ask Alexandru and Daniil to run the same 4 commands | Vlad | before H16 | — |
 | 51 | G-freeze: rehearse all 7 live checks; gitleaks clean | Vlad | H19 | — |
 | 52 | Pitch: assign the sections at H12, collect the numbers; everyone speaks about what they built. Draft ✅ [docs/demo/pitch.md](docs/demo/pitch.md) (script, checked numbers, demo path without the UI, jury Q&A) | Vlad | rehearsed twice | — |
@@ -175,22 +211,22 @@ Each idea has one backend task and one UI task, each with one owner (§0.5). Ord
 | Brief item | Status | Next task |
 |---|---|---|
 | FR-01 … FR-10, FR-15 | ✅ | — |
-| FR-11 simple UI | ❌ | **critical path** → #27–#29 |
+| FR-11 simple UI | ❌ | **critical path** → #27–#29; backend ready (`netcheck.api` #61, HTTP + Swagger #62) |
 | FR-12 Q&A, FR-13 alerts (CLI), FR-14 report | ✅ | UI for alerts → #28 |
 | NFR-01 no secrets | ✅ | CI + demo laptop (#11) |
 | NFR-02 one-click delete | 🟡 | UI button → #28 |
 | NFR-03 hostile input | 🟡 | oversized, truncated, XXE, `<script>` title/hostname: done in the fuzzer (#14); UI escaping + `Host` check → #27, tested by #49 |
-| NFR-06 grounded AI | ✅ | LLM output verified (#24); request privacy test → #41 |
+| NFR-06 grounded AI | ✅ | LLM output verified and judged (#24, #66–#69); no hostname or MAC sent (#67, test #63) |
 | NFR-07 performance | ✅ | a /24 in 153.9 s (#12) |
 | NFR-08 accessibility | ❌ | #30 |
-| NFR-09 RO + EN everywhere | ✅ / 🟡 | CLI messages (#13), texts (#16); UI → #28 |
+| NFR-09 RO + EN everywhere | ✅ / 🟡 | CLI messages (#13, #57), texts (#16), UTF-8 consoles (#65); UI → #28 |
 | Live check 2 (unaided UI) | ❌ | #27, tested by #47 |
 | Live checks 3, 5 in the UI | 🟡 | #28 (the CLI already works) |
-| Live check 4 venue range | 🟡 | #45 |
+| Live check 4 venue range | 🟡 | #45 (candidate `10.11.0.0/16`, to confirm); only `RSH-NONAME` may be scanned (#60) |
 | Live check 7 on the laptop | ✅ | #11 |
-| Technical summary | ✅ draft | [docs/demo/technical-summary.md](docs/demo/technical-summary.md) (#25); LLM section → #40; numbers at H21 → #55 |
+| Technical summary | 🟡 | [docs/demo/technical-summary.md](docs/demo/technical-summary.md) (#25); **LLM section out of date** → #40; numbers at H21 → #55 |
 | Release `final` + jury access | ❌ | #56 |
-| Innovation (10%) | 🟡 | all idea backends ✅ (#17–#23); UIs → #31–#36 |
+| Innovation (10%) | 🟡 | all idea backends ✅ (#17–#23), live scan progress (#59); UIs → #31–#36 |
 | Bonus: CIS / OWASP mapping, Romanian tested with a non-technical person | 🟡 | references verified (#16); non-technical reader → #48 |
 | Bonus: measured before/after | ✅ | 5 → 65 on our hotspot (#8) |
 
