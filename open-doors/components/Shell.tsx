@@ -15,7 +15,6 @@ const NAV: { path: string; key: TKey }[] = [
   { path: "/scan", key: "nav.scan" },
   { path: "/results", key: "nav.results" },
   { path: "/report", key: "nav.report" },
-  { path: "/intro", key: "nav.intro" },
 ];
 
 function BulbIcon({ on }: { on: boolean }) {
@@ -46,8 +45,6 @@ export function LightsButton() {
 export function Shell({ children }: { children: React.ReactNode }) {
   const { t, lang, setLang, fileRef, setFileRef, href } = useApp();
   const pathname = usePathname();
-  // /intro is a full-screen landing with its own header: no app chrome hidden (and focusable) under it
-  if (pathname === "/intro") return <>{children}</>;
 
   return (
     <div className="flex min-h-screen flex-col">
