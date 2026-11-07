@@ -7,6 +7,6 @@ the assistant works offline and reads the same way every time.
 """
 
 from .qa import Answer, answer, answer_to_dict
-from .polish import PolishConfig, polish
+from .polish import PolishConfig, polish, rejection_reason, validate_polish
 
-__all__ = ["Answer", "answer", "answer_to_dict", "PolishConfig", "polish"]
+__all__ = ["Answer", "answer", "answer_to_dict", "PolishConfig", "polish", "rejection_reason", "validate_polish"]

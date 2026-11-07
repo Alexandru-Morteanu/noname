@@ -10,7 +10,7 @@ import unittest
 from pathlib import Path
 
 from netcheck.qa.qa import Answer, answer
-from netcheck.qa.polish import (PolishConfig, allowed_tokens, polish, validate_polish)
+from netcheck.qa.polish import (PolishConfig, allowed_tokens, polish, rejection_reason, validate_polish)
 from netcheck.parse.nmap_xml import load_scan
 from netcheck.analysis.rules import analyze
 
@@ -30,6 +30,21 @@ class FakeClient:
         if self.raises is not None:
             raise self.raises
         return self.reply
+
+
+class SequenceClient:
+    """Returns the next reply from a list on each call; records the prompts it saw."""
+
+    def __init__(self, replies):
+        self.replies = list(replies)
+        self.calls = 0
+        self.users = []
+
+    def complete(self, system, user):
+        self.users.append(user)
+        reply = self.replies[self.calls] if self.calls < len(self.replies) else self.replies[-1]
+        self.calls += 1
+        return reply
 
 
 def _enabled_config(cache_dir=None):
@@ -170,6 +185,94 @@ class CacheTest(unittest.TestCase):
             text, used = polish(ans, "q", "en", config=config, client=client)
             self.assertEqual(text, ans.text)
             self.assertFalse(used)
+
+
+class RejectionReasonTest(unittest.TestCase):
+    def setUp(self):
+        self.ans = _answer_most_dangerous()
+        self.allowed = allowed_tokens(self.ans)
+
+    def test_none_for_a_valid_rewording(self):
+        good = "Your camera 192.168.1.40 is the main risk, with 30 points from 2 findings."
+        self.assertIsNone(rejection_reason(good, self.ans, self.allowed))
+
+    def test_names_the_invented_number(self):
+        reason = rejection_reason("The camera has 99 risk points.", self.ans, self.allowed)
+        self.assertIsNotNone(reason)
+        self.assertIn("99", reason)
+
+    def test_flags_each_forbidden_category(self):
+        self.assertIn("CVE", rejection_reason("See CVE-2021-12345.", self.ans, self.allowed))
+        self.assertIn("link", rejection_reason("Go to https://x.example now.", self.ans, self.allowed))
+        self.assertIn("email", rejection_reason("Mail a@b.co today.", self.ans, self.allowed))
+        # an IP stitched from allowed runs (192,168,1,80) but never in the original
+        self.assertIn("IP", rejection_reason("Also check 192.168.1.80 here.", self.ans, self.allowed))
+
+
+class RetryFeedbackTest(unittest.TestCase):
+    GOOD = "Your camera 192.168.1.40 is the main risk, with 30 points from 2 findings."
+    BAD = "Your camera 192.168.1.40 has 99 risk points; see CVE-2021-0001."
+
+    def test_off_by_default_no_retry_single_call(self):
+        ans = _answer_most_dangerous()
+        client = SequenceClient([self.BAD, self.GOOD])
+        with tempfile.TemporaryDirectory() as d:
+            text, used = polish(ans, "q", "en", config=_enabled_config(d), client=client)  # retry_feedback False
+        self.assertEqual(text, ans.text)        # first (bad) attempt -> template
+        self.assertFalse(used)
+        self.assertEqual(client.calls, 1)       # and NO second call
+
+    def test_retry_recovers_with_a_second_attempt(self):
+        ans = _answer_most_dangerous()
+        client = SequenceClient([self.BAD, self.GOOD])
+        config = PolishConfig(api_key="k", retry_feedback=True)
+        with tempfile.TemporaryDirectory() as d:
+            config = PolishConfig(api_key="k", retry_feedback=True, cache_dir=d)
+            text, used = polish(ans, "q", "en", config=config, client=client)
+        self.assertEqual(text, self.GOOD)
+        self.assertTrue(used)
+        self.assertEqual(client.calls, 2)       # exactly one retry
+
+    def test_retry_prompt_states_the_reason(self):
+        ans = _answer_most_dangerous()
+        client = SequenceClient([self.BAD, self.GOOD])
+        with tempfile.TemporaryDirectory() as d:
+            config = PolishConfig(api_key="k", retry_feedback=True, cache_dir=d)
+            polish(ans, "q", "en", config=config, client=client)
+        # the 2nd prompt must carry the specific reason (the invented number 99) and the bad text
+        retry_prompt = client.users[1]
+        self.assertIn("99", retry_prompt)
+        self.assertIn("rejected", retry_prompt.lower())
+
+    def test_retry_still_fails_closed_when_both_bad(self):
+        ans = _answer_most_dangerous()
+        client = SequenceClient([self.BAD, "Still wrong: 77 ports and CVE-2021-0002."])
+        with tempfile.TemporaryDirectory() as d:
+            config = PolishConfig(api_key="k", retry_feedback=True, cache_dir=d)
+            text, used = polish(ans, "q", "en", config=config, client=client)
+        self.assertEqual(text, ans.text)        # both invalid -> template
+        self.assertFalse(used)
+        self.assertEqual(client.calls, 2)       # tried once + one retry, then stopped
+
+    def test_no_retry_when_first_attempt_is_valid(self):
+        ans = _answer_most_dangerous()
+        client = SequenceClient([self.GOOD, "would never be used"])
+        with tempfile.TemporaryDirectory() as d:
+            config = PolishConfig(api_key="k", retry_feedback=True, cache_dir=d)
+            text, used = polish(ans, "q", "en", config=config, client=client)
+        self.assertEqual(text, self.GOOD)
+        self.assertTrue(used)
+        self.assertEqual(client.calls, 1)       # valid first time -> no retry even when enabled
+
+    def test_env_flag_controls_retry(self):
+        for value, expected in (("1", True), ("true", True), ("on", True), ("0", False), ("", False)):
+            try:
+                os.environ["NETCHECK_LLM_RETRY"] = value
+                os.environ["NETCHECK_LLM_API_KEY"] = "k"
+                self.assertEqual(PolishConfig.from_env().retry_feedback, expected, value)
+            finally:
+                os.environ.pop("NETCHECK_LLM_RETRY", None)
+                os.environ.pop("NETCHECK_LLM_API_KEY", None)
 
 
 if __name__ == "__main__":

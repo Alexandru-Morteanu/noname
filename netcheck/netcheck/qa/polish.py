@@ -15,10 +15,16 @@ LLM:
   * **Deterministic demo.** Results are cached on disk, keyed by the evidence, the
     language and the original text, so a question reads the same way twice and works
     offline once cached. Temperature 0 is requested from the model as well.
+  * **Fail-closed, one shot by default.** A rejected rewording is discarded and the
+    template is shown - there is no retry unless `NETCHECK_LLM_RETRY` is set, which
+    enables exactly ONE extra attempt whose prompt states precisely why the first was
+    rejected. Even then, a second failure falls back to the template. Off for the
+    deterministic demo.
 
 Public API:
   polish(ans, question, lang, config=None, client=None, cache=None) -> (text, used_llm)
   validate_polish(candidate, original, allowed_tokens) -> bool
+  rejection_reason(candidate, original, allowed_tokens) -> str | None
   PolishConfig.from_env()
 """
 
@@ -47,6 +53,11 @@ MAX_SENTENCES = 3
 MAX_CHARS = 600
 
 
+def _env_flag(name: str) -> bool:
+    """A boolean from an env var: 1/true/yes/on (any case) is True; anything else False."""
+    return os.environ.get(name, "").strip().lower() in ("1", "true", "yes", "on")
+
+
 @dataclass(frozen=True)
 class PolishConfig:
     api_key: Optional[str] = None
@@ -54,6 +65,7 @@ class PolishConfig:
     endpoint: str = "https://api.openai.com/v1/chat/completions"
     timeout: float = 8.0
     cache_dir: Optional[str] = None
+    retry_feedback: bool = False   # off by default -> one attempt, deterministic demo
 
     @property
     def enabled(self) -> bool:
@@ -67,6 +79,7 @@ class PolishConfig:
             endpoint=os.environ.get("NETCHECK_LLM_ENDPOINT", "https://api.openai.com/v1/chat/completions"),
             timeout=float(os.environ.get("NETCHECK_LLM_TIMEOUT", "8")),
             cache_dir=os.environ.get("NETCHECK_LLM_CACHE") or None,
+            retry_feedback=_env_flag("NETCHECK_LLM_RETRY"),
         )
 
 
@@ -100,32 +113,47 @@ def validate_polish(candidate: str, original: Answer, allowed: Set[str]) -> bool
     Rejects: empty text, anything too long, any new number (not in `allowed`), and
     any CVE id, URL, email or phone number at all (the scan never produces these).
     """
+    return rejection_reason(candidate, original, allowed) is None
+
+
+def rejection_reason(candidate: str, original: Answer, allowed: Set[str]) -> Optional[str]:
+    """None if `candidate` is a safe rewording, otherwise a short, specific reason
+    (used both to reject and, when retrying, to tell the model exactly what to fix).
+
+    This is the single source of truth; `validate_polish` is just "reason is None".
+    """
     text = (candidate or "").strip()
-    if not text or len(text) > MAX_CHARS:
-        return False
+    if not text:
+        return "the text was empty"
+    if len(text) > MAX_CHARS:
+        return f"the text was longer than {MAX_CHARS} characters"
     if len(_SENTENCE_END.findall(text)) > MAX_SENTENCES:
-        return False
+        return f"there were more than {MAX_SENTENCES} sentences"
     # categorically forbidden: the scan cannot produce these, so neither may the polish
-    if _CVE.search(text) or _URL.search(text) or _EMAIL.search(text):
-        return False
+    if _CVE.search(text):
+        return "it contained a CVE id, which the scan never provides"
+    if _URL.search(text):
+        return "it contained a link/URL, which the scan never provides"
+    if _EMAIL.search(text):
+        return "it contained an email address, which the scan never provides"
     # IPs are validated on their own below; remove them first so a dotted IPv4 is not
     # mistaken for a phone number by the phone pattern.
     without_ips = _IP.sub(" ", text)
     if _PHONE.search(without_ips):
-        return False
+        return "it contained a phone number, which the scan never provides"
     # every number in the candidate must already be allowed by the evidence
-    for run in _digit_runs(text):
-        if run not in allowed:
-            return False
+    new_numbers = sorted(run for run in _digit_runs(text) if run not in allowed)
+    if new_numbers:
+        return f"it introduced number(s) not in the facts: {', '.join(new_numbers)}"
     # every IP must be one the original mentioned (IPs are made of allowed runs, but
     # this stops the model stitching allowed runs into a new address)
     original_ips = set(_IP.findall(original.text)) | {
         ip for src in (*original.evidence, *original.refs) for ip in _IP.findall(src)
     }
-    for ip in _IP.findall(text):
-        if ip not in original_ips:
-            return False
-    return True
+    new_ips = sorted(ip for ip in _IP.findall(text) if ip not in original_ips)
+    if new_ips:
+        return f"it introduced IP address(es) not in the facts: {', '.join(new_ips)}"
+    return None
 
 
 # --------------------------------------------------------------------------
@@ -153,6 +181,20 @@ def _build_user_prompt(ans: Answer, question: str, lang: str) -> str:
             f"{label[1]}: {ans.text}\n"
             f"{label[2]}: {evidence}\n"
             f"{label[3]}: {refs}")
+
+
+def _build_retry_prompt(ans: Answer, question: str, lang: str, bad: str, reason: str) -> str:
+    """A second-attempt prompt that tells the model exactly why attempt 1 was rejected.
+    Used only when retry_feedback is on and the first candidate failed validation."""
+    head = {
+        "en": (f"Your previous rewrite was rejected because {reason}. "
+               "Rewrite it again using ONLY the facts below; do not add any number, port, IP, link, "
+               "CVE, email or phone number that is not already in the facts. Your rejected attempt was:"),
+        "ro": (f"Reformularea ta anterioară a fost respinsă pentru că {reason}. "
+               "Reformuleaz-o din nou folosind DOAR faptele de mai jos; nu adăuga niciun număr, port, IP, "
+               "link, CVE, email sau număr de telefon care nu este deja în fapte. Încercarea respinsă a fost:"),
+    }[lang]
+    return f"{head}\n\"{bad}\"\n\n{_build_user_prompt(ans, question, lang)}"
 
 
 # --------------------------------------------------------------------------
@@ -255,13 +297,19 @@ def polish(ans: Answer, question: str, lang: str = "en",
 
     try:
         client = client or HTTPLLMClient(config)
-        candidate = client.complete(_SYSTEM[lang], _build_user_prompt(ans, question, lang))
+        candidate = (client.complete(_SYSTEM[lang], _build_user_prompt(ans, question, lang)) or "").strip()
+        reason = rejection_reason(candidate, ans, allowed)
+        if reason is not None and config.retry_feedback:
+            # one retry, with specific feedback on why attempt 1 was rejected
+            retry = (client.complete(_SYSTEM[lang],
+                                     _build_retry_prompt(ans, question, lang, candidate, reason)) or "").strip()
+            if rejection_reason(retry, ans, allowed) is None:
+                candidate, reason = retry, None
     except Exception:  # noqa: BLE001 - any client/network/parse error -> template fallback
         return ans.text, False
 
-    candidate = (candidate or "").strip()
-    if not validate_polish(candidate, ans, allowed):
-        return ans.text, False
+    if reason is not None:
+        return ans.text, False  # still invalid after the attempt(s): fail closed
 
     if cache:
         _cache_write(config, key, candidate)
