@@ -113,7 +113,7 @@ Alexandru reads data only through the functions in §6.4 and the new ones below,
 | I1-b | **Best next fix** backend: `report.fix_plan(analysis, lang)` → per fix: the findings it closes, points gained, **score after**, effort ("about 2 min, no tools"), ordered by gain for least effort | test on the lab and the Validation Set | Alexandru uses it in U5 |
 | I3-b | **"Ask my helper" card** backend: `explain.helper_card(finding, host, lang)` → a plain layer (for grandma) + a technical layer (port, service, version, masked MAC), text only; the QR is drawn by the UI | test: no raw MAC, both languages | Vlad |
 | I5-b | **"Something new"** backend: plain sentences for the new devices and newly opened ports of a `history.diff` ("Your new camera opened a video stream anyone on your Wi-Fi can watch") | test on V6a/V6b and a crafted diff | Alexandru |
-| D4 | Optional LLM polish for `ask` (§10 Layer 2), only after the above; the template answer stays the fallback | — | Vlad |
+| D4 | Optional LLM polish for `ask` (§10 Layer 2), only after the above; the template answer stays the fallback ✅ built: `qa/polish.py` + `ask --polish`; off unless `NETCHECK_LLM_API_KEY` is set, output verified (no invented number/IP/CVE/URL/phone, length capped), disk-cached, template fallback on any failure | — | Vlad |
 | D5 | One-page technical summary (draft at H18, numbers at H21) | in `docs/` | Vlad |
 | D6 | Hour-20: reviewer of the run, and the **backup laptop** (Windows, fresh clone of the `rc` commit, `export` on the Validation Set compared with `cmp`) | ready by H19 | Vlad |
 
@@ -316,7 +316,7 @@ tools/git-hooks/pre-commit     gitleaks on staged changes
 | `netcheck diff OLD.xml NEW.xml` | What changed between two files (nothing stored) | user |
 | `netcheck history add\|list\|diff\|clear` | FR-10/13, NFR-02: local history, diff, alerts, delete my history | user |
 | `netcheck recheck IP [--network N] [--json] --confirm` | Innovation: one device, device-only record in `$NETCHECK_HOME/rechecks` (**built by Vlad, PR #9**) | nmap child under `sudo` |
-| `netcheck ask "question" FILE` | FR-12: grounded Q&A, deterministic, never invents (built, Daniil, PR #11) | user |
+| `netcheck ask "question" FILE [--polish]` | FR-12: grounded Q&A, deterministic, never invents (built, Daniil, PR #11); `--polish` adds the optional LLM rewording (D4, off without `NETCHECK_LLM_API_KEY`, template fallback) | user |
 | `netcheck report FILE -o OUT.html` | FR-14: one-page HTML report, print-to-PDF (built, Daniil, PR #11) | user |
 | `netcheck inventory FOLDER` | services, states, versions, titles for hour 0/20 review (built, Daniil, PR #11) | user |
 | `netcheck sanitize IN OUT` | A3: mask MACs and hostnames in a copy (built, PR #6) | user |
@@ -523,16 +523,18 @@ sudo -- nmap -sS -sU -sV --script http-title \
 - Tests already check both languages, the two-sentence limit and that the text uses only scan values.
 - **CLI messages** (guardrail, dry run, errors) also go through `i18n.py` in RO and EN (A11, Vlad).
 
-### Layer 2: optional LLM polish (Daniil, D4, after the Musts)
-- **Input:** the small evidence object only (§9).
-- **Validation before display:** every number in the output appears in the evidence; no CVE IDs, URLs or phone numbers; sentence and step limits hold. On failure, show the template.
-- Cache keyed by hash(evidence, language), so the demo works offline and reads the same way twice.
-- The key comes only from `NETCHECK_LLM_API_KEY`. Without it, everything runs on templates.
+### Layer 2: optional LLM polish (Daniil, D4 — **built** in `qa/polish.py`, exposed as `ask --polish`)
+- **Off by default.** Runs only when `NETCHECK_LLM_API_KEY` is set (organizer question 19). Without a key the CLI prints a short notice and shows the built-in answer; `analyze`/`report`/the Validation and Test runs never touch it.
+- **Input:** only the deterministic `Answer` (its text, evidence and references) — never the raw scan. The reword prompt is temperature 0 and asks for ≤ 3 short sentences, plain language, no new facts.
+- **Validation before display (`validate_polish`):** every number in the reworded text must already appear in the answer/evidence; any new IP, or any CVE id, URL, email or phone number at all, is refused; length and sentence caps hold. On failure — or any client/network/parse error — the original template answer is returned (NFR-06).
+- **Never polished:** the "the scan cannot answer that" and "I can only answer from what the scan shows" messages stay exact (facts and the "I don't know" decision live in `qa.py`).
+- **Deterministic demo:** results are cached on disk under `$NETCHECK_HOME/llm-cache`, keyed by hash(answer text + evidence + language), and re-validated on read, so a question reads the same way twice and works offline once cached.
+- **No new dependency:** the default client uses the stdlib (`urllib`) against any OpenAI-compatible endpoint (`NETCHECK_LLM_ENDPOINT`); a different client can be injected for tests. `tests/test_polish.py` covers off-by-default, the validator (invented number / new IP / CVE / URL / email / phone / length / sentences), the valid-reply path, error and invalid-reply fallback, the cache hit, and a tampered-cache rejection — all with a fake client, so no test hits the network.
 
 ### Layer 3: question assistant (FR-12, built: `netcheck ask`, Daniil)
 - **Deterministic first:** "Which device is the most dangerous, and what should I do first?" is answered by code (`report.most_dangerous_host`, `report.first_fix`).
 - **"Most dangerous" is defined once:** highest total points on the device → more high-severity findings → lowest IP (D2, Daniil; the code today goes straight from points to the IP).
-- **Free-form questions** go to the LLM with the structured evidence of the selected scan; banners and hostnames are delimited as data. The model returns evidence references; code checks each one exists, otherwise a fixed message.
+- **Free-form questions** are answered by the deterministic matcher from the scan; the optional polish (Layer 2) may only reword that answer, never change its facts or its references. Prompt-injection text inside a banner or hostname is treated as data and cannot introduce a new number, IP or link (the polish output is validated).
 - **When the scan cannot answer** ("is my password strong?"), say so and suggest what would.
 - **Adversarial test list:** a port not in the scan, a CVE request, a request to scan another network, a question in Romanian, a prompt injection inside a banner.
 
