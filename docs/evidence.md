@@ -73,10 +73,14 @@ A test name below like `test_lab.LabBeforeAfterTest.test_after` lives in `netche
 | 6 | Own lab before/after | ✅ | `history diff` in `~/.netcheck-lab`; spare: `tests/fixtures/lab/` |
 | 7 | No secrets | ✅ CI / 🟡 laptop | CI gitleaks job; install gitleaks on the demo laptop (A2) |
 
-## Still open (as of this page)
-- **FR-11 UI and NFR-08 accessibility** (Alexandru). Live check 2 depends on them.
-- **NFR-09:** CLI refusal and error messages in Romanian.
-- **A2:** gitleaks on the demo laptop.
-- **A8:** the venue subnet for check 4.
-- **A9:** the `final` tag + GitHub Release.
-- **Lab second check:** Daniil confirms the services he started ([lab-log.md](lab-log.md)).
+## Still open: who closes what (task IDs from PLAN.md §0.5)
+| Open item | Owner |
+|---|---|
+| FR-11 UI, NFR-08 accessibility, live check 2, UI for alerts / delete / broken file | Alexandru (U1–U4) |
+| NFR-09: CLI refusal and error messages in Romanian | Vlad (A11) |
+| Mutation fuzzer (accuracy confidence) | Vlad (A12) |
+| gitleaks on the demo laptop / venue subnet / `final` release | Vlad (A2 / A8 / A9) |
+| "Most dangerous" tie-break, text proofreading, references, non-technical test | Daniil (D2, D3) |
+| Technical summary, hour-20 backup laptop | Daniil (D5, D6) |
+| Lab second check | Daniil (D1) |
+| Innovation ideas I1–I9 (backend + UI) | see PLAN.md §0.6 |
