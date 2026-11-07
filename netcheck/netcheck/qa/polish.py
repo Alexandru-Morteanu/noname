@@ -80,6 +80,8 @@ class PolishConfig:
     cache_dir: Optional[str] = None
     retry_feedback: bool = True    # on by default -> one judge-fed retry (circuit breaker)
     judge: bool = True             # on by default -> LLM semantic faithfulness check
+    multiquery: bool = True        # on by default -> expand the question into reformulations
+    multiquery_n: int = 3          # how many reformulations to try (incl. the original)
 
     @property
     def enabled(self) -> bool:
@@ -87,6 +89,10 @@ class PolishConfig:
 
     @classmethod
     def from_env(cls) -> "PolishConfig":
+        try:
+            mq_n = int(os.environ.get("NETCHECK_LLM_MULTIQUERY_N", "3"))
+        except (TypeError, ValueError):
+            mq_n = 3
         return cls(
             api_key=os.environ.get("NETCHECK_LLM_API_KEY") or None,
             model=os.environ.get("NETCHECK_LLM_MODEL", "gpt-4o-mini"),
@@ -95,6 +101,8 @@ class PolishConfig:
             cache_dir=os.environ.get("NETCHECK_LLM_CACHE") or None,
             retry_feedback=_env_flag_default("NETCHECK_LLM_RETRY", True),
             judge=_env_flag_default("NETCHECK_LLM_JUDGE", True),
+            multiquery=_env_flag_default("NETCHECK_LLM_MULTIQUERY", True),
+            multiquery_n=max(1, min(mq_n, 6)),
         )
 
 

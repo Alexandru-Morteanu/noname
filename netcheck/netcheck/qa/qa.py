@@ -30,6 +30,19 @@ from ..report.report import first_fix, host_points, most_dangerous_host, priorit
 
 LANGS = ("en", "ro")
 
+# Fixed ordering for merged multi-query answers: most actionable first. Keeps the
+# merged text byte-identical regardless of the order reformulations arrived in.
+_INTENT_RANK = {
+    "most_dangerous": 0,
+    "first_fix": 1,
+    "findings": 2,
+    "about_ip": 3,
+    "about_port": 4,
+    "score": 5,
+    "list_devices": 6,
+    "count_devices": 7,
+}
+
 # Intent keywords. Order matters: the first intent whose keywords match wins.
 _INTENTS = (
     ("most_dangerous", ("most dangerous", "most risky", "worst device", "biggest risk", "riskiest",
@@ -361,38 +374,28 @@ def _keyword_route(analysis, q, lang):
     return Route(kind="unknown", source="keyword")
 
 
-def answer(analysis: Analysis, question: str, lang: str = "en", gateway: Optional[str] = None,
-           use_router: bool = False) -> Answer:
-    """Answer one question about `analysis`, grounded only in the scan.
+def _route_context(analysis):
+    from .router import RouteContext
+    return RouteContext(
+        ips=tuple(h.ip for h in analysis.scan.hosts),
+        ports=tuple(sorted({p.portid for h in analysis.scan.hosts for p in h.ports})),
+        hostnames=tuple(h.hostname for h in analysis.scan.hosts if h.hostname),
+    )
 
-    Routing (which grounded answer to run) can come from two places:
-      * the deterministic keyword matcher (default, offline, identical every run);
-      * an optional LLM *intent router* (`use_router=True` and NETCHECK_LLM_API_KEY set)
-        that handles phrasings the keywords miss ("how do I improve safety?").
 
-    The router only *classifies*; every fact still comes from the deterministic
-    builders below. If the router is off, errors, or returns anything that does not
-    resolve to a concrete answer, the keyword matcher is used - so behaviour degrades
-    to the deterministic path, never to a guess.
-    """
-    if lang not in LANGS:
-        lang = "en"
+def _resolve_one(analysis, question, lang, gateway, use_router):
+    """Resolve ONE phrasing to a grounded Answer. Router first (if on), then the
+    deterministic keyword matcher as the always-available safety net. Returns an Answer
+    (which may be the honest 'cannot'/'unknown')."""
     q = (question or "").strip().lower()
     if not q:
         return Answer(_tr("unknown", lang), False, "unknown")
 
-    # Layer 1b: optional LLM router first. It may resolve the question to a concrete
-    # route; if it declines, hallucinates, or errors, route() returns None.
     route = None
     if use_router:
         try:
-            from .router import route as llm_route, RouteContext
-            ctx = RouteContext(
-                ips=tuple(h.ip for h in analysis.scan.hosts),
-                ports=tuple(sorted({p.portid for h in analysis.scan.hosts for p in h.ports})),
-                hostnames=tuple(h.hostname for h in analysis.scan.hosts if h.hostname),
-            )
-            route = llm_route(question, lang, ctx)
+            from .router import route as llm_route
+            route = llm_route(question, lang, _route_context(analysis))
         except Exception:  # noqa: BLE001 - any router failure -> deterministic fallback
             route = None
 
@@ -404,7 +407,6 @@ def answer(analysis: Analysis, question: str, lang: str = "en", gateway: Optiona
             return resolved
         # router gave something that did not resolve -> fall through to keywords
 
-    # Layer 1: deterministic keyword matcher (the always-available safety net).
     kw = _keyword_route(analysis, q, lang)
     if kw.kind == "cannot":
         return Answer(_tr("cannot", lang), False, "cannot")
@@ -414,6 +416,84 @@ def answer(analysis: Analysis, question: str, lang: str = "en", gateway: Optiona
     if resolved is not None:
         return resolved
     return Answer(_tr("unknown", lang), False, "unknown")
+
+
+def _answer_route_key(ans: Answer):
+    """A stable identity for de-duplicating merged answers by WHICH grounded thing they
+    describe (not by their prose). Same intent + same refs == same route."""
+    return (ans.intent, tuple(ans.refs))
+
+
+def _merge_answers(answers, lang: str) -> Answer:
+    """Deterministically merge the grounded answers from several reformulations.
+
+    - Drop ungrounded pieces (cannot/unknown) unless EVERY piece was ungrounded, in
+      which case return a single honest cannot/unknown (never fabricate coverage).
+    - De-duplicate by resolved route, so two reformulations that hit the same intent
+      collapse to one.
+    - Order the surviving pieces by a FIXED key (intent rank, then refs) so the merged
+      text is byte-identical regardless of the order the reformulations arrived in.
+    - Union evidence and refs (deduped, sorted). The LLM chose WHAT to fetch; this code
+      decides order, dedup and what may appear. No prose is generated here (that is the
+      separate, deferred composer).
+    """
+    grounded = [a for a in answers if a.grounded and a.intent not in ("cannot", "unknown")]
+    if not grounded:
+        # prefer an explicit "cannot" over a vague "unknown" if any branch said so
+        for a in answers:
+            if a.intent == "cannot":
+                return Answer(_tr("cannot", lang), False, "cannot")
+        return Answer(_tr("unknown", lang), False, "unknown")
+
+    # dedup by route, keeping first occurrence
+    unique = {}
+    for a in grounded:
+        unique.setdefault(_answer_route_key(a), a)
+    ordered = sorted(unique.values(), key=lambda a: (_INTENT_RANK.get(a.intent, 99), tuple(a.refs)))
+
+    if len(ordered) == 1:
+        return ordered[0]
+
+    text = " ".join(a.text for a in ordered)
+    evidence = sorted({e for a in ordered for e in a.evidence})
+    refs = sorted({r for a in ordered for r in a.refs})
+    return Answer(text, True, "multi", evidence=evidence, refs=refs)
+
+
+def answer(analysis: Analysis, question: str, lang: str = "en", gateway: Optional[str] = None,
+           use_router: bool = False, use_multiquery: bool = False) -> Answer:
+    """Answer one question about `analysis`, grounded only in the scan.
+
+    Routing (which grounded answer to run) can come from two places:
+      * the deterministic keyword matcher (default, offline, identical every run);
+      * an optional LLM *intent router* (`use_router=True` and NETCHECK_LLM_API_KEY set)
+        that handles phrasings the keywords miss ("how do I improve safety?").
+
+    With `use_multiquery=True` (and a key), the question is first expanded into a few
+    reformulations; each is resolved (router + keyword fallback) and the grounded
+    answers are merged DETERMINISTICALLY (see _merge_answers). The LLM only widens which
+    grounded pieces are retrieved; it never writes a fact and never changes their order.
+
+    If the router/expansion is off, errors, or returns nothing that resolves, behaviour
+    degrades to the single deterministic keyword answer - never to a guess.
+    """
+    if lang not in LANGS:
+        lang = "en"
+    q = (question or "").strip()
+    if not q:
+        return Answer(_tr("unknown", lang), False, "unknown")
+
+    if use_multiquery:
+        try:
+            from .multiquery import expand
+            phrasings = expand(question, lang, _route_context(analysis))
+        except Exception:  # noqa: BLE001 - expansion failure -> single query
+            phrasings = [question]
+        if len(phrasings) > 1:
+            pieces = [_resolve_one(analysis, p, lang, gateway, use_router) for p in phrasings]
+            return _merge_answers(pieces, lang)
+
+    return _resolve_one(analysis, question, lang, gateway, use_router)
 
 
 def answer_to_dict(ans: Answer) -> dict:
