@@ -60,6 +60,12 @@ STRINGS = {
                    "ro": "Aceasta este prima scanare a acestei rețele în istoric - încă nu avem cu ce compara."},
     "history": {"en": "HISTORY", "ro": "ISTORIC"},
     "history_empty": {"en": "History is empty.", "ro": "Istoricul este gol."},
+    # ask (FR-12)
+    "ask_no_evidence": {"en": "(the scan does not contain evidence to answer this)",
+                        "ro": "(scanarea nu conține dovezi ca să răspundem la asta)"},
+    "ask_based_on": {"en": "based on: {refs}", "ro": "pe baza: {refs}"},
+    "ask_polished": {"en": "(wording polished by the optional assistant; the facts are from the scan)",
+                     "ro": "(formulare îmbunătățită de asistentul opțional; faptele sunt din scanare)"},
     # detect
     "det_interface": {"en": "Interface : {value}", "ro": "Interfață : {value}"},
     "det_address": {"en": "Address   : {value}", "ro": "Adresă    : {value}"},

@@ -131,6 +131,13 @@ class CliInRomanianTest(unittest.TestCase):
         self.assertIn("Scanat", out.getvalue())
 
 
+    def test_ask_notes_in_romanian(self):
+        _, out, _ = self.run_cli(["ask", "what is the weather?", str(FIXTURES / "V1_home_basic.xml"), "--lang", "ro"])
+        self.assertIn("(scanarea nu conține dovezi ca să răspundem la asta)", out)
+        _, out, _ = self.run_cli(["ask", "what about 192.168.1.1?", str(FIXTURES / "V1_home_basic.xml"), "--lang", "ro"])
+        self.assertIn("pe baza: 192.168.1.1", out)
+        self.assertNotIn("based on", out)
+
 class LongCommandLineTest(unittest.TestCase):
     def test_network_is_read_after_a_thousand_ports(self):
         """A live scan lists ~1000 ports before the target; the history must still find the subnet."""

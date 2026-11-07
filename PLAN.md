@@ -737,7 +737,7 @@ Lab setup, architecture, assumptions (§7.6 decisions), limitations, LLM use, pr
 - [ ] Everyone has read the brief and §0.5–§0.6 of this plan
 
 **Submission (from the brief)**
-- [ ] Rules-of-engagement form signed by everyone (hour 0)
+- [x] Rules-of-engagement form signed by everyone (hour 0)
 - [x] Lab: ≥ 3 targets, ≥ 5 finding types, scans saved as nmap XML (`docs/process/lab-log.md`)
 - [x] Validation Set reproduced: 24 rows, no extras, correct scores (CI)
 - [x] Guardrail refuses public and out-of-allowlist ranges; `--confirm` required

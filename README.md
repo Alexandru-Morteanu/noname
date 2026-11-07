@@ -10,6 +10,25 @@ python3 -m unittest discover -s tests -t .               # all tests (also run b
 # optional `netcheck` command: pip install -e . inside a venv (Ubuntu's system Python refuses a global pip install)
 ```
 
+**Analyse a scan file** (offline, no network, no admin rights):
+```bash
+python3 -m netcheck analyze tests/fixtures/validation/V4_legacy.xml --lang ro   # score, most dangerous device, fixes
+python3 -m netcheck plan tests/fixtures/lab/lab_before.xml --lang ro            # fix plan with the score after each fix
+python3 -m netcheck ask "which device is most dangerous?" <file.xml>           # questions, answered only from the scan
+python3 -m netcheck report <file.xml> -o report.html                           # one-page report, print to PDF
+```
+
+**Live scan** (needs `nmap`; only on a network you own, e.g. the team hotspot `RSH-…`):
+```bash
+python3 -m netcheck detect                     # interface, subnet, gateway
+python3 -m netcheck scan                       # dry run: shows the exact nmap command, scans nothing
+python3 -m netcheck scan --confirm --lang ro   # the real scan (asks for sudo for nmap only), saved to the history
+python3 -m netcheck recheck <IP> --confirm     # after a fix: that one device again, what is resolved
+python3 -m netcheck history diff --lang ro     # before/after: resolved findings, score trend
+python3 -m netcheck history clear --yes        # delete my history
+```
+All commands: [netcheck/README.md](netcheck/README.md).
+
 **Scanning only on our own hotspot.** The live scan refuses, before nmap starts:
 - public IPs;
 - any network the laptop is not on;
