@@ -26,6 +26,7 @@ We continue from Alexandru's repo `github.com/Alexandru-Morteanu/noname` (packag
 > ### Status (updated after the lab, 2026-11-07)
 > The package is organised in pipeline-stage sub-packages (PR #7): `core/ discovery/ scan/ parse/ analysis/ history/ explain/ export/ report/ qa/ web/`.
 > Built and merged: Q&A `ask`, HTML `report`, `inventory` (Daniil, PR #11); `recheck` (Vlad, PR #9).
+> Idea backends built (Daniil, branch `daniil/ideas-backend`): I8 everyday comparisons, I1-b `report.fix_plan` (+ `netcheck plan`), I3-b `explain.helper_card`, I5-b `report.new_things`, and the D2 most-dangerous tie-break (points → #high → lowest IP). The UI halves (U5) are Alexandru's.
 > **The UI (`web/`, FR-11) belongs to Alexandru only.** Vlad and Daniil own everything else. The task lists are in §0.5 and the ideas in §0.6.
 
 ### 0.2 Already done (do not rebuild)
@@ -123,12 +124,12 @@ Each idea has **one backend owner** (data, in Python, tested) and the **UI part 
 
 | # | Idea | What the user sees | Backend | UI | Effort |
 |---|---|---|---|---|---|
-| I1 | Best next fix + score preview | "Close this → score 45 → 65 · about 2 min, no tools"; biggest gain for least effort first | Daniil (I1-b) | Alexandru | ~2 h |
+| I1 | Best next fix + score preview | "Close this → score 45 → 65 · about 2 min, no tools"; biggest gain for least effort first | Daniil (I1-b) ✅ `report.fix_plan` | Alexandru | ~2 h |
 | I2 | Fix wizard + proof receipt | checkboxes → "Check now" (`recheck`) → green tick → a receipt with times, what closed and SHA-256 of both scans | Vlad (I2-b) | Alexandru | ~3 h |
 | I4 | "Why do we say this?" (glass box) | the exact scan entry next to the rule that fired | Vlad (I4-b) | Alexandru | ~2 h |
-| I8 | Everyday comparisons | one memorable line per finding | Daniil (I8) | shown in detail | ~1 h |
-| I3 | "Ask my helper" card | two layers (grandma / IT person) + a QR to send on WhatsApp, no internet | Daniil (I3-b) | Alexandru (QR from a **vendored** JS library, no CDN) | ~2 h |
-| I5 | "I just plugged in something new" | only the new devices and what they opened, in plain words | Daniil (I5-b) | Alexandru | ~2 h |
+| I8 | Everyday comparisons | one memorable line per finding | Daniil (I8) ✅ `explain.ANALOGIES` | shown in detail | ~1 h |
+| I3 | "Ask my helper" card | two layers (grandma / IT person) + a QR to send on WhatsApp, no internet | Daniil (I3-b) ✅ `explain.helper_card` | Alexandru (QR from a **vendored** JS library, no CDN) | ~2 h |
+| I5 | "I just plugged in something new" | only the new devices and what they opened, in plain words | Daniil (I5-b) ✅ `report.new_things` | Alexandru | ~2 h |
 | I7 | Name your devices | "Do you recognise it?" → name it → names in every later scan | Vlad (I7-b) | Alexandru | ~1–2 h |
 | I6 | Read aloud in Romanian | a speaker button (browser speech, offline) | — | Alexandru, if time | ~1 h |
 | I9 | House map | each device a room, each open port a door | — | Alexandru, if time | ~4 h |
@@ -309,6 +310,7 @@ tools/git-hooks/pre-commit     gitleaks on staged changes
 | `netcheck detect [--json]` | FR-01: interface, subnet, gateway, other networks, lab networks | user |
 | `netcheck scan [TARGET] [--allow CIDR] [--interface IF] [--rate N] [--out DIR] --confirm` | FR-02/04: guarded live scan; without `--confirm` a dry run that prints the command | nmap child under `sudo` |
 | `netcheck analyze FILE [--lang ro\|en] [--json] [--short] [--gateway IP]` | Human-readable analysis; `--json` is what the UI reads (both languages) | user |
+| `netcheck plan FILE [--lang ro\|en] [--json] [--gateway IP]` | I1: best next fix - ordered fix plan with a score preview per step (built, Daniil) | user |
 | `netcheck export FOLDER\|FILE -o OUT [--pattern GLOB]` | FR-15: `findings.csv` + `scores.csv`; hidden files skipped; one file for the live re-run; never touches history | user |
 | `netcheck validate FOLDER` | Compare with `expected_findings.csv` / `expected_scores.csv` | user |
 | `netcheck diff OLD.xml NEW.xml` | What changed between two files (nothing stored) | user |
@@ -340,9 +342,30 @@ netcheck.export:   analyze_path(path, pattern) -> list[FileResult]   folder or o
 netcheck.analysis.rules: analyze(scan) -> Analysis(scan, findings, score)
 netcheck.report:   analysis_to_dict(analysis, gateway) -> dict        = `analyze --json`
                    most_dangerous_host(analysis), first_fix(analysis, lang, gateway)
+                   fix_plan(analysis, lang, gateway) -> list[dict]     I1-b, = `plan --json`
+                   new_things(diff, lang, gateway) -> dict             I5-b
 netcheck.explain.explain: explain_finding(finding, host, lang, gateway) -> Explanation
+                   helper_card(finding, host, lang, gateway) -> dict   I3-b
 netcheck.history:  snapshot(...), add_record(record), load_all(network),
                    diff(old, new), clear_history()
+```
+
+**Idea-backend return shapes (for Alexandru's U5; posted here so the UI can stub against them):**
+```text
+fix_plan -> [ {ip, port, protocol, code, severity, where, title, first_step,
+               effort, points_gained, score_before, score_after}, ... ]
+            ordered: biggest point gain first, then least effort; score_before/after
+            is the running standard score as the fixes above are applied (last = 100).
+helper_card -> {ip, port, code, severity,
+                plain:     {heading, title, text, first_step},
+                technical: {heading, where, protocol, port, service, product, version,
+                            http_title, mac_masked, code},    # mac is ALWAYS masked
+                share_text}   # plain-text block the UI turns into a QR, no internet
+new_things -> {nothing_new, summary,
+               new_devices: [{ip, sentence, detail, open_ports:[{protocol,port,service,what,risk}]}],
+               new_ports:   [{ip, protocol, port, service, sentence, risk, detail}]}
+Explanation now also carries: .analogy (I8 everyday comparison) and .effort (I1 effort text).
+analysis_to_dict findings now include "analogy": {en, ro}.
 ```
 
 ---
