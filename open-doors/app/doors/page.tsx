@@ -200,7 +200,7 @@ function ClipInline({ visual }: { visual: StepVisual }) {
   return (
     <figure className="mt-5 max-w-2xl">
       <p className="mb-2 text-[16px] font-semibold text-ink">▶ {t("doors.visual")}</p>
-      <video className="w-full rounded-2xl border border-line bg-black" src={visual.src} poster={visual.poster} muted loop playsInline controls preload="none" />
+      <video className="w-full rounded-2xl border border-line bg-black" src={visual.src} poster={visual.poster} autoPlay muted loop playsInline controls preload="auto" />
       <figcaption className="mt-2 text-[15px] text-muted">{t("doors.visualNote")}</figcaption>
     </figure>
   );
