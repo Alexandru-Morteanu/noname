@@ -96,7 +96,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             <DoorLogo className="h-7 w-7" />
             <span className="hidden text-[15px] font-semibold tracking-[-0.02em] xl:inline">{t("app.name")}</span>
           </Link>
-          <nav className="od-island-nav min-w-0 flex-1 overflow-x-auto lg:flex-none lg:overflow-visible" aria-label="Main">
+          <nav className="od-island-nav relative min-w-0 flex-1 overflow-x-auto lg:flex-none lg:overflow-visible" aria-label="Main">
             <ul className="flex gap-1 lg:justify-center">
               {NAV.map((n) => {
                 const active = n.path === "/" ? pathname === "/" : pathname.startsWith(n.path);

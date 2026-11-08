@@ -141,7 +141,7 @@ function ScanChoice() {
   return (
     <label className="inline-flex items-center gap-2">
       <span>{t("home.shownScan")}</span>
-      <FilePicker value={fileRef} onChange={setFileRef} ariaLabel={t("home.shownScan")} className="!w-auto max-w-[17rem] !py-1.5 font-mono !text-xs" />
+      <FilePicker value={fileRef} onChange={setFileRef} ariaLabel={t("home.shownScan")} className="!w-auto max-w-[17rem] !py-1.5 !text-sm" />
     </label>
   );
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import type { SyntheticEvent } from "react";
+import { useState, type SyntheticEvent } from "react";
 import { DeviceIcon } from "@/components/DeviceIcon";
 import { DoorHelp } from "@/components/DoorHelp";
 import { buttonClass, Empty, PageHeader, SeverityBadge } from "@/components/ui";
@@ -130,6 +130,8 @@ function DoorCard({ n, f, host, file, llm, isGateway = false }: { n: number; f: 
         </ol>
       </div>
 
+      <ShareHelp f={f} host={host} steps={steps} />
+
       {fileRef && <DoorHelp file={fileRef} door={key} steps={steps} llm={llm} />}
 
       <details className="mt-4 border-t border-line pt-4">
@@ -161,6 +163,59 @@ function DoorCard({ n, f, host, file, llm, isGateway = false }: { n: number; f: 
         </div>
       )}
     </article>
+  );
+}
+
+/**
+ * "Send to someone who can help": a ready-made message (the problem, the device, the repair steps
+ * exactly as shown) for a grandchild, a friend or the internet provider. Nothing leaves the laptop
+ * unless the person presses WhatsApp or Email themselves; no hostname and no MAC go in the message.
+ */
+function ShareHelp({ f, host, steps }: { f: Finding; host?: Host; steps: string[] }) {
+  const { t, lang } = useApp();
+  const [copied, setCopied] = useState(false);
+  const device = `${host ? `${host.device_type_label[lang]} · ` : ""}${where(f)}`;
+  const message = [
+    t("doors.share.hello"),
+    "",
+    `${t("doors.share.problem")}: ${f.title[lang]} (${t(`sev.${f.severity}`)})`,
+    `${t("doors.share.device")}: ${device}`,
+    "",
+    `${t("doors.share.todo")}:`,
+    ...steps.map((s, i) => `${i + 1}. ${s}`),
+    "",
+    t("doors.share.sig"),
+  ].join("\n");
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(message);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      /* clipboard blocked: the WhatsApp and Email buttons still work */
+    }
+  };
+  return (
+    <div className="mt-5 rounded-2xl border border-line bg-surface-2 p-4 sm:p-5">
+      <p className="text-[17px] font-semibold text-ink">{t("doors.share")}</p>
+      <p className="mt-1 text-[15px] text-muted">{t("doors.shareText")}</p>
+      <div className="mt-3 flex flex-wrap gap-2.5">
+        <a
+          href={`https://wa.me/?text=${encodeURIComponent(message)}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={`${buttonClass("accent")} !h-12 !px-6 !text-base`}
+        >
+          {t("doors.shareWa")}
+        </a>
+        <a href={`mailto:?subject=${encodeURIComponent(t("doors.share.subject"))}&body=${encodeURIComponent(message)}`} className={`${buttonClass()} !h-12 !px-6 !text-base`}>
+          {t("doors.shareMail")}
+        </a>
+        <button type="button" onClick={copy} className={`${buttonClass()} !h-12 !px-6 !text-base`}>
+          {copied ? t("doors.shareCopied") : t("doors.shareCopy")}
+        </button>
+      </div>
+    </div>
   );
 }
 
