@@ -53,6 +53,13 @@ def main() -> int:
                     if not p.name.startswith(".") and not p.name.lower().endswith(".xml"))
     if others:
         notes.append(f"non-.xml entries in the Test Set folder (not exported): {', '.join(others)}")
+    # scan files one folder too deep are not exported: never let them go missing quietly
+    nested = sorted(str(p.relative_to(testset)) for p in testset.rglob("*")
+                    if p.is_file() and p.parent != testset and p.name.lower().endswith(".xml")
+                    and not any(part.startswith(".") for part in p.relative_to(testset).parts))
+    if nested:
+        problems.append(f"{len(nested)} .xml file(s) in subfolders were NOT exported: {', '.join(nested[:10])}"
+                        " - run on the folder that holds them")
 
     score_of = {}
     for row in scores:

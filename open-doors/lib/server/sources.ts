@@ -8,7 +8,14 @@ import { LIVE_SCANS_DIR, NETCHECK_DIR, UPLOADS_DIR } from "./config";
  * "<source>/<name>", and each source maps to one fixed folder.
  */
 export const NAME_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
-export const XML_NAME_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,123}\.xml$/;
+/**
+ * A scan file name as the jury may hand it over: spaces, diacritics, ".XML" and a leading "_" are
+ * fine, because the name must reach findings.csv / scores.csv exactly as given (no renaming) and
+ * netcheck export reads the same files. Still refused: "/" and "\\" (no paths), a leading "." (no
+ * hidden files, no "..") or "-" (never mistaken for an option), control characters and the
+ * characters Windows forbids in names.
+ */
+export const XML_NAME_RE = /^(?![.-])[^/\\\p{Cc}<>:"|?*]{1,123}\.xml$/iu;
 export const SET_RE = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
 export const EXPECTED_FILES = ["expected_findings.csv", "expected_scores.csv"] as const;
 

@@ -24,7 +24,7 @@ import sys
 from pathlib import Path
 
 from . import __version__
-from .export import analyze_folder, analyze_path, validate, write_csvs
+from .export import analyze_folder, analyze_path, nested_scan_files, validate, write_csvs
 from .history import (HistoryError, add_recheck, add_record, all_names, clear_history, diff, file_sha256,
                       find_record, forget_name, get_name, last_scan_with, latest_network, load_all, load_rechecks,
                       netcheck_home, previous_of, proof_receipt, recheck_record, set_name, snapshot, verify_receipt)
@@ -345,7 +345,18 @@ def cmd_export(args) -> int:
     _print_file_results(results, args.lang)
     rows = sum(len(r.analysis.findings) for r in results if r.analysis)
     print(f"\nWrote {f_path} ({rows} rows) and {s_path} ({len(results)} files)")
+    if target.is_dir():
+        _warn_nested(target, args.pattern, getattr(args, "lang", None) or "en")
     return EXIT_OK
+
+
+def _warn_nested(folder: Path, pattern: str, lang: str = "en") -> None:
+    """Loud warning when scan files sit in subfolders: they are not in the CSVs."""
+    nested = nested_scan_files(folder, pattern)
+    if not nested:
+        return
+    shown = ", ".join(nested[:10]) + (" ..." if len(nested) > 10 else "")
+    print(paint(t("nested_files", lang, n=len(nested), files=shown), "high", sys.stdout.isatty()), flush=True)
 
 
 def cmd_validate(args) -> int:
@@ -358,6 +369,7 @@ def cmd_validate(args) -> int:
             return EXIT_ERROR
     results = analyze_folder(folder, args.pattern)
     _print_file_results(results)
+    _warn_nested(folder, args.pattern)
     rep = validate(results, exp_f, exp_s)
     color = sys.stdout.isatty()
     print()

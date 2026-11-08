@@ -168,6 +168,8 @@ STRINGS = {
                   "ro": "nmap are nevoie de drepturi de administrator pentru această scanare - s-ar putea să ți se ceară parola."},
     "uac_note": {"en": "Windows will ask whether nmap may make changes (UAC) - choose Yes. Only nmap gets administrator rights.",
                  "ro": "Windows te va întreba dacă nmap poate face modificări (UAC) - alege Da. Doar nmap primește drepturi de administrator."},
+    "nested_files": {"en": "WARNING: {n} scan file(s) in subfolders were NOT exported: {files} - run export on the folder that holds them.",
+                     "ro": "ATENȚIE: {n} fișier(e) de scanare din subfoldere NU au fost exportate: {files} - rulează export pe folderul care le conține."},
     "saved_scan": {"en": "Saved scan: {path}", "ro": "Scanare salvată: {path}"},
     # scan files that cannot be used (live check 5)
     "cannot_analyse": {"en": "{name}: cannot be analysed - {reason}", "ro": "{name}: nu poate fi analizat - {reason}"},

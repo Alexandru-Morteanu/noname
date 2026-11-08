@@ -545,7 +545,7 @@ Each one lives in one named place in the code; [docs/process/organizer-questions
 | A4 | Outdated Samba on 139 and 445: 1 or 2 OUTDATED rows? | 1, on the SMB port |
 | A5 | UNKNOWN_DEVICE counts open UDP ports? | yes |
 | A6 | Services with `method="table"` count? | yes (it is the name nmap reports) |
-| A7 | Non-`.xml` or hidden files in the Test Set folder? | `*.xml` only, hidden files skipped; `--pattern` available |
+| A7 | Non-`.xml` or hidden files in the Test Set folder? | `*.xml` only (any case, e.g. `.XML`), hidden files skipped; `--pattern` available. `.xml` files in **subfolders** are not read, but `export`, `validate` and `tools/check_results.py` warn loudly (a PROBLEM before upload). The UI upload accepts the same names as the CLI (spaces, diacritics, `.XML`) |
 | A8 | Where does the HTTP title live? | **resolved:** `http-title` script `elem key="title"` |
 | A9 | `mosquitto version …` service name (nmap 7.98+ quirk): MQTT? | yes (`rules.service_name`) |
 

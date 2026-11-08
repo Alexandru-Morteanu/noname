@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import csv
 import fnmatch
+import os
 from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -44,6 +45,26 @@ def scan_files(folder: Path, pattern: str = "*.xml") -> List[Path]:
     files = [p for p in folder.iterdir()
              if p.is_file() and not p.name.startswith(".") and fnmatch.fnmatch(p.name.lower(), pat)]
     return sorted(files, key=lambda p: p.name)
+
+
+def nested_scan_files(folder: Path, pattern: str = "*.xml") -> List[str]:
+    """Scan files inside subfolders, which export does NOT read: relative paths, sorted.
+
+    A Test Set that unpacks one folder too deep (testset/testset/*.xml) or groups its files
+    in folders would otherwise lose rows without a word. Export never reads them (that would
+    change what lands in the CSVs); the CLI and tools/check_results.py warn instead.
+    Hidden folders and files are skipped and symbolic links are not followed.
+    """
+    pat = pattern.lower()
+    found = []
+    for root, dirs, files in os.walk(folder, followlinks=False):
+        dirs[:] = [d for d in dirs if not d.startswith(".")]
+        if Path(root) == folder:
+            continue
+        for name in files:
+            if not name.startswith(".") and fnmatch.fnmatch(name.lower(), pat):
+                found.append((Path(root) / name).relative_to(folder).as_posix())
+    return sorted(found)
 
 
 def analyze_folder(folder: Path, pattern: str = "*.xml") -> List[FileResult]:
