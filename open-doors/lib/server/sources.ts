@@ -97,14 +97,16 @@ async function listXml(id: string, dir: string): Promise<FileInfo[]> {
   return out.sort((a, b) => a.name.localeCompare(b.name));
 }
 
-async function hasExpected(dir: string): Promise<boolean> {
-  const checks = await Promise.all(EXPECTED_FILES.map((f) => isRegularFile(path.join(/*turbopackIgnore: true*/ dir, f))));
-  return checks.every(Boolean);
+async function expectedIn(dir: string): Promise<{ findings: boolean; scores: boolean }> {
+  const [findings, scores] = await Promise.all(
+    EXPECTED_FILES.map((f) => isRegularFile(path.join(/*turbopackIgnore: true*/ dir, f))),
+  );
+  return { findings, scores };
 }
 
 async function describe(id: string, kind: SourceKind, dir: string, set?: string): Promise<SourceInfo> {
-  const [files, expected] = await Promise.all([listXml(id, dir), hasExpected(dir)]);
-  return { id, kind, set, files, hasExpected: expected };
+  const [files, expected] = await Promise.all([listXml(id, dir), expectedIn(dir)]);
+  return { id, kind, set, files, expected, hasExpected: expected.findings && expected.scores };
 }
 
 export async function listSources(): Promise<SourceInfo[]> {

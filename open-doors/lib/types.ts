@@ -16,6 +16,8 @@ export interface SourceInfo {
   kind: SourceKind;
   set?: string;
   files: FileInfo[];
+  /** Which half of the answer key (expected_findings.csv / expected_scores.csv) is present. */
+  expected: { findings: boolean; scores: boolean };
   hasExpected: boolean;
 }
 

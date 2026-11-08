@@ -2,9 +2,11 @@
 
 import Link from "next/link";
 import { DeviceIcon } from "@/components/DeviceIcon";
+import { DoorHelp } from "@/components/DoorHelp";
 import { buttonClass, Empty, PageHeader, SeverityBadge } from "@/components/ui";
 import { useApp } from "@/lib/client/app-context";
 import { where } from "@/lib/client/doors";
+import { useApi } from "@/lib/client/api";
 import { useStored } from "@/lib/client/storage";
 import { useAnalysis } from "@/lib/client/useAnalysis";
 import { useHashScroll } from "@/lib/client/useHashScroll";
@@ -13,6 +15,7 @@ import { findingKey, type Finding, type Host } from "@/lib/types";
 export default function DoorsPage() {
   const { t } = useApp();
   const { analysis: a, fallback } = useAnalysis();
+  const helper = useApi<{ llm: boolean }>("/api/ask");
   useHashScroll(Boolean(a));
 
   return (
@@ -24,7 +27,7 @@ export default function DoorsPage() {
         <ol className="space-y-5">
           {a.findings.map((f, i) => (
             <li key={findingKey(f)}>
-              <DoorCard n={i + 1} f={f} host={a.hosts.find((h) => h.ip === f.ip)} file={a.file} />
+              <DoorCard n={i + 1} f={f} host={a.hosts.find((h) => h.ip === f.ip)} file={a.file} llm={Boolean(helper.data?.llm)} />
             </li>
           ))}
         </ol>
@@ -43,8 +46,8 @@ function parseDone(raw: string | null): boolean[] {
   }
 }
 
-function DoorCard({ n, f, host, file }: { n: number; f: Finding; host?: Host; file: string }) {
-  const { t, lang, href } = useApp();
+function DoorCard({ n, f, host, file, llm }: { n: number; f: Finding; host?: Host; file: string; llm: boolean }) {
+  const { t, lang, href, fileRef } = useApp();
   const key = findingKey(f);
   const steps = f.fix_steps[lang];
   const [raw, store] = useStored(`od:steps:${file}:${key}`);
@@ -107,6 +110,8 @@ function DoorCard({ n, f, host, file }: { n: number; f: Finding; host?: Host; fi
           ))}
         </ol>
       </div>
+
+      {fileRef && <DoorHelp file={fileRef} door={key} steps={steps} llm={llm} />}
 
       <details className="mt-4 border-t border-line pt-4">
         <summary className="flex items-center gap-2 text-sm font-semibold">

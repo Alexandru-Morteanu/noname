@@ -1,5 +1,5 @@
-/** Minimal RFC 4180 reader for the two standard result files. */
-export function parseCsv(text: string): Record<string, string>[] {
+/** Minimal RFC 4180 reader: the raw rows, blank lines kept out. */
+export function parseCsvRows(text: string): string[][] {
   const rows: string[][] = [];
   let row: string[] = [];
   let field = "";
@@ -34,7 +34,12 @@ export function parseCsv(text: string): Record<string, string>[] {
     row.push(field);
     rows.push(row);
   }
-  const [header, ...body] = rows.filter((r) => r.some((v) => v !== ""));
+  return rows.filter((r) => r.some((v) => v !== ""));
+}
+
+/** The two standard result files as objects keyed by their header. */
+export function parseCsv(text: string): Record<string, string>[] {
+  const [header, ...body] = parseCsvRows(text);
   if (!header) return [];
   return body.map((r) => Object.fromEntries(header.map((h, i) => [h, r[i] ?? ""])));
 }

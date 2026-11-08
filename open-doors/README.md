@@ -35,10 +35,29 @@ Production build: `npm run build && npm start`. Requires Node 20+ and Python 3.9
 | **Uși** (Doors) | findings in risk order: evidence, plain explanation, 1–5 steps (tick list, local only) | `analyze --json` (FR-06/07/08) |
 | **Istoric** (History) | score trend, compare two stored scans or two files, alerts, add / clear history | `history list/diff/add/clear`, `diff --json` (FR-10/13, NFR-02) |
 | **Scanare** (Scan) | detected network, guardrail dry run (REFUSED demo), confirmed live scan | `detect --json`, `scan [--allow] [--confirm]` (FR-01/02/04) |
-| **Rezultate** (Results) | upload a set (Test Set), `findings.csv` + `scores.csv`, download, validate | `export`, `validate` (FR-15) |
+| **Rezultate** (Results) | 4 steps: drop the test (.xml, files or a whole folder) · drop the answer key (`expected_*.csv`, recognised by header) · run the test → `findings.csv` + `scores.csv` to download · check → PASS/FAIL with missing/extra rows and wrong scores | `export`, `validate` (FR-15) |
 | **Raport** (Report) | one-page A4 report, optional before/after; print/PDF or download `.html` | `analyze`, `diff` (FR-14) |
 
 A door only closes when a **new scan** shows it closed; ticking the steps never closes it.
+
+## "Stuck?" helper on the Doors page (optional LLM)
+
+Every door has an **Ask** box. Without a key it answers with `netcheck ask` (scan facts only,
+nothing leaves the laptop). With a key, an assistant explains how to do the fix step on that
+kind of device. It uses the same settings as netcheck's optional assistant (any
+OpenAI-compatible chat-completions endpoint). Put them in `open-doors/.env.local` (git-ignored):
+
+```bash
+NETCHECK_LLM_API_KEY=sk-...
+# optional
+NETCHECK_LLM_MODEL=gpt-4o-mini
+NETCHECK_LLM_ENDPOINT=https://api.openai.com/v1/chat/completions
+```
+
+Restart `npm run dev` after changing it. The model receives only that one finding (title,
+explanation, steps, evidence, device type, maker) and the question; device names are replaced
+with `[device]` and MAC addresses are never sent. An answer that mentions an IP address the scan
+did not show is discarded and the scan answer is shown instead. The key never reaches the browser.
 
 ## Safety
 
@@ -49,7 +68,9 @@ A door only closes when a **new scan** shows it closed; ticking the steps never 
   allowlist, ≤1024 addresses, `--confirm`).
 - Live scans run nmap through `sudo`. A web server cannot type the password, so the UI then shows
   the exact command to run in a terminal; the result appears under *Live scans* and in history.
-- Uploads: `.xml` (≤20 MB) and `expected_*.csv` only, stored owner-only under `$NETCHECK_HOME/uploads/`.
+- Uploads: `.xml` (≤20 MB) and the answer key only, stored owner-only under `$NETCHECK_HOME/uploads/<set>/`. In the answer-key box a `.csv`
+  with another name is accepted only if its first line is the findings or scores header, and is stored as `expected_*.csv`;
+  in the test box such a CSV is refused, so a generated `findings.csv` never becomes the answer key by mistake.
 - The report is self-contained HTML with a strict Content-Security-Policy; MACs stay masked.
 
 Design notes: `../docs/superpowers/specs/2026-11-07-open-doors-ui-design.md`.
