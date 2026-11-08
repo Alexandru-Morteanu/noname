@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type SyntheticEvent } from "react";
 import { DeviceIcon } from "@/components/DeviceIcon";
 import { DoorHelp } from "@/components/DoorHelp";
+import { MacSettings } from "@/components/MacSettings";
 import { buttonClass, Empty, PageHeader, SeverityBadge } from "@/components/ui";
 import { useApp } from "@/lib/client/app-context";
 import { where } from "@/lib/client/doors";
@@ -12,6 +12,7 @@ import { STEP_VISUALS, type StepVisual } from "@/lib/client/visuals";
 import { useStored } from "@/lib/client/storage";
 import { useAnalysis } from "@/lib/client/useAnalysis";
 import { useHashScroll } from "@/lib/client/useHashScroll";
+import type { TKey } from "@/lib/i18n";
 import { findingKey, type DetectInfo, type Finding, type Host } from "@/lib/types";
 
 export default function DoorsPage() {
@@ -62,6 +63,17 @@ function DoorCard({ n, f, host, file, llm, isGateway = false }: { n: number; f: 
   const allDone = steps.length > 0 && steps.every((_, i) => done[i]);
   const high = f.severity === "high";
   const visual = STEP_VISUALS[f.code];
+  // FR-08 / NFR-09: 1-2 steps anyone can follow first (lib/i18n.ts "simple.*", per finding code, with an
+  // Apple variant); the catalog's detailed steps stay word for word underneath, for whoever helps.
+  const apple = host?.device_type === "apple";
+  const has = (k: string) => t(k as TKey) !== k;
+  const simple = isGateway && f.code === "UNKNOWN_DEVICE"
+    ? []
+    : [1, 2]
+        .map((i) => (apple && has(`simple.${f.code}.apple.${i}`) ? `simple.${f.code}.apple.${i}` : `simple.${f.code}.${i}`))
+        .filter(has)
+        .map((k) => t(k as TKey));
+  const mac = apple ? (f.code === "CAMERA_STREAM_EXPOSED" ? "airplay" : f.code === "SMB_EXPOSED" ? "sharing" : null) : null;
 
   return (
     <article
@@ -107,8 +119,27 @@ function DoorCard({ n, f, host, file, llm, isGateway = false }: { n: number; f: 
         </Link>
       )}
 
-      <div className="mt-6 border-t border-line pt-5">
-        <p className="od-eyebrow">{t("doors.steps")}</p>
+      {(simple.length > 0 || mac || visual) && (
+        <div className="mt-6 rounded-2xl border border-accent/40 bg-accent/[0.06] p-5 sm:p-6">
+          <p className="text-[21px] font-semibold tracking-[-0.02em] text-ink">{t("doors.simpleTitle")}</p>
+          <ol className="mt-3 space-y-3">
+            {simple.map((s, i) => (
+              <li key={i} className="flex items-start gap-3 text-[17px] leading-relaxed text-ink">
+                <span className="mt-0.5 flex h-7 w-7 flex-none items-center justify-center rounded-full bg-accent text-[15px] font-bold text-accent-ink">{i + 1}</span>
+                <span>{s}</span>
+              </li>
+            ))}
+          </ol>
+          {mac && <MacSettings kind={mac} />}
+          {visual && <ClipInline visual={visual} />}
+        </div>
+      )}
+
+      <details className="mt-6 border-t border-line pt-5" open={simple.length === 0 && !mac && !isGateway}>
+        <summary className="flex cursor-pointer items-center gap-2 text-[16px] font-semibold text-ink">
+          <span className="od-chev inline-block">›</span>
+          {t("doors.techTitle")}
+        </summary>
         <ol className="mt-3 space-y-1.5">
           {steps.map((s, i) => (
             <li key={i}>
@@ -124,13 +155,10 @@ function DoorCard({ n, f, host, file, llm, isGateway = false }: { n: number; f: 
                 </span>
                 <span className={`text-[15px] leading-relaxed ${done[i] ? "text-muted line-through" : "text-ink"}`}>{s}</span>
               </label>
-              {visual?.step === i && <StepClip visual={visual} />}
             </li>
           ))}
         </ol>
-      </div>
-
-      <ShareHelp f={f} host={host} steps={steps} />
+      </details>
 
       {fileRef && <DoorHelp file={fileRef} door={key} steps={steps} llm={llm} />}
 
@@ -166,88 +194,14 @@ function DoorCard({ n, f, host, file, llm, isGateway = false }: { n: number; f: 
   );
 }
 
-/**
- * "Send to someone who can help": a ready-made message (the problem, the device, the repair steps
- * exactly as shown) for a grandchild, a friend or the internet provider. Nothing leaves the laptop
- * unless the person presses WhatsApp or Email themselves; no hostname and no MAC go in the message.
- */
-function ShareHelp({ f, host, steps }: { f: Finding; host?: Host; steps: string[] }) {
-  const { t, lang } = useApp();
-  const [copied, setCopied] = useState(false);
-  const device = `${host ? `${host.device_type_label[lang]} · ` : ""}${where(f)}`;
-  const message = [
-    t("doors.share.hello"),
-    "",
-    `${t("doors.share.problem")}: ${f.title[lang]} (${t(`sev.${f.severity}`)})`,
-    `${t("doors.share.device")}: ${device}`,
-    "",
-    `${t("doors.share.todo")}:`,
-    ...steps.map((s, i) => `${i + 1}. ${s}`),
-    "",
-    t("doors.share.sig"),
-  ].join("\n");
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(message);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch {
-      /* clipboard blocked: the WhatsApp and Email buttons still work */
-    }
-  };
-  return (
-    <div className="mt-5 rounded-2xl border border-line bg-surface-2 p-4 sm:p-5">
-      <p className="text-[17px] font-semibold text-ink">{t("doors.share")}</p>
-      <p className="mt-1 text-[15px] text-muted">{t("doors.shareText")}</p>
-      <div className="mt-3 flex flex-wrap gap-2.5">
-        <a
-          href={`https://wa.me/?text=${encodeURIComponent(message)}`}
-          target="_blank"
-          rel="noopener noreferrer"
-          className={`${buttonClass("accent")} !h-12 !px-6 !text-base`}
-        >
-          {t("doors.shareWa")}
-        </a>
-        <a href={`mailto:?subject=${encodeURIComponent(t("doors.share.subject"))}&body=${encodeURIComponent(message)}`} className={`${buttonClass()} !h-12 !px-6 !text-base`}>
-          {t("doors.shareMail")}
-        </a>
-        <button type="button" onClick={copy} className={`${buttonClass()} !h-12 !px-6 !text-base`}>
-          {copied ? t("doors.shareCopied") : t("doors.shareCopy")}
-        </button>
-      </div>
-    </div>
-  );
-}
-
-/** A short recording of one step, collapsed under it. It plays (muted, looping) only while open. */
-function StepClip({ visual }: { visual: StepVisual }) {
+/** A short recording of one fix, shown in plain sight next to the plain steps (press play). */
+function ClipInline({ visual }: { visual: StepVisual }) {
   const { t } = useApp();
-  const onToggle = (e: SyntheticEvent<HTMLDetailsElement>) => {
-    const video = e.currentTarget.querySelector("video");
-    if (!video) return;
-    const calm = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-    if (e.currentTarget.open && !calm) video.play().catch(() => {});
-    else video.pause();
-  };
   return (
-    <details className="ml-10 mt-1 mb-2" onToggle={onToggle}>
-      <summary className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-line-2 px-3.5 py-1.5 text-sm font-semibold text-ink hover:bg-surface-2">
-        <span aria-hidden>▶</span>
-        {t("doors.visual")}
-      </summary>
-      <figure className="mt-3 max-w-2xl">
-        <video
-          className="w-full rounded-2xl border border-line bg-black"
-          src={visual.src}
-          poster={visual.poster}
-          muted
-          loop
-          playsInline
-          controls
-          preload="none"
-        />
-        <figcaption className="mt-2 text-sm text-muted">{t("doors.visualNote")}</figcaption>
-      </figure>
-    </details>
+    <figure className="mt-5 max-w-2xl">
+      <p className="mb-2 text-[16px] font-semibold text-ink">▶ {t("doors.visual")}</p>
+      <video className="w-full rounded-2xl border border-line bg-black" src={visual.src} poster={visual.poster} muted loop playsInline controls preload="none" />
+      <figcaption className="mt-2 text-[15px] text-muted">{t("doors.visualNote")}</figcaption>
+    </figure>
   );
 }
