@@ -20,7 +20,8 @@ FILES = [FIXTURES / "validation" / "V1_home_basic.xml", FIXTURES / "validation" 
          FIXTURES / "validation" / "V3_small_office.xml", FIXTURES / "lab" / "lab_before.xml"]
 QUESTIONS = ["which device is most dangerous?", "what should I fix first and what is my score?",
              "list devices", "tell me about router.lan", "is ipcam ok?", "what about 192.168.1.1?"]
-LLM_MODULES = ("netcheck.qa.polish", "netcheck.qa.compose", "netcheck.qa.router", "netcheck.qa.multiquery")
+LLM_MODULES = ("netcheck.qa.polish", "netcheck.qa.compose", "netcheck.qa.router", "netcheck.qa.multiquery",
+               "netcheck.qa.freeform")
 
 
 class LlmPrivacyTest(unittest.TestCase):

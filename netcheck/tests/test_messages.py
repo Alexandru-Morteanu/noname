@@ -56,7 +56,8 @@ class CliInRomanianTest(unittest.TestCase):
                 mock.patch.object(cli, "top_tcp_ports", return_value="22,80"), \
                 mock.patch.object(cli, "run_scan", side_effect=AssertionError("nmap started")), \
                 mock.patch("subprocess.run", side_effect=AssertionError("a process was started")), \
-                mock.patch.dict(os.environ, {}, clear=True), \
+                mock.patch.dict(os.environ, {"NETCHECK_LLM_API_KEY": ""}, clear=True), \
+                mock.patch.object(cli, "load_dotenv", return_value=[]), \
                 contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
             code = cli.main(argv)
         return code, out.getvalue(), err.getvalue()
