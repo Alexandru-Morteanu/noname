@@ -166,6 +166,9 @@ class HotspotNameTest(unittest.TestCase):
                  "    BSSID                  : aa:bb:cc:dd:ee:ff\r\n\r\n")
         self.assertEqual(parse_netsh_wlan(netsh, "Wi-Fi"), "RSH-7")
         self.assertIsNone(parse_netsh_wlan(netsh, "Ethernet"))
+        # regression: a failed/empty netsh read must not crash on None.splitlines()
+        self.assertIsNone(parse_netsh_wlan(None, "Wi-Fi"))
+        self.assertIsNone(parse_netsh_wlan("", "Wi-Fi"))
 
     def scan(self, argv, info, ssid):
         out = io.StringIO()

@@ -78,12 +78,19 @@ def _run(cmd: List[str]) -> str:
     if exe is None:
         raise NetDetectError("net_cmd_missing", cmd=cmd[0])
     try:
-        res = subprocess.run([exe] + cmd[1:], capture_output=True, text=True, timeout=10)
+        # Capture raw bytes and decode ourselves with errors="replace": some OS tools
+        # (e.g. Windows netsh) emit text in a non-UTF-8 console code page, and letting
+        # subprocess decode with the locale codec can raise UnicodeDecodeError in its
+        # reader thread. The fields we parse (SSIDs, IPs, interface names) are ASCII, so
+        # replacing undecodable bytes is safe and never crashes.
+        res = subprocess.run([exe] + cmd[1:], capture_output=True, timeout=10)
     except (OSError, subprocess.SubprocessError) as exc:
         raise NetDetectError("net_cmd_error", cmd=cmd[0], detail=str(exc)) from None
+    stdout = res.stdout.decode("utf-8", errors="replace") if res.stdout else ""
+    stderr = res.stderr.decode("utf-8", errors="replace") if res.stderr else ""
     if res.returncode != 0:
-        raise NetDetectError("net_cmd_failed", cmd=" ".join(cmd), detail=res.stderr.strip() or res.returncode)
-    return res.stdout
+        raise NetDetectError("net_cmd_failed", cmd=" ".join(cmd), detail=stderr.strip() or res.returncode)
+    return stdout
 
 
 # --------------------------------------------------------------------------
@@ -240,6 +247,8 @@ def parse_networksetup(out: str) -> Optional[str]:
 
 def parse_netsh_wlan(out: str, interface: str) -> Optional[str]:
     """Windows `netsh wlan show interfaces`: the SSID of the block whose Name is `interface`."""
+    if not out:
+        return None
     name = ssid = None
     for line in out.splitlines() + [""]:
         if not line.strip():
