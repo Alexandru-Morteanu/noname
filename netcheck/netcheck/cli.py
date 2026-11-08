@@ -37,9 +37,7 @@ from .discovery.netinfo import NetDetectError, team_hotspot, detect_network, lab
 from .parse.nmap_xml import ScanFileError, load_scan
 from .parse.inventory import collect as inventory_collect
 from .qa import answer as qa_answer, answer_to_dict as qa_answer_to_dict
-from .qa import PolishConfig, polish as qa_polish, scan_fact_tokens as qa_scan_facts, expand as qa_expand
-from .qa import compose as qa_compose
-from .qa.qa import _route_context as _qa_route_context
+from .qa import PolishConfig, answer_llm as qa_answer_llm
 from .report import analysis_to_dict, fix_plan, paint, progress_text, render_analysis, render_diff, render_fix_plan, render_history, render_receipt, render_recheck, render_why
 from .report.html_report import render_report
 from .analysis.rules import analyze
@@ -401,64 +399,47 @@ def cmd_sanitize(args) -> int:
 
 
 def cmd_ask(args) -> int:
-    """FR-12: grounded Q&A over one scan file. Deterministic, scan-only answers."""
+    """FR-12: Q&A over one scan file.
+
+    With no key: a deterministic, scan-only answer. With a key: the LLM answers the
+    plain question from a scan-facts context pack, verified by an LLM judge (one-retry
+    circuit breaker); on any LLM error or a rejected answer it falls back to the
+    deterministic answer. The facts always come from the scan - the LLM never invents.
+    """
     try:
         analysis = analyze(load_scan(args.file))
     except ScanFileError as exc:
         _err(t("cannot_analyse", args.lang, name=Path(args.file).name, reason=_msg(exc, args.lang)), args.lang)
         return EXIT_ERROR
-    # LLM layer. The *router* runs by default whenever a key is configured, so natural
-    # phrasings the keywords miss ("how do I improve safety?") still land on the right
-    # grounded answer. *Multi-query* (also default-on with a key, disable with --single)
-    # expands the question into a few reformulations and merges the grounded answers.
-    # The *rewording* (warmer prose) stays behind --polish. Either way the facts and the
-    # grounding decision come from the deterministic builders.
+
     config = PolishConfig.from_env()
-    use_multiquery = config.enabled and config.multiquery and not args.single
-    ans = qa_answer(analysis, args.question, lang=args.lang, gateway=args.gateway,
-                    use_router=config.enabled, use_multiquery=use_multiquery)
-    used_llm = False
-    composed = False
+    # Deterministic answer first: always available, and the fallback for the LLM path.
+    ans = qa_answer(analysis, args.question, lang=args.lang, gateway=args.gateway)
     text = ans.text
-    hostnames = [h.hostname for h in analysis.scan.hosts if h.hostname]
-    facts = qa_scan_facts(analysis)
+    used_llm = False
 
-    # Idea A composer: a multi-part merged answer is rewritten into one fluent paragraph
-    # (default-on with a key; its own grounded-output gate + fallback to the union text).
-    if config.enabled and ans.intent == "multi" and not args.single:
-        text, composed = qa_compose(ans, args.question, lang=args.lang, config=config,
-                                    redact=hostnames, scan_facts=facts)
-        used_llm = composed
+    # LLM-first path when a key is configured. The question is answered from the scan-
+    # facts context pack (optionally focused on a device named in the question), judged,
+    # and used only if it passes; otherwise the deterministic text above stands.
+    if config.enabled:
+        hostnames = [h.hostname for h in analysis.scan.hosts if h.hostname]
+        focus_ip = next((h.ip for h in analysis.scan.hosts if h.ip in args.question), None)
+        llm_text, ok, _ = qa_answer_llm(analysis, args.question, lang=args.lang, gateway=args.gateway,
+                                        config=config, redact=hostnames, focus_ip=focus_ip)
+        if ok and llm_text:
+            text, used_llm = llm_text, True
 
-    # --polish: warm rewording for a single-intent answer (the composer already handles
-    # multi). Needs a key; the built-in answer is always the fallback.
-    if args.polish and not composed:
-        if not config.enabled:
-            _err("--polish needs NETCHECK_LLM_API_KEY; showing the built-in answer", args.lang)
-        else:
-            text, used_llm = qa_polish(ans, args.question, lang=args.lang, config=config,
-                                       redact=hostnames, scan_facts=facts)
     if args.json:
         payload = qa_answer_to_dict(ans)
         payload["display_text"] = text
         payload["polished"] = used_llm
-        payload["composed"] = composed
-        payload["multiquery"] = use_multiquery
-        if use_multiquery:
-            # transparency for the UI/demo: show the reformulations the LLM produced.
-            # expand() is cached, so this does not add a real second round-trip.
-            try:
-                payload["reformulations"] = qa_expand(args.question, args.lang,
-                                                       _qa_route_context(analysis), config)
-            except Exception:  # noqa: BLE001 - transparency only, never fail the answer
-                payload["reformulations"] = [args.question]
         print(json.dumps(payload, indent=2, ensure_ascii=False))
         return EXIT_OK
     color = sys.stdout.isatty()
     print(text)
-    if not ans.grounded:
+    if not used_llm and not ans.grounded:
         print(paint("  " + t("ask_no_evidence", args.lang), "dim", color))
-    elif ans.refs:
+    elif not used_llm and ans.refs:
         print(paint("  " + t("ask_based_on", args.lang, refs=", ".join(ans.refs)), "dim", color))
     if used_llm:
         print(paint("  " + t("ask_polished", args.lang), "dim", color))
@@ -762,11 +743,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("file", help="the scan file to answer from")
     p.add_argument("--gateway", help="gateway IP, improves the device-type guess")
     p.add_argument("--polish", action="store_true",
-                   help="reword the answer with the optional assistant (needs NETCHECK_LLM_API_KEY; "
-                        "the built-in answer is always the fallback)")
-    p.add_argument("--single", action="store_true",
-                   help="disable multi-query expansion: resolve the question in a single shot "
-                        "(multi-query is otherwise on when NETCHECK_LLM_API_KEY is set)")
+                   help="accepted for compatibility; when NETCHECK_LLM_API_KEY is set the LLM answers "
+                        "by default and the deterministic answer is always the fallback")
     p.add_argument("--json", action="store_true", help="machine-readable answer for the UI")
     p.set_defaults(func=cmd_ask)
 

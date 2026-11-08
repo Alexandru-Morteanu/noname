@@ -430,12 +430,17 @@ def judge_semantics(original: str, candidate: str, lang: str, client: "LLMClient
 
 
 
-def _cache_dir(config: PolishConfig) -> Path:
+def _cache_dir(config: PolishConfig) -> Optional[Path]:
+    """The llm-cache directory, or None when no home can be resolved (never raises)."""
     if config.cache_dir:
         return Path(config.cache_dir)
     home = os.environ.get("NETCHECK_HOME")
-    base = Path(home) if home else Path.home() / ".netcheck"
-    return base / "llm-cache"
+    if not home:
+        try:
+            home = str(Path.home())
+        except (RuntimeError, OSError):
+            return None  # no home dir (e.g. a bare CI/sandbox env) -> caching off
+    return Path(home) / ".netcheck" / "llm-cache"
 
 
 def _cache_key(ans: Answer, lang: str) -> str:
@@ -445,15 +450,19 @@ def _cache_key(ans: Answer, lang: str) -> str:
 
 
 def _cache_read(config: PolishConfig, key: str) -> Optional[str]:
-    path = _cache_dir(config) / f"{key}.txt"
+    d = _cache_dir(config)
+    if d is None:
+        return None
     try:
-        return path.read_text(encoding="utf-8")
+        return (d / f"{key}.txt").read_text(encoding="utf-8")
     except OSError:
         return None
 
 
 def _cache_write(config: PolishConfig, key: str, text: str) -> None:
     d = _cache_dir(config)
+    if d is None:
+        return
     try:
         d.mkdir(parents=True, exist_ok=True)
         (d / f"{key}.txt").write_text(text, encoding="utf-8")
