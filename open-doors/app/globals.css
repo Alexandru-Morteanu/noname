@@ -275,6 +275,87 @@ details[open] .od-chev {
 .od-light .od-door video { mix-blend-mode: darken; }
 
 /*
+ * ---- the router story on Home (components/RouterStory.tsx) ----
+ * The stage sticks to the viewport; --m (0..1, set every frame from the scroll) slides the clip from the
+ * middle to the right and fades the text column in on the left. The clip's studio is near-black navy:
+ * lights off, it blends into the page through a soft oval mask (no box); lights on, it sits on a dark
+ * rounded "stage" card instead, because a dark studio cannot blend into paper.
+ */
+.od-story-stage {
+  --m: 0;
+  container-type: inline-size;
+}
+.od-story-clip {
+  position: absolute;
+  left: 50%;
+  top: calc(50% + 48px); /* clears the sticky header */
+  height: min(74svh, 760px);
+  aspect-ratio: 720 / 1280;
+  transform: translate(calc(-50% + var(--m) * 25cqw), -50%) scale(calc(1 - var(--m) * 0.05));
+  will-change: transform;
+}
+.od-story-clip video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.od-dark .od-story-clip video {
+  mix-blend-mode: lighten;
+  -webkit-mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 58%, transparent 100%);
+  mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 58%, transparent 100%);
+}
+.od-light .od-story-clip {
+  overflow: hidden;
+  border-radius: 32px;
+  box-shadow: 0 40px 90px -30px rgba(20, 22, 27, 0.45);
+}
+.od-story-text {
+  position: absolute;
+  left: 0;
+  top: calc(50% + 48px);
+  width: min(46%, 540px);
+  opacity: var(--m);
+  transform: translate(calc((1 - var(--m)) * -28px), -50%);
+}
+.od-story-chapter {
+  opacity: 0;
+  transform: translateY(18px);
+  pointer-events: none;
+  transition:
+    opacity 0.5s ease,
+    transform 0.7s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.od-story-chapter[data-on] {
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+}
+/* narrow screens: no room side by side, so the clip stays centred on top and the text sits below it */
+@media (max-width: 1023px) {
+  .od-story-clip {
+    top: 35%;
+    height: 30svh;
+    transform: translate(-50%, -50%);
+  }
+  .od-story-text > .od-eyebrow {
+    display: none;
+  }
+  .od-story-text {
+    top: auto;
+    right: 0;
+    bottom: 3svh;
+    width: auto;
+    transform: translateY(calc((1 - var(--m)) * 24px));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .od-story-chapter {
+    transition: none;
+  }
+}
+
+/*
  * ---- the plans at the bottom of Home (components/Pricing.tsx) ----
  * Every part waits hidden until its .od-rv block gets [data-in] from an IntersectionObserver, then plays
  * once. On wide screens the three cards share a row, so --delay staggers them; stacked, each enters alone.

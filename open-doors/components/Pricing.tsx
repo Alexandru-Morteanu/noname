@@ -126,9 +126,9 @@ export function Pricing() {
   }, []);
 
   return (
-    <section ref={rootRef} id="plans" aria-labelledby="plans-title" className="od-price relative mt-32 sm:mt-44">
+    <section ref={rootRef} id="plans" aria-labelledby="plans-title" className="od-price relative mt-6">
       {/* heading */}
-      <div className="od-rv relative pt-20 text-center sm:pt-28">
+      <div className="od-rv relative pt-16 text-center">
         <div className="od-price-rule absolute inset-x-0 top-0" aria-hidden />
         <div className="od-grid pointer-events-none absolute -inset-x-24 -top-10 bottom-0 -z-10" aria-hidden />
         <div className="od-price-glow pointer-events-none absolute left-1/2 top-24 -z-10 h-[620px] w-[min(1100px,140vw)] -translate-x-1/2" aria-hidden />
