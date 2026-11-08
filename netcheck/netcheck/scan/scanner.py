@@ -131,7 +131,9 @@ def build_command(nmap: str, target: ipaddress.IPv4Network, tcp_ports: str, rate
             raise ScanError("invalid interface name")
         cmd += ["-e", interface]  # send only through the hotspot interface
     if exclude is not None and exclude in target:
-        # the scanner itself: nmap reports no MAC for it, so it would show up as UNKNOWN_DEVICE
+        # Optional: skip a specific in-scope address. netcheck no longer excludes the
+        # scanning host itself (it is kept and labelled "This computer"; see cli._nmap_command),
+        # but the flag stays supported and is still validated by the Linux root helper.
         cmd += ["--exclude", str(ipaddress.IPv4Address(exclude))]
     cmd += ["-oX", "-", str(target)]
     if os.name == "posix" and os.geteuid() != 0:
@@ -200,11 +202,14 @@ def _stop(proc: subprocess.Popen) -> None:
 
 
 def run_scan(cmd: List[str], out_dir: Path,
-             on_progress: Optional[Callable[[ScanProgress], None]] = None, tick: float = 1.0) -> Path:
+             on_progress: Optional[Callable[[ScanProgress], None]] = None, tick: float = 1.0,
+             self_ip: Optional[str] = None) -> Path:
     """Run nmap, write its XML (owner-only permissions) and return the file path.
 
     `on_progress` (optional) is called about every `tick` seconds while nmap runs, with a
     ScanProgress read from the <taskprogress> elements nmap streams into its XML.
+    `self_ip` (optional) is the scanning computer's own IP; it is recorded in the saved XML
+    so the later offline analysis can recognise the host that ran the scan.
     """
     out_dir.mkdir(parents=True, exist_ok=True)
     try:
@@ -212,7 +217,7 @@ def run_scan(cmd: List[str], out_dir: Path,
     except OSError:
         pass
     if windows_needs_uac():
-        return _save(out_dir, _run_scan_uac(cmd, out_dir, on_progress, tick))
+        return _save(out_dir, _run_scan_uac(cmd, out_dir, on_progress, tick), self_ip)
     try:
         proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     except OSError as exc:
@@ -266,11 +271,32 @@ def run_scan(cmd: List[str], out_dir: Path,
     if proc.returncode != 0 or not data:
         text = b"".join(err).decode("utf-8", "replace").strip()[-500:]
         raise ScanError(f"nmap failed (exit {proc.returncode}): {text or 'no output'}")
-    return _save(out_dir, data)
+    return _save(out_dir, data, self_ip)
 
 
-def _save(out_dir: Path, data: bytes) -> Path:
+_NMAPRUN_OPEN = re.compile(rb"<nmaprun\b(?![^>]*\bnetcheck_self=)")
+
+
+def _tag_self(data: bytes, self_ip: Optional[str]) -> bytes:
+    """Record the scanning computer's own IP on the <nmaprun> root as netcheck_self="…".
+
+    nmap scans the host it runs on too but reports no MAC for it, so without this marker the
+    offline analysis could not tell that host apart from an unidentified device. The attribute
+    is plain (no XML namespace), ignored by nmap's own schema, and only written when self_ip is
+    a sane IPv4/IPv6 literal, so the saved file stays valid XML.
+    """
+    if not self_ip:
+        return data
+    try:
+        ip = str(ipaddress.ip_address(self_ip))
+    except ValueError:
+        return data
+    return _NMAPRUN_OPEN.sub(f'<nmaprun netcheck_self="{ip}"'.encode("ascii"), data, count=1)
+
+
+def _save(out_dir: Path, data: bytes, self_ip: Optional[str] = None) -> Path:
     """Write the scan XML owner-only, under a new timestamped name."""
+    data = _tag_self(data, self_ip)
     name = time.strftime("scan_%Y%m%d_%H%M%S.xml")
     path = out_dir / name
     fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)

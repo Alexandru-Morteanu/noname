@@ -73,7 +73,7 @@ def snapshot(analysis: Analysis, sha256: str, network: Optional[str] = None, gat
             "mac_masked": mask_mac(h.mac),
             "vendor": h.vendor,
             "hostname": h.hostname,
-            "device_type": guess_device_type(h, gateway),
+            "device_type": guess_device_type(h, gateway, scan.self_ip),
             "open_ports": [
                 {"protocol": p.protocol, "port": p.portid, "service": p.service.name,
                  "product": p.service.product, "version": p.service.version}

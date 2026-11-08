@@ -79,6 +79,7 @@ class ScanResult:
     nmap_args: str = ""
     nmap_version: str = ""
     start: Optional[int] = None
+    self_ip: Optional[str] = None  # the IP of the computer that ran the scan (it scans itself too)
 
 
 @dataclass(frozen=True)

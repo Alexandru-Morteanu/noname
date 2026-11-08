@@ -79,6 +79,13 @@ const PATHS: Record<string, React.ReactNode> = {
       <path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4" />
     </>
   ),
+  this_computer: (
+    <>
+      <rect x="4" y="5" width="16" height="10" rx="1.5" />
+      <path d="M2 19h20" />
+      <circle cx="12" cy="10" r="2.2" fill="currentColor" stroke="none" />
+    </>
+  ),
   unknown: (
     <>
       <circle cx="12" cy="12" r="9" />

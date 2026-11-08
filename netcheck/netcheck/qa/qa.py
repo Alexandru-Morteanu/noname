@@ -223,7 +223,7 @@ def _answer_most_dangerous(analysis, lang, gateway) -> Answer:
                       evidence=[f"score={analysis.score}"])
     fs = sorted(analysis.findings_for(worst.ip), key=priority)
     codes = ", ".join(dict.fromkeys(f.code for f in fs))  # unique, order kept
-    kind = device_label(guess_device_type(worst, gateway), lang)
+    kind = device_label(guess_device_type(worst, gateway, analysis.scan.self_ip), lang)
     text = _tr("most_dangerous", lang, ip=worst.ip, name=_device_name(worst, lang), kind=kind,
                pts=host_points(analysis)[worst.ip], n=len(fs), codes=codes)
     return Answer(text, True, "most_dangerous",
@@ -254,7 +254,8 @@ def _answer_count_devices(analysis, lang) -> Answer:
 
 def _answer_list_devices(analysis, lang, gateway) -> Answer:
     hosts = sorted(analysis.scan.hosts, key=lambda h: h.sort_key)
-    items = "; ".join(f"{h.ip} ({device_label(guess_device_type(h, gateway), lang)})" for h in hosts)
+    self_ip = analysis.scan.self_ip
+    items = "; ".join(f"{h.ip} ({device_label(guess_device_type(h, gateway, self_ip), lang)})" for h in hosts)
     return Answer(_tr("list_devices", lang, n=len(hosts), items=items or "-"), True, "list_devices",
                   evidence=[h.ip for h in hosts])
 
@@ -277,7 +278,7 @@ def _answer_about_ip(analysis, ip, lang, gateway) -> Answer:
     if host is None:
         return Answer(_tr("ip_not_found", lang, ip=ip), False, "about_ip", evidence=[])
     fs = sorted(analysis.findings_for(ip), key=priority)
-    kind = device_label(guess_device_type(host, gateway), lang)
+    kind = device_label(guess_device_type(host, gateway, analysis.scan.self_ip), lang)
     if not fs:
         return Answer(_tr("about_device_none", lang, ip=ip), True, "about_ip", evidence=[ip])
     items = "; ".join(_finding_line(analysis, f, host, lang, gateway) for f in fs)

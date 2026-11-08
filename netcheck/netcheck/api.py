@@ -66,7 +66,7 @@ def _host(analysis: Analysis, ip: str) -> Optional[Host]:
 
 def _device_row(analysis: Analysis, h: Host, names: Dict[str, str], gateway: Optional[str], lang: str) -> dict:
     found = [f for f in analysis.findings if f.ip == h.ip]
-    kind = guess_device_type(h, gateway)
+    kind = guess_device_type(h, gateway, analysis.scan.self_ip)
     worst = min(found, key=priority).severity if found else None
     return {
         "ip": h.ip,

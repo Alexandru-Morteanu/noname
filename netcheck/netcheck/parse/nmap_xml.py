@@ -100,7 +100,20 @@ def _build(root: ET.Element, name: str) -> ScanResult:
         nmap_args=clean(root.get("args"), MAX_ARGS_CHARS),  # the target comes last, after ~1000 ports
         nmap_version=clean(root.get("version"), 20),
         start=start,
+        self_ip=_self_ip(root.get("netcheck_self")),
     )
+
+
+def _self_ip(value: Optional[str]) -> Optional[str]:
+    """netcheck writes its own IP onto <nmaprun netcheck_self="..."> at scan time, so the
+    offline analysis can recognise the host that ran the scan (it scans itself too). Ignore
+    anything that is not a valid IP address (a hand-edited or foreign file)."""
+    if not value:
+        return None
+    try:
+        return str(ipaddress.ip_address(value.strip()))
+    except ValueError:
+        return None
 
 
 def _build_host(h: ET.Element) -> Optional[Host]:

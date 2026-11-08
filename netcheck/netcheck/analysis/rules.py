@@ -180,7 +180,7 @@ def _service_evidence(port: Port) -> str:
 # classification
 # --------------------------------------------------------------------------
 
-def classify_host(host: Host) -> List[Finding]:
+def classify_host(host: Host, self_ip: Optional[str] = None) -> List[Finding]:
     found: Dict[Tuple[str, Optional[int]], Finding] = {}
 
     def add(code: str, port: Optional[Port], evidence: str) -> None:
@@ -233,7 +233,12 @@ def classify_host(host: Host) -> List[Finding]:
         )
         add("SMB_EXPOSED", smb_anchor, f"Windows file sharing open on {smb_list}")
 
-    if open_ports and not host.vendor and not host.hostnames:
+    # The computer that ran the scan scans itself too, so nmap reports no MAC and no
+    # vendor for it (it is reached through the local stack, not over the wire). That is
+    # not an "unidentified device" - it is this very laptop - so UNKNOWN_DEVICE is not
+    # raised for it. Every *other* MAC-less host still gets the finding (e.g. a gateway
+    # or a device behind a router that hides its MAC).
+    if open_ports and not host.vendor and not host.hostnames and host.ip != self_ip:
         listed = ", ".join(p.label for p in sorted(open_ports, key=lambda p: (p.protocol, p.portid))[:8])
         add(
             "UNKNOWN_DEVICE",
@@ -248,7 +253,7 @@ def classify(scan: ScanResult) -> List[Finding]:
     """All findings of a scan, de-duplicated on (ip, port, code) and sorted."""
     unique: Dict[Tuple[str, Optional[int], str], Finding] = {}
     for host in scan.hosts:
-        for f in classify_host(host):
+        for f in classify_host(host, scan.self_ip):
             unique.setdefault((f.ip, f.port, f.code), f)
     return sorted(unique.values(), key=lambda f: f.sort_key)
 

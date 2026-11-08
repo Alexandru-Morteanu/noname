@@ -164,11 +164,12 @@ def _nmap_command(info, target, rate):
     nmap = find_nmap()
     # pin nmap to the hotspot interface (nmap uses its own device names on Windows)
     iface = info.interface if info and target.subnet_of(info.network) and os.name == "posix" else None
-    own = info.address if info else None  # never scan the scanner laptop itself
-    return build_command(nmap, target, top_tcp_ports(nmap), rate, iface, own)
+    # The scanning laptop is scanned too and kept in the results, labelled "This computer"
+    # (see report/devices). It is no longer passed as --exclude.
+    return build_command(nmap, target, top_tcp_ports(nmap), rate, iface, None)
 
 
-def _run_live(cmd, target, rate, out=None, lang="en"):
+def _run_live(cmd, target, rate, out=None, lang="en", self_ip=None):
     """Run nmap (only nmap gets root) and return (path, analysis, sha256); raises ScanError/ScanFileError."""
     out_dir = Path(out) if out else netcheck_home() / "scans"
     print(t("scanning", lang, target=target, rate=min(rate, MAX_RATE)))
@@ -178,7 +179,7 @@ def _run_live(cmd, target, rate, out=None, lang="en"):
         print(t("uac_note", lang), flush=True)
     shown = _ProgressLine(args_lang=lang)
     try:
-        path = run_scan(cmd, out_dir, on_progress=shown.update)
+        path = run_scan(cmd, out_dir, on_progress=shown.update, self_ip=self_ip)
     finally:
         shown.finish()
     analysis, sha = _load_analysis(path)
@@ -250,7 +251,8 @@ def cmd_scan(args) -> int:
 
     # 3. live scan - only nmap runs privileged
     try:
-        path, analysis, sha = _run_live(cmd, target, args.rate, args.out, args.lang)
+        self_ip = str(info.address) if info else None
+        path, analysis, sha = _run_live(cmd, target, args.rate, args.out, args.lang, self_ip)
     except (ScanError, ScanFileError) as exc:
         _err(_msg(exc, args.lang), args.lang)
         return EXIT_ERROR
