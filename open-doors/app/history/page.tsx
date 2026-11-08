@@ -2,37 +2,24 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { DeviceIcon } from "@/components/DeviceIcon";
 import { DiffView } from "@/components/DiffView";
 import { FilePicker } from "@/components/FilePicker";
-import { ScoreTrend } from "@/components/ScoreTrend";
-import { Button, buttonClass, Card, ErrorBox, Label, Loading, PageHeader, Pre, ScoreChip } from "@/components/ui";
+import { Button, buttonClass, Card, ErrorBox, Label, Loading, PageHeader, Pre } from "@/components/ui";
 import { enc, postJson, useApi } from "@/lib/client/api";
 import { useApp } from "@/lib/client/app-context";
 import { byRisk } from "@/lib/client/doors";
-import { formatDate, type TKey } from "@/lib/i18n";
+import { type TKey } from "@/lib/i18n";
 import { bandOf, BAND_COLOR } from "@/lib/score";
-import {
-  findingKey,
-  isAnalysisError,
-  type AnalyzeResult,
-  type Diff,
-  type DiffDevice,
-  type DiffFinding,
-  type HistoryEntry,
-  type HistoryRecord,
-  type Lang,
-} from "@/lib/types";
+import { findingKey, isAnalysisError, type AnalyzeResult, type Diff, type HistoryEntry, type HistoryRecord, type Lang } from "@/lib/types";
 
 /*
- * History, read top to bottom:
- *   1. a summary of the chosen network: where the score started, where it is now;
- *   2. the score over time: hover a scan for details, click it to select it;
- *   3. every scan in a list, newest first, with the change against the scan before it;
- *   4. "what changed" for the selected scan, in plain words (doors closed, new doors, devices),
- *      with the before/after houses one click away;
- *   5. advanced options folded away: compare any two files, add to or clear the history.
- * Every number comes from netcheck (history list / history diff); nothing is computed beyond counts.
+ * History, made for someone who knows nothing about networks (think: a grandparent).
+ * Big text, whole sentences, no axes and no technical words:
+ *   1. one sentence: is the home safer than at the start? Start → now, as big numbers and a bar;
+ *   2. "what changed since last time", as a short list in plain words;
+ *   3. every check as a big card ("Today, at 00:04 · Better by 55 points"); tap it for its changes;
+ *   4. the technical tools (compare two files, add to / clear the history) folded away at the bottom.
+ * Every number comes from netcheck (history list / history diff).
  */
 
 type T = ReturnType<typeof useApp>["t"];
@@ -43,31 +30,34 @@ function netLabel(n: string, t: T) {
   return m ? t("history.net.lan", { prefix: m[1] }) : n;
 }
 
-function doorsText(n: number, t: T) {
-  return n === 0 ? t("home.doors.0") : n === 1 ? t("home.doors.1") : t("home.doors.n", { n });
-}
-
-/** "today, 00:04" / "yesterday, 23:10" / a full date. */
+/** "Today, at 00:04" / "Yesterday, at 23:10" / "7 November, at 22:58". */
 function when(ts: number | null, lang: Lang, t: T) {
   if (!ts) return "–";
+  const locale = lang === "ro" ? "ro-RO" : "en-GB";
   const d = new Date(ts * 1000);
-  const now = new Date();
   const day = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
-  const days = Math.round((day(now) - day(d)) / 86_400_000);
-  const time = d.toLocaleTimeString(lang === "ro" ? "ro-RO" : "en-GB", { hour: "2-digit", minute: "2-digit" });
-  if (days === 0) return t("history.today", { time });
-  if (days === 1) return t("history.yesterday", { time });
-  return formatDate(ts, lang);
+  const days = Math.round((day(new Date()) - day(d)) / 86_400_000);
+  const time = d.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" });
+  const date =
+    days === 0
+      ? t("history.s.today")
+      : days === 1
+        ? t("history.s.yesterday")
+        : d.toLocaleDateString(locale, { day: "numeric", month: "long" });
+  return t("history.s.at", { day: date, time });
 }
 
-function Delta({ value, unit }: { value: number; unit?: string }) {
-  const tone = value > 0 ? "bg-safe/12 text-safe" : value < 0 ? "bg-coral/12 text-coral" : "bg-surface-2 text-muted";
+/** "55 de" in Romanian (numbers whose last two digits are 00 or 20-99 take "de"), plain otherwise. */
+function points(n: number, lang: Lang) {
+  return lang === "ro" && (n % 100 === 0 || n % 100 >= 20) ? `${n} de` : String(n);
+}
+
+/** A thick bar from 0 to 100 in the traffic-light colour of the score. */
+function ScoreBar({ score, className = "" }: { score: number; className?: string }) {
   return (
-    <span className={`inline-flex h-6 items-center gap-1 rounded-full px-2 font-mono text-xs font-semibold ${tone}`}>
-      {value > 0 ? "▲" : value < 0 ? "▼" : "="} {value > 0 ? "+" : ""}
-      {value}
-      {unit ? ` ${unit}` : ""}
-    </span>
+    <div className={`h-3 overflow-hidden rounded-full bg-surface-2 ${className}`} aria-hidden>
+      <div className="h-full rounded-full transition-[width] duration-700" style={{ width: `${Math.max(2, score)}%`, background: BAND_COLOR[bandOf(score)] }} />
+    </div>
   );
 }
 
@@ -76,12 +66,12 @@ export default function HistoryPage() {
   const list = useApi<HistoryEntry[]>("/api/history");
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       <PageHeader eyebrow={`04 — ${t("nav.history")}`} title={t("history.title")} accent={t("history.accent")} subtitle={t("history.subtitle")} />
       {list.loading && !list.data && <Loading />}
       {list.error && <ErrorBox message={list.error} onRetry={list.reload} />}
-      {list.data && (list.data.length ? <Journey entries={list.data} /> : <EmptyHistory onAdded={list.reload} />)}
-      <MoreOptions onChange={list.reload} />
+      {list.data && (list.data.length ? <SimpleHistory entries={list.data} /> : <EmptyHistory onAdded={list.reload} />)}
+      <Advanced onChange={list.reload} />
     </div>
   );
 }
@@ -100,346 +90,255 @@ function useNetworks(entries: HistoryEntry[]) {
   }, [entries, fileRef]);
 }
 
-function Journey({ entries }: { entries: HistoryEntry[] }) {
-  const { t, lang } = useApp();
+function SimpleHistory({ entries }: { entries: HistoryEntry[] }) {
+  const { t, href, lang } = useApp();
   const { byNet, preferred } = useNetworks(entries);
   const [net, setNet] = useState<string | null>(null);
   const network = net && byNet.has(net) ? net : preferred;
-  const rows = useMemo(() => (network ? (byNet.get(network) ?? []) : []), [byNet, network]);
+  const rows = network ? (byNet.get(network) ?? []) : [];
+  const [open, setOpen] = useState<string | null>(null);
+  if (!network || !rows.length) return null;
 
-  // The selected scan (default: the newest) and the one it is compared with (default: the one before it).
-  const [picked, setPicked] = useState<{ sel?: string; base?: string }>({});
-  const selected = rows.find((e) => e.id === picked.sel) ?? rows.at(-1) ?? null;
-  const si = selected ? rows.indexOf(selected) : -1;
-  const base = rows.find((e) => e.id === picked.base && e.id !== selected?.id) ?? (si > 0 ? rows[si - 1] : null);
-
-  if (!network || !selected) return null;
-  const select = (id: string) => setPicked({ sel: id });
   const first = rows[0];
   const last = rows[rows.length - 1];
+  const prev = rows.length > 1 ? rows[rows.length - 2] : null;
   const change = last.score - first.score;
+  const color = BAND_COLOR[bandOf(last.score)];
+  const headline =
+    rows.length === 1 ? t("history.s.one") : change > 0 ? t("history.s.better") : change < 0 ? t("history.s.worse") : t("history.s.same");
 
   return (
     <>
       {byNet.size > 1 && (
-        <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label={t("history.network")}>
-          {[...byNet.entries()].map(([n, rs]) => (
+        <div className="flex flex-wrap items-center gap-3" role="tablist" aria-label={t("history.network")}>
+          <span className="text-lg text-muted">{t("history.network")}:</span>
+          {[...byNet.keys()].map((n) => (
             <button
               key={n}
               role="tab"
               aria-selected={n === network}
               onClick={() => {
                 setNet(n);
-                setPicked({});
+                setOpen(null);
               }}
-              className={`od-btn inline-flex h-10 items-center gap-2 rounded-full border px-4 text-sm font-semibold ${
-                n === network ? "border-ink bg-ink text-night" : "border-line-2 text-muted hover:text-ink"
-              }`}
+              className={`od-btn h-12 rounded-full border px-5 text-base font-semibold ${n === network ? "border-ink bg-ink text-night" : "border-line-2 text-ink"}`}
             >
               {netLabel(n, t)}
-              <span className="font-mono text-xs opacity-70">{rs.length}</span>
             </button>
           ))}
         </div>
       )}
 
-      {/* 1 · summary */}
-      <Card className="grid grid-cols-2 gap-6 lg:grid-cols-[1.5fr_1fr_1fr_1fr] lg:divide-x lg:divide-line [&>*]:lg:pl-6 [&>*:first-child]:col-span-2 [&>*:first-child]:lg:col-span-1 [&>*:first-child]:lg:pl-0">
-        <div>
-          <p className="od-eyebrow">{rows.length > 1 ? t("history.sinceFirst") : t("history.firstScanTitle")}</p>
-          <div className="mt-3 flex flex-wrap items-baseline gap-3">
-            {rows.length > 1 && (
-              <>
-                <span className="text-3xl font-semibold tabular-nums tracking-[-0.04em] text-muted">{first.score}</span>
-                <span className="text-muted">→</span>
-              </>
-            )}
-            <span className="text-5xl font-semibold tabular-nums tracking-[-0.05em]" style={{ color: BAND_COLOR[bandOf(last.score)] }}>
+      {/* 1 · the answer, in one sentence */}
+      <Card className="p-6 sm:p-10">
+        <h2 className="text-[clamp(28px,3.6vw,46px)] font-semibold leading-tight tracking-[-0.035em]">{headline}</h2>
+
+        <div className="mt-8 flex flex-wrap items-end gap-x-10 gap-y-6">
+          {rows.length > 1 && (
+            <>
+              <div>
+                <p className="text-lg text-muted">{t("history.s.start")}</p>
+                <p className="mt-1 text-6xl font-semibold tabular-nums tracking-[-0.05em] text-muted">
+                  {first.score}
+                  <span className="ml-2 text-xl font-medium tracking-normal">{t("history.s.of100")}</span>
+                </p>
+              </div>
+              <span className="mb-4 text-4xl text-muted" aria-hidden>
+                →
+              </span>
+            </>
+          )}
+          <div>
+            <p className="text-lg text-muted">{t("history.s.now")}</p>
+            <p className="mt-1 text-7xl font-semibold tabular-nums tracking-[-0.05em]" style={{ color }}>
               {last.score}
-            </span>
-            {rows.length > 1 && <Delta value={change} unit={t("common.points")} />}
+              <span className="ml-2 text-xl font-medium tracking-normal text-muted">{t("history.s.of100")}</span>
+            </p>
           </div>
-          <p className="mt-2 text-sm text-muted">
-            {rows.length < 2 ? t("history.oneScan") : change > 0 ? t("history.better") : change < 0 ? t("history.worse") : t("history.same")}
-          </p>
         </div>
-        <div>
-          <p className="od-eyebrow">{t("history.nowScore")}</p>
-          <p className="mt-3 text-lg font-semibold" style={{ color: BAND_COLOR[bandOf(last.score)] }}>
-            {t(`band.${bandOf(last.score)}`)}
-          </p>
-          <p className="mt-1 text-sm text-muted">{last.score}/100</p>
-        </div>
-        <div>
-          <p className="od-eyebrow">{t("history.nowDoors")}</p>
-          <p className="mt-3 text-3xl font-semibold tabular-nums tracking-[-0.04em]">{last.findings}</p>
-          {rows.length > 1 && <p className="mt-1 text-sm text-muted">{t("history.wasDoors", { n: first.findings })}</p>}
-        </div>
-        <div>
-          <p className="od-eyebrow">{t("history.lastScan")}</p>
-          <p className="mt-3 text-lg font-semibold">{when(last.scanned_at, lang, t)}</p>
-          <p className="mt-1 text-sm text-muted">{rows.length === 1 ? t("history.scans1") : t("history.scansN", { n: rows.length })}</p>
+        <ScoreBar score={last.score} className="mt-6 h-5" />
+        <p className="mt-3 text-lg font-semibold" style={{ color }}>
+          {t(`band.${bandOf(last.score)}`)}
+        </p>
+
+        <p className="mt-6 text-xl leading-relaxed">
+          {rows.length > 1 ? t("history.s.doorsWere", { a: first.findings, b: last.findings }) : t("history.s.doorsNow", { n: last.findings })}
+        </p>
+        {rows.length === 1 && <p className="mt-2 text-lg text-muted">{t("history.s.oneHint")}</p>}
+
+        <div className="mt-8 flex flex-wrap gap-3">
+          <Link href={href("/scan")} className={`${buttonClass("accent")} !h-14 !px-7 !text-lg`}>
+            ↻ {t("home.checkAgain")}
+          </Link>
+          {last.findings > 0 && (
+            <Link href={href("/doors")} className={`${buttonClass()} !h-14 !px-7 !text-lg`}>
+              {t("history.s.seeDoors")} →
+            </Link>
+          )}
         </div>
       </Card>
 
-      {/* 2 · the score over time */}
-      <Card>
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="text-2xl font-semibold tracking-[-0.03em]">{t("history.journey")}</h2>
-          <p className="text-sm text-muted">{t("history.journeyHint")}</p>
-        </div>
-        <div className="mt-4">
-          <ScoreTrend entries={rows} selectedId={selected.id} baseId={base?.id ?? null} onSelect={select} label={`${t("history.journey")}: ${netLabel(network, t)}`} />
-        </div>
-      </Card>
-
-      {/* 3 · every scan   4 · what changed */}
-      <div className="grid items-start gap-6 lg:grid-cols-[0.85fr_1.5fr]">
-        <Card>
-          <h2 className="text-xl font-semibold tracking-[-0.02em]">{t("history.timeline")}</h2>
-          <ol className="mt-4 space-y-2">
-            {[...rows].reverse().map((e) => {
-              const i = rows.indexOf(e);
-              const prev = i > 0 ? rows[i - 1] : null;
-              const isSel = e.id === selected.id;
-              const isBase = e.id === base?.id;
-              return (
-                <li key={e.id}>
-                  <button
-                    type="button"
-                    onClick={() => select(e.id)}
-                    aria-pressed={isSel}
-                    className={`od-btn flex w-full items-center gap-3 rounded-2xl border px-3.5 py-3 text-left ${
-                      isSel ? "border-accent bg-accent/10" : "border-line hover:border-line-2 hover:bg-surface-2"
-                    }`}
-                  >
-                    <span className="h-2.5 w-2.5 flex-none rounded-full" style={{ background: BAND_COLOR[bandOf(e.score)] }} aria-hidden />
-                    <span className="min-w-0 flex-1">
-                      <span className="block text-sm font-semibold text-ink">{when(e.scanned_at, lang, t)}</span>
-                      <span className="block text-xs text-muted">
-                        {doorsText(e.findings, t)}
-                        {isBase && <span className="ml-2 rounded-full border border-line-2 px-1.5 py-px text-[10px] uppercase tracking-wider">{t("history.comparedTag")}</span>}
-                      </span>
-                    </span>
-                    {prev ? <Delta value={e.score - prev.score} /> : <span className="text-[11px] uppercase tracking-wider text-faint">{t("history.first")}</span>}
-                    <ScoreChip score={e.score} />
-                  </button>
-                </li>
-              );
-            })}
-          </ol>
+      {/* 2 · what changed since last time */}
+      {prev && (
+        <Card className="p-6 sm:p-8">
+          <h2 className="text-2xl font-semibold tracking-[-0.03em] sm:text-3xl">{t("history.s.lastTime")}</h2>
+          <p className="mt-1 text-lg text-muted">
+            {when(prev.scanned_at, lang, t)} → {when(last.scanned_at, lang, t)}
+          </p>
+          <Changes network={network} older={prev} newer={last} />
         </Card>
+      )}
 
-        <WhatChanged network={network} selected={selected} base={base} others={rows.filter((e) => e.id !== selected.id)} onBase={(id) => setPicked({ sel: selected.id, base: id })} />
-      </div>
+      {/* 3 · every check, newest first */}
+      <section>
+        <h2 className="text-2xl font-semibold tracking-[-0.03em] sm:text-3xl">{t("history.s.list")}</h2>
+        {rows.length > 1 && <p className="mt-1 text-lg text-muted">{t("history.s.listHint")}</p>}
+        <ol className="mt-5 space-y-4">
+          {[...rows].reverse().map((e) => {
+            const i = rows.indexOf(e);
+            const before = i > 0 ? rows[i - 1] : null;
+            return <CheckCard key={e.id} entry={e} before={before} network={network} open={open === e.id} onToggle={() => setOpen(open === e.id ? null : e.id)} />;
+          })}
+        </ol>
+      </section>
     </>
   );
 }
 
-function WhatChanged({
+function CheckCard({
+  entry,
+  before,
   network,
-  selected,
-  base,
-  others,
-  onBase,
+  open,
+  onToggle,
 }: {
+  entry: HistoryEntry;
+  before: HistoryEntry | null;
   network: string;
-  selected: HistoryEntry;
-  base: HistoryEntry | null;
-  others: HistoryEntry[];
-  onBase: (id: string) => void;
+  open: boolean;
+  onToggle: () => void;
 }) {
-  const { t, lang, titleOf, catalog } = useApp();
-  // netcheck compares the older scan with the newer one, whichever was clicked first.
-  const [older, newer] = base && (base.scanned_at ?? 0) > (selected.scanned_at ?? 0) ? [selected, base] : [base, selected];
-  const res = useApi<{ diff: Diff; oldRecord: HistoryRecord | null; newRecord: HistoryRecord | null }>(
-    older && newer ? `/api/history/diff?old=${enc(older.id)}&new=${enc(newer.id)}&network=${enc(network)}` : null,
+  const { t, lang } = useApp();
+  const d = before ? entry.score - before.score : 0;
+  const sentence = !before
+    ? t("history.s.first")
+    : d > 0
+      ? t("history.s.up", { d: points(d, lang) })
+      : d < 0
+        ? t("history.s.down", { d: points(-d, lang) })
+        : t("history.s.flat");
+  const tone = !before || d === 0 ? "text-muted" : d > 0 ? "text-safe" : "text-coral";
+  const color = BAND_COLOR[bandOf(entry.score)];
+  const inner = (
+    <>
+      <div className="flex items-start justify-between gap-3">
+        <p className="text-xl font-semibold">{when(entry.scanned_at, lang, t)}</p>
+        {before && (
+          <span className={`flex h-10 w-10 flex-none items-center justify-center rounded-full border border-line-2 text-muted transition-transform ${open ? "rotate-180" : ""}`} aria-hidden>
+            ▾
+          </span>
+        )}
+      </div>
+      <div className="mt-1 flex items-end justify-between gap-4">
+        <p className={`min-w-0 text-lg font-medium ${tone}`}>
+          {before && d !== 0 ? (d > 0 ? "▲ " : "▼ ") : ""}
+          {sentence}
+        </p>
+        <p className="flex-none text-right">
+          <span className="text-5xl font-semibold tabular-nums tracking-[-0.05em]" style={{ color }}>
+            {entry.score}
+          </span>
+          <span className="ml-1 text-base text-muted">{t("history.s.of100")}</span>
+        </p>
+      </div>
+      <ScoreBar score={entry.score} className="mt-4" />
+    </>
   );
 
-  if (!older || !newer) {
-    return (
-      <Card>
-        <h2 className="text-xl font-semibold tracking-[-0.02em]">{t("history.firstScanTitle")}</h2>
-        <p className="mt-2 text-muted">{t("history.firstScanText")}</p>
-        <p className="mt-4 text-sm">
-          {when(selected.scanned_at, lang, t)} · <b>{selected.score}/100</b> · {doorsText(selected.findings, t)}
-        </p>
-        <Link href="/scan" className={`${buttonClass("accent")} mt-5`}>
-          ↻ {t("home.checkAgain")}
-        </Link>
-      </Card>
-    );
-  }
+  return (
+    <li className={`rounded-3xl border bg-surface ${open ? "border-accent" : "border-line"}`}>
+      {before ? (
+        <button type="button" onClick={onToggle} aria-expanded={open} className="w-full rounded-3xl p-5 text-left hover:bg-surface-2/60 sm:p-6">
+          {inner}
+        </button>
+      ) : (
+        <div className="p-5 sm:p-6">{inner}</div>
+      )}
+      {open && before && (
+        <div className="border-t border-line px-5 pb-6 sm:px-6">
+          <Changes network={network} older={before} newer={entry} />
+        </div>
+      )}
+    </li>
+  );
+}
 
+/** Doors closed, new doors and new devices between two checks, as plain sentences. */
+function Changes({ network, older, newer }: { network: string; older: HistoryEntry; newer: HistoryEntry }) {
+  const { t, lang, titleOf, catalog } = useApp();
+  const res = useApi<{ diff: Diff; oldRecord: HistoryRecord | null; newRecord: HistoryRecord | null }>(
+    `/api/history/diff?old=${enc(older.id)}&new=${enc(newer.id)}&network=${enc(network)}`,
+  );
+  if (res.loading && !res.data) return <Loading />;
+  if (res.error) return <div className="mt-4"><ErrorBox message={res.error} /></div>;
   const d = res.data?.diff;
-  const name = (ip: string, rec: HistoryRecord | null | undefined) => {
+  if (!d) return null;
+
+  const device = (ip: string, rec: HistoryRecord | null | undefined) => {
     const h = rec?.hosts.find((x) => x.ip === ip);
     return h?.hostname ?? (h ? catalog?.devices[h.device_type]?.[lang] : null) ?? ip;
   };
-  const delta = newer.score - older.score;
+  const items: { key: string; icon: string; tone: string; text: string; where: string }[] = [
+    ...byRisk(d.resolved_findings).map((f) => ({
+      key: `c-${findingKey(f)}`,
+      icon: "✓",
+      tone: "bg-safe/15 text-safe",
+      text: `${t("history.s.closed")}: ${titleOf(f.code)}`,
+      where: device(f.ip, res.data?.oldRecord),
+    })),
+    ...byRisk(d.new_findings).map((f) => ({
+      key: `n-${findingKey(f)}`,
+      icon: "!",
+      tone: "bg-coral/15 text-coral",
+      text: `${t("history.s.opened")}: ${titleOf(f.code)}`,
+      where: device(f.ip, res.data?.newRecord),
+    })),
+    ...d.new_devices.map((x) => ({
+      key: `d-${x.ip}`,
+      icon: "+",
+      tone: "bg-accent/15 text-accent-text",
+      text: t("history.s.newDevice"),
+      where: x.hostname ?? catalog?.devices[x.device_type]?.[lang] ?? x.ip,
+    })),
+  ];
 
+  // The same kind of door on the same device (e.g. a camera's two video ports) is one line: "(2 doors)".
+  const grouped = new Map<string, (typeof items)[number] & { n: number }>();
+  for (const it of items) {
+    const k = `${it.text}|${it.where}`;
+    const g = grouped.get(k);
+    if (g) g.n += 1;
+    else grouped.set(k, { ...it, n: 1 });
+  }
+
+  if (!items.length) return <p className="mt-5 text-lg text-muted">{t("history.s.nothingNew")}</p>;
   return (
-    <Card>
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h2 className="text-xl font-semibold tracking-[-0.02em]">{t("history.changeTitle")}</h2>
-          <p className="mt-1 text-sm text-muted">
-            {when(older.scanned_at, lang, t)} → {when(newer.scanned_at, lang, t)}
-          </p>
-        </div>
-        {others.length > 1 && (
-          <label className="flex items-center gap-2 text-sm">
-            <span className="text-muted">{t("history.compareWith")}</span>
-            <select
-              value={base?.id ?? ""}
-              onChange={(e) => onBase(e.target.value)}
-              className="rounded-2xl border border-line-2 bg-surface-2 px-3 py-1.5 text-sm outline-none focus:border-accent"
-            >
-              {others.map((e) => (
-                <option key={e.id} value={e.id}>
-                  {when(e.scanned_at, lang, t)} · {e.score}/100
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
-      </div>
-
-      {/* the score, before → after */}
-      <div className="mt-5 flex flex-wrap items-center gap-4 rounded-2xl bg-surface-2 p-4">
-        <span className="text-3xl font-semibold tabular-nums tracking-[-0.04em] text-muted">{older.score}</span>
-        <span className="text-xl text-muted" aria-hidden>
-          →
-        </span>
-        <span className="text-4xl font-semibold tabular-nums tracking-[-0.05em]" style={{ color: BAND_COLOR[bandOf(newer.score)] }}>
-          {newer.score}
-        </span>
-        <span className="min-w-0 flex-1 text-sm font-medium">
-          {delta > 0 ? t("history.up", { d: delta }) : delta < 0 ? t("history.down", { d: -delta }) : t("history.flat")}
-        </span>
-      </div>
-
-      {res.loading && <Loading />}
-      {res.error && (
-        <div className="mt-4">
-          <ErrorBox message={res.error} />
-        </div>
-      )}
-      {d && (
-        <>
-          {d.alerts.length > 0 && (
-            <div role="alert" className="mt-4 rounded-2xl border border-accent/50 bg-accent/10 p-4 text-sm">
-              <b>{t("history.alerts")}:</b>{" "}
-              {d.alerts.map((a) => `${a.type === "device" ? t("history.alert.device") : a.type === "port" ? t("history.alert.port") : a.type}: ${a.what}`).join(" · ")}
-            </div>
-          )}
-
-          {d.resolved_findings.length + d.new_findings.length + d.new_devices.length + d.removed_devices.length === 0 ? (
-            <p className="mt-5 text-muted">{t("history.noChange")}</p>
-          ) : (
-            <div className="mt-5 grid gap-4 md:grid-cols-2">
-              <Group tone="good" icon="✓" title={t("history.resolved")} items={d.resolved_findings} rec={res.data?.oldRecord} name={name} titleOf={titleOf} />
-              <Group tone="bad" icon="!" title={t("history.newFindings")} items={d.new_findings} rec={res.data?.newRecord} name={name} titleOf={titleOf} />
-              {(d.new_devices.length > 0 || d.removed_devices.length > 0) && (
-                <div className="md:col-span-2">
-                  <Label>{t("history.devicesTitle")}</Label>
-                  <ul className="mt-2 flex flex-wrap gap-2">
-                    {d.new_devices.map((x) => (
-                      <DeviceChip key={`n-${x.ip}`} d={x} label={t("history.devNew")} tone="bad" />
-                    ))}
-                    {d.removed_devices.map((x) => (
-                      <DeviceChip key={`r-${x.ip}`} d={x} label={t("history.devGone")} tone="neutral" />
-                    ))}
-                  </ul>
-                </div>
-              )}
-            </div>
-          )}
-
-          <details className="group mt-5 rounded-2xl border border-line">
-            <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm font-semibold">
-              {t("history.seeHouses")}
-              <span className="text-muted transition-transform group-open:rotate-180" aria-hidden>
-                ▾
-              </span>
-            </summary>
-            <div className="border-t border-line p-4">
-              <DiffView
-                diff={d}
-                beforeFindings={res.data?.oldRecord?.findings ?? d.resolved_findings}
-                afterFindings={res.data?.newRecord?.findings ?? d.new_findings}
-                beforeHosts={res.data?.oldRecord?.hosts ?? []}
-                afterHosts={res.data?.newRecord?.hosts ?? []}
-              />
-            </div>
-          </details>
-        </>
-      )}
-    </Card>
-  );
-}
-
-function Group({
-  tone,
-  icon,
-  title,
-  items,
-  rec,
-  name,
-  titleOf,
-}: {
-  tone: "good" | "bad";
-  icon: string;
-  title: string;
-  items: DiffFinding[];
-  rec: HistoryRecord | null | undefined;
-  name: (ip: string, rec: HistoryRecord | null | undefined) => string;
-  titleOf: (code: string) => string;
-}) {
-  const { t } = useApp();
-  const color = tone === "good" ? "text-safe" : "text-accent-text";
-  const bg = tone === "good" ? "bg-safe/12" : "bg-accent/15";
-  return (
-    <div className="rounded-2xl border border-line p-4">
-      <div className="flex items-center justify-between">
-        <span className="text-sm font-semibold">{title}</span>
-        <span className={`text-2xl font-semibold tabular-nums tracking-[-0.03em] ${items.length ? color : "text-faint"}`}>{items.length}</span>
-      </div>
-      {items.length === 0 ? (
-        <p className="mt-2 text-sm text-faint">{t("history.nothing")}</p>
-      ) : (
-        <ul className="mt-3 space-y-2.5">
-          {byRisk(items).map((f) => (
-            <li key={findingKey(f)} className="flex items-start gap-2.5">
-              <span className={`mt-0.5 flex h-5 w-5 flex-none items-center justify-center rounded-full text-[11px] font-bold ${bg} ${color}`} aria-hidden>
-                {icon}
-              </span>
-              <span className="min-w-0 text-sm leading-snug">
-                <span className="block text-ink">{titleOf(f.code)}</span>
-                <span className="block text-xs text-muted">{t("history.on", { device: name(f.ip, rec) })}</span>
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
-  );
-}
-
-function DeviceChip({ d, label, tone }: { d: DiffDevice; label: string; tone: "bad" | "neutral" }) {
-  const { catalog, lang } = useApp();
-  return (
-    <li
-      className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-sm ${
-        tone === "bad" ? "border-accent/40 bg-accent/10" : "border-line-2 text-muted"
-      }`}
-    >
-      <DeviceIcon type={d.device_type} className="h-4 w-4" />
-      <span>
-        {label}: <b className="font-semibold text-ink">{d.hostname ?? catalog?.devices[d.device_type]?.[lang] ?? d.device_type}</b>
-      </span>
-      <span className="font-mono text-xs text-faint">{d.ip}</span>
-    </li>
+    <ul className="mt-5 space-y-4">
+      {[...grouped.values()].map((it) => (
+        <li key={it.key} className="flex items-start gap-4">
+          <span className={`mt-0.5 flex h-9 w-9 flex-none items-center justify-center rounded-full text-lg font-bold ${it.tone}`} aria-hidden>
+            {it.icon}
+          </span>
+          <span className="min-w-0">
+            <span className="block text-lg leading-snug text-ink">
+              {it.text}
+              {it.n > 1 && <span className="text-muted"> {t("history.s.times", { n: it.n })}</span>}
+            </span>
+            <span className="block text-base text-muted">{t("history.s.on", { device: it.where })}</span>
+          </span>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -449,23 +348,24 @@ function EmptyHistory({ onAdded }: { onAdded: () => void }) {
   const [error, setError] = useState<string | null>(null);
   const steps: TKey[] = ["history.step1", "history.step2", "history.step3"];
   return (
-    <Card className="text-center">
-      <h2 className="text-3xl font-semibold tracking-[-0.03em]">{t("history.emptyTitle")}</h2>
-      <p className="mx-auto mt-2 max-w-xl text-muted">{t("history.emptyText")}</p>
+    <Card className="p-6 text-center sm:p-10">
+      <h2 className="text-3xl font-semibold tracking-[-0.03em] sm:text-4xl">{t("history.emptyTitle")}</h2>
+      <p className="mx-auto mt-3 max-w-xl text-lg text-muted">{t("history.emptyText")}</p>
       <ol className="mx-auto mt-8 grid max-w-3xl gap-4 sm:grid-cols-3">
         {steps.map((k, i) => (
-          <li key={k} className="rounded-2xl border border-line p-4 text-left">
-            <span className="flex h-8 w-8 items-center justify-center rounded-full border border-line-2 font-mono text-sm text-muted">{i + 1}</span>
-            <p className="mt-3 text-sm font-medium">{t(k)}</p>
+          <li key={k} className="rounded-2xl border border-line p-5 text-left">
+            <span className="flex h-10 w-10 items-center justify-center rounded-full border border-line-2 text-lg font-semibold text-muted">{i + 1}</span>
+            <p className="mt-3 text-lg font-medium">{t(k)}</p>
           </li>
         ))}
       </ol>
       <div className="mt-8 flex flex-wrap justify-center gap-3">
-        <Link href={href("/scan")} className={buttonClass("accent")}>
+        <Link href={href("/scan")} className={`${buttonClass("accent")} !h-14 !px-7 !text-lg`}>
           {t("nav.scan")}
         </Link>
         {fileRef && (
           <Button
+            className="!h-14 !px-7 !text-lg"
             disabled={busy}
             onClick={async () => {
               setBusy(true);
@@ -493,18 +393,18 @@ function EmptyHistory({ onAdded }: { onAdded: () => void }) {
   );
 }
 
-/* ---- 5 · advanced options, folded away ---- */
+/* ---- the technical tools, folded away ---- */
 
-function MoreOptions({ onChange }: { onChange: () => void }) {
+function Advanced({ onChange }: { onChange: () => void }) {
   const { t } = useApp();
   return (
-    <details className="group rounded-3xl border border-line bg-surface">
-      <summary className="flex cursor-pointer list-none items-center justify-between gap-4 p-5 sm:p-6">
+    <details className="group rounded-3xl border border-line">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-4 text-muted sm:px-6">
         <span>
-          <span className="block text-xl font-semibold tracking-[-0.02em]">{t("history.more")}</span>
-          <span className="mt-1 block text-sm text-muted">{t("history.moreText")}</span>
+          <span className="block text-base font-semibold">{t("history.more")}</span>
+          <span className="mt-0.5 block text-sm">{t("history.moreText")}</span>
         </span>
-        <span className="flex h-10 w-10 flex-none items-center justify-center rounded-full border border-line-2 text-muted transition-transform group-open:rotate-180" aria-hidden>
+        <span className="flex h-9 w-9 flex-none items-center justify-center rounded-full border border-line-2 transition-transform group-open:rotate-180" aria-hidden>
           ▾
         </span>
       </summary>
