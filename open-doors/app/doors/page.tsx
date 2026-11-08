@@ -76,7 +76,15 @@ function DoorCard({ n, f, host, file, llm }: { n: number; f: Finding; host?: Hos
         </span>
       </div>
 
-      <h2 className="mt-5 text-[clamp(22px,2.4vw,30px)] font-semibold leading-tight tracking-[-0.03em]">{f.title[lang]}</h2>
+      <h2 className="mt-5 text-[clamp(22px,2.4vw,30px)] font-semibold leading-tight tracking-[-0.03em]">
+        {f.title[lang]}
+        {f.port != null && (
+          <span className="ml-2 align-middle rounded-md bg-surface-2 px-2 py-0.5 font-mono text-[0.55em] font-medium text-muted">
+            {f.protocol ? `${f.protocol}/` : ""}
+            {f.port}
+          </span>
+        )}
+      </h2>
       <p className="mt-3 max-w-3xl text-[15.5px] leading-relaxed text-muted">{f.explanation[lang]}</p>
       {f.analogy?.[lang] && (
         <blockquote className="mt-4 max-w-3xl rounded-2xl bg-surface-2 px-5 py-4 font-serif text-[19px] italic leading-snug text-ink">
