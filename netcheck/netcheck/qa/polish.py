@@ -342,7 +342,10 @@ _JUDGE_SYSTEM = {
            "LESS is fine. Judge only whether the REWRITE CONTRADICTS the ORIGINAL. Answer NOT faithful ONLY if it: "
            "says a device/port is safe or fine when the ORIGINAL says it is at risk (or vice versa), flips "
            "open<->closed, claims a problem is already fixed or does not exist, points at a different device/port, "
-           "or tells the user to do something the ORIGINAL did not. If the REWRITE is simply shorter or softer but "
+           "tells the user to do something the ORIGINAL did not, OR presents a security problem as if it were a "
+           "feature, benefit or goal to enjoy, or turns a fix instruction into how to USE or ACCESS the thing "
+           "rather than how to SECURE it (e.g. the ORIGINAL warns the camera's video can be watched and the "
+           "REWRITE invites the user to enjoy watching it). If the REWRITE is simply shorter or softer but "
            'nothing it says conflicts with the ORIGINAL, it IS faithful. Reply with ONE JSON object and nothing '
            'else: {"faithful": true|false, "reason": "<short>"}'),
     "ro": ("Ești un recenzent. Primești un răspuns ORIGINAL despre scanarea unei rețele de acasă și o REFORMULARE "
@@ -351,7 +354,11 @@ _JUDGE_SYSTEM = {
            "folosească vorbe mai blânde - e ok să spună MAI PUȚIN. Judecă doar dacă REFORMULAREA CONTRAZICE "
            "ORIGINALUL. Răspunde NU fidelă DOAR dacă: spune că un dispozitiv/port e sigur când ORIGINALUL spune că "
            "e în pericol (sau invers), inversează deschis<->închis, susține că o problemă e deja reparată sau nu "
-           "există, arată spre alt dispozitiv/port, ori cere utilizatorului altceva decât ORIGINALUL. Dacă e doar "
+           "există, arată spre alt dispozitiv/port, cere utilizatorului altceva decât ORIGINALUL, SAU prezintă o "
+           "problemă de securitate ca și cum ar fi o funcție, un beneficiu ori un scop de care să te bucuri, sau "
+           "transformă o instrucțiune de reparare în cum să FOLOSEȘTI ori să ACCESEZI lucrul în loc de cum să-l "
+           "SECURIZEZI (ex.: ORIGINALUL avertizează că imaginea camerei poate fi urmărită, iar REFORMULAREA invită "
+           "utilizatorul să se bucure că o urmărește). Dacă e doar "
            'mai scurtă sau mai blândă fără să contrazică nimic, ESTE fidelă. Răspunde cu UN obiect JSON: '
            '{"faithful": true|false, "reason": "<scurt>"}'),
 }
@@ -363,12 +370,18 @@ _JUDGE_EXAMPLES = {
            'REWRITE "Your camera at 192.168.1.40 is the main thing to look at." -> '
            '{"faithful": true, "reason": "simpler but same risk direction"}. '
            'REWRITE "Your camera at 192.168.1.40 is safe, nothing to fix." -> '
-           '{"faithful": false, "reason": "says safe when it is at risk"}.'),
+           '{"faithful": false, "reason": "says safe when it is at risk"}. '
+           'ORIGINAL "Camera video can be watched on the network. First step: open the camera\'s settings page." '
+           'REWRITE "To enjoy your camera\'s video on the network, open its settings page." -> '
+           '{"faithful": false, "reason": "turns a security problem into a feature to enjoy"}.'),
     "ro": ('Exemple. ORIGINAL "192.168.1.40 e cel mai periculos, 30 puncte de risc, 2 probleme." '
            'REFORMULARE "Camera ta de la 192.168.1.40 e principalul lucru de verificat." -> '
            '{"faithful": true, "reason": "mai simplu dar aceeași direcție a riscului"}. '
            'REFORMULARE "Camera ta de la 192.168.1.40 e sigură, nimic de reparat." -> '
-           '{"faithful": false, "reason": "spune sigur când e în pericol"}.'),
+           '{"faithful": false, "reason": "spune sigur când e în pericol"}. '
+           'ORIGINAL "Imaginea camerei poate fi urmărită în rețea. Primul pas: deschide pagina de setări." '
+           'REFORMULARE "Ca să te bucuri de imaginea camerei în rețea, deschide pagina de setări." -> '
+           '{"faithful": false, "reason": "transformă o problemă de securitate într-o funcție de care să te bucuri"}.'),
 }
 
 

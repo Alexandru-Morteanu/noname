@@ -427,6 +427,32 @@ class JudgeTest(unittest.TestCase):
             os.environ.pop("NETCHECK_LLM_JUDGE", None)
             os.environ.pop("NETCHECK_LLM_API_KEY", None)
 
+    def test_judge_prompt_covers_problem_as_feature(self):
+        # Regression: the judge must know that reframing a security problem as a
+        # feature/benefit/how-to-use is NOT faithful (the "enjoy your camera" drift).
+        from netcheck.qa.polish import _JUDGE_SYSTEM, _JUDGE_EXAMPLES
+        for lang in ("en", "ro"):
+            system = _JUDGE_SYSTEM[lang].lower()
+            self.assertTrue("feature" in system or "funcție" in system,
+                            f"{lang} judge prompt missing the problem-as-feature rule")
+        self.assertIn("enjoy", _JUDGE_EXAMPLES["en"].lower())
+
+    def test_problem_as_feature_rewrite_falls_back_to_template(self):
+        # Behavioural: a rewrite that turns the fix into "enjoy watching the camera" is
+        # rejected by the judge on both attempts, so the template answer is shown.
+        ans = self._ans()
+        drift = "To enjoy your camera 192.168.1.40 on the network, open its settings page; 30/2."
+        client = RoutingClient(
+            reword_replies=[drift, drift],
+            judge_replies=['{"faithful": false, "reason": "turns a problem into a feature"}',
+                           '{"faithful": false, "reason": "still a feature, not a fix"}'],
+        )
+        with tempfile.TemporaryDirectory() as d:
+            config = PolishConfig(api_key="k", retry_feedback=True, judge=True, cache_dir=d)
+            text, used = polish(ans, "q", "en", config=config, client=client)
+        self.assertEqual(text, ans.text)        # fell back to the faithful template
+        self.assertFalse(used)
+
 
 class RedactionTest(unittest.TestCase):
     """Privacy (teammate #41): a device hostname must never be sent to the LLM."""
