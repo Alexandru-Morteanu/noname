@@ -96,10 +96,30 @@ def guess_device_type(host: Host, gateway_ip: Optional[str] = None) -> str:
     names = {p.service.name for p in host.open_ports}
     products = " ".join(p.service.product.lower() for p in host.open_ports)
     vendor = (host.vendor or "").lower()
+    open_ports = {p.portid for p in host.open_ports}
+
+    # Apple AirPlay / AirTunes answers on tcp 5000 and 7000 and nmap labels it "rtsp",
+    # which looks exactly like an IP camera's stream. Distinguish the macOS signature
+    # (AirPlay ports + a Bonjour/Kerberos signal, no camera vendor, and no classic
+    # camera port like 554) so a Mac is not mislabelled "camera". NOTE: this only
+    # changes the DEVICE-TYPE label shown in the UI; the CAMERA_STREAM_EXPOSED *finding*
+    # (catalog rule: any open rtsp) is unaffected - findings/scores live in rules.py.
+    camera_vendor = any(re.search(rf"\b{re.escape(h)}\b", vendor)
+                        for kind, hints in _VENDOR_HINTS if kind == "camera" for h in hints)
+    apple_signal = bool(open_ports & {88, 3689, 5353}) or "mdns" in names
+    airplay = (
+        "rtsp" in names
+        and bool(open_ports & {5000, 7000})   # the AirPlay rtsp ports
+        and 554 not in open_ports             # a classic IP-camera stream port -> real camera
+        and apple_signal
+        and not camera_vendor
+    )
 
     # strong service signals
-    if "rtsp" in names or "camera" in products:
+    if ("rtsp" in names and not airplay) or "camera" in products:
         return "camera"
+    if airplay:
+        return "apple"
     if names & {"jetdirect", "ipp", "printer"}:
         return "printer"
     if "ms-wbt-server" in names or ("microsoft-ds" in names and "samba" not in products):
