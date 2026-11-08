@@ -251,3 +251,396 @@ details[open] .od-chev {
     animation: none !important;
   }
 }
+
+/*
+ * The security door on Home (components/DoorScrub.tsx), scrubbed by the page scroll. Each theme has its
+ * own clip whose wall and floor were keyed a little darker (lights off) or lighter (lights on) than the
+ * page, so the blend shows the page there and only the door remains: no box around it.
+ */
+.od-door {
+  height: min(560px, 66vh);
+  display: flex;
+  justify-content: center;
+}
+.od-door video {
+  height: 100%;
+  width: auto;
+  aspect-ratio: 720 / 1280;
+  object-fit: contain;
+  /* parts that fly past the clip's edge fade out instead of being cut */
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 7%, #000 93%, transparent 100%);
+  mask-image: linear-gradient(to right, transparent 0, #000 7%, #000 93%, transparent 100%);
+}
+.od-dark .od-door video { mix-blend-mode: lighten; }
+.od-light .od-door video { mix-blend-mode: darken; }
+
+/*
+ * ---- the plans at the bottom of Home (components/Pricing.tsx) ----
+ * Every part waits hidden until its .od-rv block gets [data-in] from an IntersectionObserver, then plays
+ * once. On wide screens the three cards share a row, so --delay staggers them; stacked, each enters alone.
+ */
+@property --od-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+.od-price-rule {
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--line2) 18%, var(--accent) 50%, var(--line2) 82%, transparent);
+  transform: scaleX(0);
+  transition: transform 1.6s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.od-rv[data-in] .od-price-rule {
+  transform: none;
+}
+
+.od-price-glow {
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 20%, transparent), transparent 72%);
+  opacity: 0;
+  transform: scale(0.55);
+  transition: opacity 1.6s ease, transform 2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.od-rv[data-in] .od-price-glow {
+  opacity: 1;
+  transform: none;
+}
+
+/* plain rise-and-fade, staggered by --f */
+.od-fade {
+  --fd: calc(var(--f, 0) * 110ms + 180ms);
+  opacity: 0;
+  transform: translateY(18px);
+  transition: opacity 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) var(--fd), transform 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) var(--fd),
+    color 0.45s ease, background-color 0.45s ease, border-color 0.45s ease;
+}
+.od-rv[data-in] .od-fade,
+.od-rv.od-fade[data-in] {
+  opacity: 1;
+  transform: none;
+}
+
+/* heading words rise out of a clip; clip-path (not overflow) keeps the baseline, so sans and serif line up */
+.od-word {
+  display: inline-block;
+  clip-path: inset(-0.3em -0.3em -0.16em -0.3em);
+}
+.od-word > span {
+  display: inline-block;
+  transform: translateY(118%);
+  transition: transform 1.05s cubic-bezier(0.16, 1, 0.3, 1) calc(var(--w, 0) * 80ms + 60ms);
+}
+.od-rv[data-in] .od-word > span {
+  transform: none;
+}
+
+/* the cards tilt up out of a blur */
+.od-plan-wrap {
+  --delay: 0ms;
+  opacity: 0;
+  transform: perspective(1200px) translateY(90px) rotateX(18deg) scale(0.95);
+  transform-origin: 50% 100%;
+  filter: blur(10px);
+  transition: opacity 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) var(--delay), transform 1.25s cubic-bezier(0.16, 1, 0.3, 1) var(--delay),
+    filter 1s ease var(--delay);
+}
+@media (min-width: 1024px) {
+  .od-plan-wrap {
+    --delay: calc(var(--i, 0) * 150ms);
+  }
+}
+.od-plan-wrap[data-in] {
+  opacity: 1;
+  transform: none;
+  filter: none;
+}
+
+/* mouse tilt + a spotlight that follows the pointer (vars written by Pricing.tsx) */
+.od-plan {
+  position: relative;
+  isolation: isolate;
+  transform: perspective(1100px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+  transition: transform 0.7s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.6s ease, border-color 0.45s ease,
+    background-color 0.45s ease, color 0.45s ease;
+}
+.od-plan[data-tilt] {
+  transition: transform 0.12s linear, box-shadow 0.6s ease, border-color 0.45s ease, background-color 0.45s ease, color 0.45s ease;
+}
+.od-plan::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(520px circle at var(--mx, 50%) var(--my, 0%), var(--accent-soft), transparent 45%);
+  opacity: 0;
+  transition: opacity 0.4s ease;
+}
+.od-plan:hover::before {
+  opacity: 1;
+}
+.od-plan:hover {
+  border-color: var(--line2);
+}
+.od-plan[data-rec] {
+  border-color: color-mix(in srgb, var(--accent) 30%, transparent);
+  box-shadow: 0 46px 100px -44px color-mix(in srgb, var(--accent) 65%, transparent);
+}
+
+/* the recommended card's travelling light around its edge */
+.od-ring {
+  position: absolute;
+  inset: -1px;
+  z-index: 2;
+  border-radius: inherit;
+  padding: 1.5px;
+  pointer-events: none;
+  background: conic-gradient(
+    from var(--od-angle),
+    transparent 0deg 190deg,
+    var(--accent) 265deg,
+    var(--accent-text) 300deg,
+    var(--accent) 330deg,
+    transparent 360deg
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  opacity: 0;
+  transition: opacity 0.6s ease;
+  animation: od-spin 4.5s linear infinite;
+}
+.od-plan[data-rec] .od-ring {
+  opacity: 1;
+}
+@keyframes od-spin {
+  to {
+    --od-angle: 360deg;
+  }
+}
+
+.od-rec-tag {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  z-index: 3;
+  translate: -50% -50%;
+  display: inline-flex;
+  height: 28px;
+  align-items: center;
+  padding: 0 13px;
+  border-radius: 999px;
+  white-space: nowrap;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 12px;
+  font-weight: 600;
+  box-shadow: 0 12px 30px -8px color-mix(in srgb, var(--accent) 75%, transparent);
+  animation: od-tag 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+@keyframes od-tag {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.6);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* little doors: the amber light behind each goes out as its leaf swings shut */
+.od-mdoor {
+  --dd: calc(var(--delay, 0ms) + 520ms + var(--k, 0) * 170ms);
+  position: relative;
+  width: 15px;
+  height: 24px;
+  border-radius: 4px 4px 1.5px 1.5px;
+  background: var(--accent);
+  box-shadow: 0 0 16px 2px color-mix(in srgb, var(--accent) 70%, transparent);
+  perspective: 70px;
+  transition: box-shadow 0.9s ease var(--dd), background-color 0.45s ease;
+}
+.od-mleaf {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--fg);
+  transform-origin: 0 50%;
+  transform: rotateY(-80deg);
+  transition: transform 1s cubic-bezier(0.3, 1.35, 0.5, 1) var(--dd), background-color 0.45s ease;
+}
+.od-mleaf::after {
+  content: "";
+  position: absolute;
+  right: 3px;
+  top: 55%;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: var(--bg2);
+}
+.od-rv[data-in] .od-mleaf {
+  transform: none;
+}
+.od-rv[data-in] .od-mdoor {
+  box-shadow: 0 0 0 0 transparent;
+}
+
+/* prices roll like an odometer: each digit turns once through 0–9 and lands */
+.od-odo {
+  --h: 1.12em;
+  display: inline-flex;
+  line-height: 1;
+}
+.od-odo-win {
+  display: block;
+  height: var(--h);
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(transparent, #000 12%, #000 88%, transparent);
+  mask-image: linear-gradient(transparent, #000 12%, #000 88%, transparent);
+}
+.od-odo-col {
+  display: block;
+  transition: transform 1.8s cubic-bezier(0.16, 1, 0.3, 1) calc(var(--delay, 0ms) + 380ms + var(--k, 0) * 150ms);
+}
+.od-odo-col > span {
+  display: block;
+  height: var(--h);
+  line-height: var(--h);
+  text-align: center;
+}
+.od-rv[data-in] .od-odo-col {
+  transform: translateY(calc(var(--n, 10) * var(--h) * -1));
+}
+
+/* feature rows slide in, then their tick draws itself */
+.od-feat {
+  --fd: calc(var(--delay, 0ms) + 700ms + var(--j, 0) * 85ms);
+  opacity: 0;
+  transform: translateX(-14px);
+  transition: opacity 0.6s ease var(--fd), transform 0.8s cubic-bezier(0.16, 1, 0.3, 1) var(--fd), color 0.45s ease;
+}
+.od-rv[data-in] .od-feat {
+  opacity: 1;
+  transform: none;
+}
+.od-check path {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  transition: stroke-dashoffset 0.5s ease calc(var(--fd, 0ms) + 220ms), stroke 0.45s ease;
+}
+.od-rv[data-in] .od-check path {
+  stroke-dashoffset: 0;
+}
+
+/* buttons: a sheen on hover, a burst when a plan is chosen */
+.od-cta {
+  position: relative;
+  overflow: hidden;
+}
+.od-cta::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(110deg, transparent 30%, rgba(255, 255, 255, 0.45) 50%, transparent 70%);
+  transform: translateX(-120%);
+  transition: transform 0.85s ease;
+}
+.od-cta:hover::after {
+  transform: translateX(120%);
+}
+.od-burst {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.od-burst i {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 7px;
+  height: 7px;
+  margin: -3.5px;
+  border-radius: 2px;
+  background: var(--accent);
+  animation: od-burst 0.95s cubic-bezier(0.15, 0.8, 0.3, 1) forwards;
+}
+.od-burst i:nth-child(3n) {
+  background: var(--safe);
+  border-radius: 50%;
+}
+.od-burst i:nth-child(3n + 1) {
+  width: 5px;
+  height: 5px;
+  background: var(--fg);
+}
+@keyframes od-burst {
+  from {
+    opacity: 1;
+    transform: rotate(var(--a)) translateY(0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: rotate(var(--a)) translateY(calc(var(--r, 56px) * -1)) scale(0.3) rotate(160deg);
+  }
+}
+
+.od-pop {
+  animation: od-tag 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+/* the networks slider */
+.od-range {
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 28px;
+  cursor: pointer;
+  background: linear-gradient(90deg, var(--accent) 0 var(--p, 0%), var(--line2) var(--p, 0%) 100%) center / 100% 8px no-repeat;
+  border-radius: 999px;
+}
+.od-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--fg);
+  border: 6px solid var(--accent);
+  box-shadow: 0 0 0 7px var(--accent-soft), 0 8px 20px rgba(0, 0, 0, 0.35);
+  transition: transform 0.2s ease;
+}
+.od-range:active::-webkit-slider-thumb {
+  transform: scale(1.18);
+}
+.od-range::-moz-range-track {
+  background: transparent;
+}
+.od-range::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--fg);
+  border: 6px solid var(--accent);
+  box-shadow: 0 0 0 7px var(--accent-soft), 0 8px 20px rgba(0, 0, 0, 0.35);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .od-plan {
+    transform: none !important;
+  }
+  .od-ring,
+  .od-rec-tag,
+  .od-pop,
+  .od-burst i {
+    animation: none !important;
+  }
+  .od-burst,
+  .od-cta::after {
+    display: none;
+  }
+}

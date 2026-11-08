@@ -5,7 +5,9 @@ import { useRouter } from "next/navigation";
 import { useMemo } from "react";
 import { Bulb } from "@/components/Bulb";
 import { DeviceIcon } from "@/components/DeviceIcon";
+import { DoorScrub } from "@/components/DoorScrub";
 import { House, roomsFrom } from "@/components/House";
+import { Pricing } from "@/components/Pricing";
 import { buttonClass, Card, Empty, ErrorBox, Label, Loading, ScoreRing, SeverityBadge } from "@/components/ui";
 import { enc, useApi } from "@/lib/client/api";
 import { useApp } from "@/lib/client/app-context";
@@ -66,11 +68,12 @@ export default function HomePage() {
             {t("results.uploadBtn")}
           </Link>
         </Empty>
+        <Pricing />
       </>
     );
   }
   if (analysis.loading && !a) return (<>{hero}<Loading /></>);
-  if (analysis.error) return (<>{hero}<ErrorBox message={analysis.error} onRetry={analysis.reload} /></>);
+  if (analysis.error) return (<>{hero}<ErrorBox message={analysis.error} onRetry={analysis.reload} /><Pricing /></>);
   if (!a) return null;
 
   if (isAnalysisError(a)) {
@@ -90,6 +93,7 @@ export default function HomePage() {
             </div>
           </Card>
         </div>
+        <Pricing />
       </>
     );
   }
@@ -112,17 +116,20 @@ export default function HomePage() {
     <div>
       {hero}
 
-      <div className="od-intro mx-auto max-w-4xl text-center">
+      {/* on wide screens the title shares the row with the door, which the scroll takes apart and puts back */}
+      <div className="lg:grid lg:grid-cols-[1.2fr_0.8fr] lg:items-center lg:gap-10">
+      {/* the entry animation stays on the words: on the door's parent it would isolate the blend and show a box */}
+      <div className="od-intro mx-auto max-w-4xl text-center lg:mx-0 lg:text-left">
         <h1 className="text-[clamp(40px,6.4vw,92px)] font-semibold leading-[0.98] tracking-[-0.05em]">
           {t(`home.title.${b}`)}
           <br />
           <span className="od-serif text-accent-text">{t(`home.accent.${b}`)}</span>
         </h1>
-        <p className="mx-auto mt-6 max-w-2xl text-lg leading-relaxed text-muted">{t("home.doorExplainer")}</p>
+        <p className="mx-auto mt-6 max-w-2xl text-lg leading-relaxed text-muted lg:mx-0">{t("home.doorExplainer")}</p>
         <p className="mt-3 text-sm text-faint">
           {t("home.file")}: <span className="font-mono text-ink">{a.file}</span> · {t("home.scannedAt")} {formatDate(a.scan_start, lang)}
         </p>
-        <div className="mt-8 flex flex-wrap justify-center gap-3">
+        <div className="mt-8 flex flex-wrap justify-center gap-3 lg:justify-start">
           <Link href={href("/doors")} className={buttonClass("accent")}>
             {t("home.walk")} ↓
           </Link>
@@ -130,6 +137,8 @@ export default function HomePage() {
             {t("home.checkAgain")}
           </Link>
         </div>
+      </div>
+      <DoorScrub className="hidden lg:block" />
       </div>
 
       {/* tools row, as in the design's "Try it" */}
@@ -251,6 +260,9 @@ export default function HomePage() {
           )}
         </div>
       </div>
+
+      {/* the plans, as low on the page as they go */}
+      <Pricing />
     </div>
   );
 }

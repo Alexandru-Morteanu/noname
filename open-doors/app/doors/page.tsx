@@ -1,12 +1,14 @@
 "use client";
 
 import Link from "next/link";
+import type { SyntheticEvent } from "react";
 import { DeviceIcon } from "@/components/DeviceIcon";
 import { DoorHelp } from "@/components/DoorHelp";
 import { buttonClass, Empty, PageHeader, SeverityBadge } from "@/components/ui";
 import { useApp } from "@/lib/client/app-context";
 import { where } from "@/lib/client/doors";
 import { useApi } from "@/lib/client/api";
+import { STEP_VISUALS, type StepVisual } from "@/lib/client/visuals";
 import { useStored } from "@/lib/client/storage";
 import { useAnalysis } from "@/lib/client/useAnalysis";
 import { useHashScroll } from "@/lib/client/useHashScroll";
@@ -55,6 +57,7 @@ function DoorCard({ n, f, host, file, llm }: { n: number; f: Finding; host?: Hos
   const toggle = (i: number) => store(JSON.stringify(steps.map((_, j) => (j === i ? !done[j] : Boolean(done[j])))));
   const allDone = steps.length > 0 && steps.every((_, i) => done[i]);
   const high = f.severity === "high";
+  const visual = STEP_VISUALS[f.code];
 
   return (
     <article
@@ -106,6 +109,7 @@ function DoorCard({ n, f, host, file, llm }: { n: number; f: Finding; host?: Hos
                 </span>
                 <span className={`text-[15px] leading-relaxed ${done[i] ? "text-muted line-through" : "text-ink"}`}>{s}</span>
               </label>
+              {visual?.step === i && <StepClip visual={visual} />}
             </li>
           ))}
         </ol>
@@ -142,5 +146,38 @@ function DoorCard({ n, f, host, file, llm }: { n: number; f: Finding; host?: Hos
         </div>
       )}
     </article>
+  );
+}
+
+/** A short recording of one step, collapsed under it. It plays (muted, looping) only while open. */
+function StepClip({ visual }: { visual: StepVisual }) {
+  const { t } = useApp();
+  const onToggle = (e: SyntheticEvent<HTMLDetailsElement>) => {
+    const video = e.currentTarget.querySelector("video");
+    if (!video) return;
+    const calm = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    if (e.currentTarget.open && !calm) video.play().catch(() => {});
+    else video.pause();
+  };
+  return (
+    <details className="ml-10 mt-1 mb-2" onToggle={onToggle}>
+      <summary className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-line-2 px-3.5 py-1.5 text-sm font-semibold text-ink hover:bg-surface-2">
+        <span aria-hidden>▶</span>
+        {t("doors.visual")}
+      </summary>
+      <figure className="mt-3 max-w-2xl">
+        <video
+          className="w-full rounded-2xl border border-line bg-black"
+          src={visual.src}
+          poster={visual.poster}
+          muted
+          loop
+          playsInline
+          controls
+          preload="none"
+        />
+        <figcaption className="mt-2 text-sm text-muted">{t("doors.visualNote")}</figcaption>
+      </figure>
+    </details>
   );
 }
