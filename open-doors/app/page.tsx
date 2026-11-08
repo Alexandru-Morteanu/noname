@@ -7,6 +7,7 @@ import { Bulb } from "@/components/Bulb";
 import { DeviceIcon } from "@/components/DeviceIcon";
 import { DoorScrub } from "@/components/DoorScrub";
 import { House, roomsFrom } from "@/components/House";
+import { Pricing } from "@/components/Pricing";
 import { buttonClass, Card, Empty, ErrorBox, Label, Loading, ScoreRing, SeverityBadge } from "@/components/ui";
 import { enc, useApi } from "@/lib/client/api";
 import { useApp } from "@/lib/client/app-context";
@@ -67,11 +68,12 @@ export default function HomePage() {
             {t("results.uploadBtn")}
           </Link>
         </Empty>
+        <Pricing />
       </>
     );
   }
   if (analysis.loading && !a) return (<>{hero}<Loading /></>);
-  if (analysis.error) return (<>{hero}<ErrorBox message={analysis.error} onRetry={analysis.reload} /></>);
+  if (analysis.error) return (<>{hero}<ErrorBox message={analysis.error} onRetry={analysis.reload} /><Pricing /></>);
   if (!a) return null;
 
   if (isAnalysisError(a)) {
@@ -91,6 +93,7 @@ export default function HomePage() {
             </div>
           </Card>
         </div>
+        <Pricing />
       </>
     );
   }
@@ -257,6 +260,9 @@ export default function HomePage() {
           )}
         </div>
       </div>
+
+      {/* the plans, as low on the page as they go */}
+      <Pricing />
     </div>
   );
 }
