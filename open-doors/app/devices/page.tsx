@@ -70,7 +70,7 @@ export default function DevicesPage() {
     document.getElementById(`dev-${ip}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
   };
 
-  const header = <PageHeader eyebrow={`02 — ${t("nav.devices")}`} title={t("devices.title")} accent={t("devices.accent")} subtitle={t("devices.subtitle")} />;
+  const header = <PageHeader eyebrow={t("nav.devices")} title={t("devices.title")} accent={t("devices.accent")} subtitle={t("devices.subtitle")} />;
 
   if (showEmpty) {
     const example = source && fileRef ? source.files.find((f) => f.ref === fileRef) : null;

@@ -82,7 +82,7 @@ export default function ScanPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow={`05 — ${t("nav.scan")}`} title={t("scan.title")} accent={t("scan.accent")} subtitle={t("scan.subtitle")} />
+      <PageHeader eyebrow={t("nav.scan")} title={t("scan.title")} accent={t("scan.accent")} subtitle={t("scan.subtitle")} />
 
       {/* Linux: one-time setup so scans need no terminal and no password (components/LinuxSetup.tsx) */}
       {setup.data?.supported && <LinuxSetup status={setup.data} onChange={setup.reload} />}

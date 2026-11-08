@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Bulb } from "@/components/Bulb";
 import { DoorScrub } from "@/components/DoorScrub";
+import { FilePicker } from "@/components/FilePicker";
 import { House } from "@/components/House";
 import { Pricing } from "@/components/Pricing";
 import { RouterStory } from "@/components/RouterStory";
@@ -70,6 +71,9 @@ export default function HomePage() {
             <div className="mt-4 rounded-2xl bg-code p-3 font-mono text-xs text-ink/80">
               {a.file}: {a.error}
             </div>
+            <div className="mt-4 text-sm text-faint">
+              <ScanChoice />
+            </div>
             <div className="mt-6">
               <ScoreRing score="ERROR" />
             </div>
@@ -97,9 +101,12 @@ export default function HomePage() {
           <span className="od-serif text-accent-text">{t(`home.accent.${b}`)}</span>
         </h1>
         <p className="mx-auto mt-6 max-w-2xl text-lg leading-relaxed text-muted lg:mx-0">{t("home.doorExplainer")}</p>
-        <p className="mt-3 text-sm text-faint">
-          {t("home.file")}: <span className="font-mono text-ink">{a.file}</span> · {t("home.scannedAt")} {formatDate(a.scan_start, lang)}
-        </p>
+        <div className="mt-4 flex flex-wrap items-center justify-center gap-x-3 gap-y-2 text-sm text-faint lg:justify-start">
+          <ScanChoice />
+          <span>
+            {t("home.scannedAt")} {formatDate(a.scan_start, lang)}
+          </span>
+        </div>
         <div className="mt-8 flex flex-wrap justify-center gap-3 lg:justify-start">
           <Link href={href("/doors")} className={buttonClass("accent")}>
             {t("home.walk")} ↓
@@ -124,3 +131,17 @@ export default function HomePage() {
   );
 }
 
+
+/**
+ * Which scan Home, Rooms, Doors and Report show. It used to sit in the navbar; it lives here now,
+ * small, next to the scan date, because most people only ever look at their latest scan.
+ */
+function ScanChoice() {
+  const { t, fileRef, setFileRef } = useApp();
+  return (
+    <label className="inline-flex items-center gap-2">
+      <span>{t("home.shownScan")}</span>
+      <FilePicker value={fileRef} onChange={setFileRef} ariaLabel={t("home.shownScan")} className="!w-auto max-w-[17rem] !py-1.5 font-mono !text-xs" />
+    </label>
+  );
+}

@@ -67,7 +67,7 @@ export default function HistoryPage() {
 
   return (
     <div className="space-y-8">
-      <PageHeader eyebrow={`04 — ${t("nav.history")}`} title={t("history.title")} accent={t("history.accent")} subtitle={t("history.subtitle")} />
+      <PageHeader eyebrow={t("nav.history")} title={t("history.title")} accent={t("history.accent")} subtitle={t("history.subtitle")} />
       {list.loading && !list.data && <Loading />}
       {list.error && <ErrorBox message={list.error} onRetry={list.reload} />}
       {list.data && (list.data.length ? <SimpleHistory entries={list.data} /> : <EmptyHistory onAdded={list.reload} />)}

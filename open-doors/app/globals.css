@@ -253,6 +253,90 @@ details[open] .od-chev {
 }
 
 /*
+ * ---- navbar island (components/Shell.tsx) ----
+ * The navbar floats as a rounded island a little off the top and sides. It is see-through glass at the
+ * top of the page and turns a little more solid, with a soft shadow, once content scrolls under it
+ * ([data-scrolled] on the header), so the links stay readable over anything.
+ */
+.od-island {
+  background: color-mix(in srgb, var(--bg) 28%, transparent);
+  border: 1px solid var(--line);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  backdrop-filter: blur(18px) saturate(160%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  transition:
+    background-color 0.35s ease,
+    border-color 0.35s ease,
+    box-shadow 0.35s ease;
+}
+.od-island-bar[data-scrolled] .od-island {
+  background: color-mix(in srgb, var(--bg) 62%, transparent);
+  border-color: var(--line2);
+  box-shadow:
+    0 18px 50px -22px rgba(0, 0, 0, 0.7),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+.od-light .od-island {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7);
+}
+/*
+ * Navbar labels roll on hover (components/Shell.tsx RollText): every letter is a one-line window with
+ * two copies stacked; on hover both slide up one line, staggered by --i, so the word "rolls" left to
+ * right and the second copy (in --roll's colour) settles in. Reduced motion: no roll.
+ */
+.od-roll {
+  display: inline-flex;
+}
+.od-roll-ch {
+  display: inline-flex;
+  flex-direction: column;
+  height: 1.3em;
+  line-height: 1.3em;
+  overflow: hidden;
+}
+.od-roll-ch > span {
+  display: block;
+  transition: transform 0.5s cubic-bezier(0.7, 0, 0.2, 1);
+  transition-delay: calc(var(--i, 0) * 24ms);
+}
+.od-roll-ch > span + span {
+  color: var(--roll, currentColor);
+}
+.od-roll-link:hover .od-roll-ch > span,
+.od-roll-link:focus-visible .od-roll-ch > span {
+  transform: translateY(-100%);
+}
+@media (prefers-reduced-motion: reduce) {
+  .od-roll-ch > span {
+    transition: none;
+  }
+  .od-roll-link:hover .od-roll-ch > span,
+  .od-roll-link:focus-visible .od-roll-ch > span {
+    transform: none;
+  }
+}
+
+/* the links scroll sideways on a phone: no scrollbar poking out of the rounded edge, a fade hints at more */
+.od-island-nav {
+  scrollbar-width: none;
+}
+.od-island-nav::-webkit-scrollbar {
+  display: none;
+}
+@media (max-width: 1023px) {
+  .od-island-nav {
+    -webkit-mask-image: linear-gradient(to right, #000 85%, transparent);
+    mask-image: linear-gradient(to right, #000 85%, transparent);
+  }
+}
+.od-light .od-island-bar[data-scrolled] .od-island {
+  background: color-mix(in srgb, var(--bg) 70%, transparent);
+  box-shadow:
+    0 18px 50px -26px rgba(20, 22, 27, 0.35),
+    inset 0 1px 0 rgba(255, 255, 255, 0.7);
+}
+
+/*
  * The security door on Home (components/DoorScrub.tsx), scrubbed by the page scroll. Each theme has its
  * own clip whose wall and floor were keyed a little darker (lights off) or lighter (lights on) than the
  * page, so the blend shows the page there and only the door remains: no box around it.

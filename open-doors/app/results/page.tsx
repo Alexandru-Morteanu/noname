@@ -181,7 +181,7 @@ export default function ResultsPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow={`06 — ${t("nav.results")}`} title={t("results.title")} accent={t("results.accent")} subtitle={t("results.subtitle")} />
+      <PageHeader eyebrow={t("nav.results")} title={t("results.title")} accent={t("results.accent")} subtitle={t("results.subtitle")} />
 
       <div className="grid gap-6 lg:grid-cols-2">
         {/* 1 · the test */}

@@ -2,10 +2,10 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useRef, type CSSProperties } from "react";
 import { useApp } from "@/lib/client/app-context";
 import type { TKey } from "@/lib/i18n";
 import { DoorLogo } from "./DeviceIcon";
-import { FilePicker } from "./FilePicker";
 
 const NAV: { path: string; key: TKey }[] = [
   { path: "/", key: "nav.home" },
@@ -26,6 +26,27 @@ function BulbIcon({ on }: { on: boolean }) {
   );
 }
 
+/**
+ * A label whose letters roll on hover: each letter slides up and an identical copy (in --roll's
+ * colour, the link's own colour by default) slides in from below, one letter after the other.
+ * Screen readers get the plain word from the link's sr-only text; this is decoration.
+ */
+function RollText({ text }: { text: string }) {
+  return (
+    <span className="od-roll" aria-hidden>
+      {Array.from(text).map((ch, i) => {
+        const c = ch === " " ? "\u00a0" : ch;
+        return (
+          <span key={i} className="od-roll-ch" style={{ "--i": i } as CSSProperties}>
+            <span>{c}</span>
+            <span>{c}</span>
+          </span>
+        );
+      })}
+    </span>
+  );
+}
+
 export function LightsButton() {
   const { light, toggleLight, t } = useApp();
   return (
@@ -34,70 +55,98 @@ export function LightsButton() {
       onClick={toggleLight}
       aria-pressed={light}
       aria-label={light ? t("lights.offLabel") : t("lights.onLabel")}
-      className="od-btn inline-flex h-11 flex-none items-center gap-2 rounded-full border border-line-2 px-4 text-[13px] font-medium text-ink"
+      className="od-btn inline-flex h-10 min-w-10 flex-none items-center justify-center gap-2 rounded-full border border-line-2 px-2.5 text-[13px] font-medium text-ink xl:px-4"
     >
       <BulbIcon on={light} />
-      <span className="hidden sm:inline">{light ? t("lights.on") : t("lights.off")}</span>
+      <span className="hidden xl:inline">{light ? t("lights.on") : t("lights.off")}</span>
     </button>
   );
 }
 
 export function Shell({ children }: { children: React.ReactNode }) {
-  const { t, lang, setLang, fileRef, setFileRef, href } = useApp();
+  const { t, lang, setLang, href } = useApp();
   const pathname = usePathname();
+  const headerRef = useRef<HTMLElement>(null);
+
+  // The island is see-through at the top of the page and a little more solid once content scrolls
+  // under it. Set on the element directly, so scrolling never re-renders the app.
+  useEffect(() => {
+    const el = headerRef.current;
+    if (!el) return;
+    const update = () => el.toggleAttribute("data-scrolled", window.scrollY > 8);
+    update();
+    window.addEventListener("scroll", update, { passive: true });
+    return () => window.removeEventListener("scroll", update);
+  }, []);
 
   return (
     <div className="flex min-h-screen flex-col">
       <a href="#main" className="absolute -top-20 left-4 z-[100] rounded-xl bg-ink px-4 py-3 font-semibold text-night focus:top-3">
         {t("common.skip")}
       </a>
-      <header className="sticky top-0 z-40 border-b border-line bg-[var(--nav)] backdrop-blur-xl backdrop-saturate-150">
-        <div className="mx-auto flex max-w-[1240px] flex-wrap items-center gap-x-5 gap-y-3 px-4 py-3.5 sm:px-6">
-          <Link href={href("/")} className="flex min-h-11 items-center gap-2.5 text-ink" aria-label="Open Doors">
-            <DoorLogo />
-            <span className="leading-tight">
-              <span className="block text-[17px] font-semibold tracking-[-0.02em]">{t("app.name")}</span>
-              <span className="hidden text-[11px] text-faint sm:block">{t("app.tagline")}</span>
-            </span>
+      {/* the navbar is a floating, see-through island (globals.css, "navbar island") */}
+      <header ref={headerRef} className="od-island-bar pointer-events-none sticky top-0 z-40 px-3 pt-3 sm:px-4">
+        {/* logo, links and controls spread with equal space between them on wide screens */}
+        <div className="od-island pointer-events-auto mx-auto flex max-w-[1240px] items-center gap-1.5 rounded-full p-1.5 sm:gap-2 sm:p-2 lg:justify-between">
+          <Link
+            href={href("/")}
+            aria-label="Open Doors"
+            className="od-btn flex h-10 flex-none items-center gap-2.5 rounded-full pl-1.5 pr-1.5 text-ink lg:justify-self-start xl:pr-3"
+          >
+            <DoorLogo className="h-7 w-7" />
+            <span className="hidden text-[15px] font-semibold tracking-[-0.02em] xl:inline">{t("app.name")}</span>
           </Link>
-          <div className="flex w-full min-w-0 items-center gap-2 sm:ml-auto sm:w-auto">
-            <FilePicker value={fileRef} onChange={setFileRef} className="min-w-0 flex-1 sm:w-64 sm:flex-none" />
-            <div role="group" aria-label="Language" className="flex flex-none items-center gap-0.5 rounded-full border border-line-2 p-1 text-xs font-semibold">
-              {(["ro", "en"] as const).map((l) => (
-                <button
-                  key={l}
-                  onClick={() => setLang(l)}
-                  aria-pressed={lang === l}
-                  className={`h-8 rounded-full px-3 uppercase ${lang === l ? "bg-ink text-night" : "text-muted hover:text-ink"}`}
-                >
-                  {l}
-                </button>
-              ))}
-            </div>
-            <LightsButton />
+          <nav className="od-island-nav min-w-0 flex-1 overflow-x-auto lg:flex-none lg:overflow-visible" aria-label="Main">
+            <ul className="flex gap-1 lg:justify-center">
+              {NAV.map((n) => {
+                const active = n.path === "/" ? pathname === "/" : pathname.startsWith(n.path);
+                // Scan is the one action of the app: always amber; the others are quiet until hovered.
+                const scan = n.path === "/scan";
+                const look = scan
+                  ? `bg-accent text-accent-ink ${active ? "ring-2 ring-accent/45 ring-offset-2 ring-offset-[var(--bg)]" : "hover:brightness-105"}`
+                  : active
+                    ? "bg-ink text-night"
+                    : "text-muted hover:bg-ink/[0.06] hover:text-ink [--roll:var(--accent-text)]";
+                return (
+                  <li key={n.path}>
+                    <Link
+                      href={href(n.path)}
+                      aria-current={active ? "page" : undefined}
+                      className={`od-btn od-roll-link inline-flex h-10 items-center whitespace-nowrap rounded-full px-3.5 text-[13px] font-medium sm:px-4 sm:text-[14px] ${scan ? "font-semibold" : ""} ${look}`}
+                    >
+                      <span className="sr-only">{t(n.key)}</span>
+                      <RollText text={t(n.key)} />
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </nav>
+          <div className="flex flex-none items-center gap-1.5 sm:gap-2 lg:justify-self-end">
+          {/* phones: one button that switches the language, so more links fit */}
+          <button
+            type="button"
+            onClick={() => setLang(lang === "ro" ? "en" : "ro")}
+            aria-label={lang === "ro" ? "Switch to English" : "Schimbă în română"}
+            className="od-btn flex h-10 w-10 flex-none items-center justify-center rounded-full border border-line-2 text-xs font-semibold uppercase text-ink sm:hidden"
+          >
+            {lang}
+          </button>
+          <div role="group" aria-label="Language" className="hidden flex-none items-center gap-0.5 rounded-full border border-line-2 p-1 text-xs font-semibold sm:flex">
+            {(["ro", "en"] as const).map((l) => (
+              <button
+                key={l}
+                onClick={() => setLang(l)}
+                aria-pressed={lang === l}
+                className={`h-8 rounded-full px-3 uppercase ${lang === l ? "bg-ink text-night" : "text-muted hover:text-ink"}`}
+              >
+                {l}
+              </button>
+            ))}
+          </div>
+          <LightsButton />
           </div>
         </div>
-        <nav className="mx-auto max-w-[1240px] overflow-x-auto px-4 sm:px-6" aria-label="Main">
-          <ul className="flex gap-1.5 pb-3">
-            {NAV.map((n, i) => {
-              const active = n.path === "/" ? pathname === "/" : pathname.startsWith(n.path);
-              return (
-                <li key={n.path}>
-                  <Link
-                    href={href(n.path)}
-                    aria-current={active ? "page" : undefined}
-                    className={`od-btn inline-flex h-9 items-center gap-2 whitespace-nowrap rounded-full border px-3.5 text-[13px] font-medium ${
-                      active ? "border-ink bg-ink text-night" : "border-line-2 text-muted hover:text-ink"
-                    }`}
-                  >
-                    <span className="font-mono text-[11px] opacity-75">0{i + 1}</span>
-                    {t(n.key)}
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        </nav>
       </header>
       <main id="main" className="relative mx-auto w-full max-w-[1240px] flex-1 overflow-x-clip px-4 py-12 sm:px-6 sm:py-16">
         {children}

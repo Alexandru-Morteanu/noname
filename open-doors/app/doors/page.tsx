@@ -22,7 +22,7 @@ export default function DoorsPage() {
 
   return (
     <div>
-      <PageHeader eyebrow={`03 — ${t("nav.doors")}`} title={t("doors.title")} accent={t("doors.accent")} subtitle={t("doors.subtitle")} />
+      <PageHeader eyebrow={t("nav.doors")} title={t("doors.title")} accent={t("doors.accent")} subtitle={t("doors.subtitle")} />
       {fallback}
       {a && a.findings.length === 0 && <Empty title={t("doors.none")} text={t("band.safe")} />}
       {a && a.findings.length > 0 && (

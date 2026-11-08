@@ -18,7 +18,7 @@ export default function ReportPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow={`07 — ${t("nav.report")}`} title={t("report.title")} accent={t("report.accent")} subtitle={t("report.subtitle")} />
+      <PageHeader eyebrow={t("nav.report")} title={t("report.title")} accent={t("report.accent")} subtitle={t("report.subtitle")} />
       <Card className="flex flex-wrap items-end gap-4">
         <label className="min-w-[16rem] flex-1 text-sm">
           <span className="mb-1 block text-muted">{t("report.compare")}</span>
