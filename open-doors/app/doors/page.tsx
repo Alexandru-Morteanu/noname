@@ -12,12 +12,16 @@ import { STEP_VISUALS, type StepVisual } from "@/lib/client/visuals";
 import { useStored } from "@/lib/client/storage";
 import { useAnalysis } from "@/lib/client/useAnalysis";
 import { useHashScroll } from "@/lib/client/useHashScroll";
-import { findingKey, type Finding, type Host } from "@/lib/types";
+import { findingKey, type DetectInfo, type Finding, type Host } from "@/lib/types";
 
 export default function DoorsPage() {
-  const { t } = useApp();
+  const { t, sources, fileRef } = useApp();
   const { analysis: a, fallback } = useAnalysis();
   const helper = useApi<{ llm: boolean }>("/api/ask");
+  // on your own live scan, the gateway the laptop uses is your router (see app/devices/page.tsx)
+  const live = sources?.find((s) => s.files.some((f) => f.ref === fileRef))?.kind === "live";
+  const detect = useApi<DetectInfo>(live ? "/api/detect" : null);
+  const gateway = live ? detect.data?.gateway ?? null : null;
   useHashScroll(Boolean(a));
 
   return (
@@ -29,7 +33,7 @@ export default function DoorsPage() {
         <ol className="space-y-5">
           {a.findings.map((f, i) => (
             <li key={findingKey(f)}>
-              <DoorCard n={i + 1} f={f} host={a.hosts.find((h) => h.ip === f.ip)} file={a.file} llm={Boolean(helper.data?.llm)} />
+              <DoorCard n={i + 1} f={f} host={a.hosts.find((h) => h.ip === f.ip)} file={a.file} llm={Boolean(helper.data?.llm)} isGateway={f.ip === gateway} />
             </li>
           ))}
         </ol>
@@ -48,7 +52,7 @@ function parseDone(raw: string | null): boolean[] {
   }
 }
 
-function DoorCard({ n, f, host, file, llm }: { n: number; f: Finding; host?: Host; file: string; llm: boolean }) {
+function DoorCard({ n, f, host, file, llm, isGateway = false }: { n: number; f: Finding; host?: Host; file: string; llm: boolean; isGateway?: boolean }) {
   const { t, lang, href, fileRef } = useApp();
   const key = findingKey(f);
   const steps = f.fix_steps[lang];
@@ -86,6 +90,9 @@ function DoorCard({ n, f, host, file, llm }: { n: number; f: Finding; host?: Hos
         )}
       </h2>
       <p className="mt-3 max-w-3xl text-[15.5px] leading-relaxed text-muted">{f.explanation[lang]}</p>
+      {isGateway && f.code === "UNKNOWN_DEVICE" && (
+        <p className="mt-4 max-w-3xl rounded-2xl border border-safe/40 bg-safe/10 px-5 py-4 text-[16px] leading-relaxed text-ink">✓ {t("devices.gw.note")}</p>
+      )}
       {f.analogy?.[lang] && (
         <blockquote className="mt-4 max-w-3xl rounded-2xl bg-surface-2 px-5 py-4 font-serif text-[19px] italic leading-snug text-ink">
           “{f.analogy[lang]}”

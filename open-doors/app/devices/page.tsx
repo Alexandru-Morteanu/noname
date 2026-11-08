@@ -7,9 +7,10 @@ import { sourceLabel } from "@/components/FilePicker";
 import { EmptyMap, MapLegend, NetworkMap, roomOf, type Room } from "@/components/NetworkMap";
 import { buttonClass, Card, PageHeader } from "@/components/ui";
 import { useApp } from "@/lib/client/app-context";
+import { useApi } from "@/lib/client/api";
 import { useAnalysis } from "@/lib/client/useAnalysis";
 import type { TKey } from "@/lib/i18n";
-import { findingKey, type Lang, type Severity, type SourceInfo } from "@/lib/types";
+import { findingKey, type DetectInfo, type Finding, type Host, type Lang, type Severity, type SourceInfo } from "@/lib/types";
 
 /*
  * Rooms, made for someone who knows nothing about networks (think: a grandparent).
@@ -18,7 +19,10 @@ import { findingKey, type Lang, type Severity, type SourceInfo } from "@/lib/typ
  *      its problems with plain labels ("Urgent", "Important"…) and a big "How to fix" button;
  *      the technical details (IP, maker, masked MAC, open services) fold away inside the card;
  *   (between the two: the network map, open and across the whole width; tap a device to jump to its card).
- * Everything shown comes from netcheck's analysis of your own scan; examples are never drawn here.
+ * Everything shown comes from netcheck's analysis. Your own scans (live, lab) are drawn as they are;
+ * an example (Validation Set, an uploaded set such as the jury's Test Set) is drawn too, under a small
+ * "this is an example" bar. On your own live scan, the gateway the laptop is connected to is shown as
+ * "your router" (the hotspot answers without a name, so netcheck rightly calls it unknown).
  */
 
 /** Scans of our own network: live scans from the Scan page and our Docker lab. Everything else is an example. */
@@ -33,6 +37,27 @@ const TONE: Record<Severity | "ok", { text: string; ring: string }> = {
 };
 const DOT: Record<Severity, string> = { high: "bg-coral", medium: "bg-accent", low: "bg-faint", info: "bg-safe" };
 
+/**
+ * The gateway the laptop is connected to is the home's router, whatever the scan could tell about it.
+ * Display only: findings, points and the CSVs are untouched.
+ */
+function asRouter(host: Host, lang: Lang, name: string): Host {
+  if (host.device_type === "router") return host;
+  const label = { ro: "Router / hotspot", en: "Router / hotspot" };
+  return { ...host, hostname: host.hostname ?? name, device_type: "router", device_type_label: { ...label, [lang]: label[lang] } };
+}
+
+/** The same problem on several ports of one device, shown once: [finding, how many ports]. */
+function grouped(doors: Finding[]): [Finding, number][] {
+  const seen = new Map<string, [Finding, number]>();
+  for (const f of doors) {
+    const g = seen.get(f.code);
+    if (g) g[1] += 1;
+    else seen.set(f.code, [f, 1]);
+  }
+  return [...seen.values()];
+}
+
 /** Romanian puts "de" after numbers whose last two digits are 00 or 20-99 ("20 de aparate"). */
 const de = (n: number, lang: Lang) => (lang === "ro" && (n % 100 === 0 || n % 100 >= 20) ? `${n} de` : String(n));
 
@@ -40,8 +65,9 @@ export default function DevicesPage() {
   const { t, lang, fileRef, sources, ready, href, setFileRef } = useApp();
   const source = sources?.find((s) => s.files.some((f) => f.ref === fileRef)) ?? null;
   const own = isOwnScan(source);
-  // only your own network is ever shown: with an example selected (or nothing), nothing is fetched
-  const showEmpty = ready && !own;
+  // nothing selected (no scan at all): the empty radar with the way to scan
+  const showEmpty = ready && !fileRef;
+  const example = ready && fileRef && source && !own ? source.files.find((f) => f.ref === fileRef) ?? null : null;
   const latestOwn =
     (sources ?? [])
       .filter(isOwnScan)
@@ -49,8 +75,20 @@ export default function DevicesPage() {
       .sort((x, y) => y.mtime - x.mtime)[0] ?? null;
   const { analysis: a, fallback } = useAnalysis(showEmpty);
   const [focus, setFocus] = useState<string | null>(null);
+  // the router: only for your own live scans, where the network the laptop sits on is the one scanned
+  const detect = useApi<DetectInfo>(source?.kind === "live" ? "/api/detect" : null);
+  const gateway = source?.kind === "live" ? detect.data?.gateway ?? null : null;
 
-  const rooms = useMemo(() => (a ? a.hosts.map((h) => roomOf(h, a.findings, lang)) : []), [a, lang]);
+  const rooms = useMemo(
+    () =>
+      a
+        ? a.hosts.map((h) => {
+            const host = h.ip === gateway ? asRouter(h, lang, t("devices.gw.name")) : h;
+            return roomOf(host, a.findings, lang);
+          })
+        : [],
+    [a, lang, gateway, t],
+  );
   const problemsOf = (r: Room) => r.doors.filter((f) => f.severity !== "info");
   const sorted = [...rooms].sort((x, y) => y.points - x.points || x.name.localeCompare(y.name));
   const withProblems = rooms.filter((r) => problemsOf(r).length).length;
@@ -73,14 +111,13 @@ export default function DevicesPage() {
   const header = <PageHeader eyebrow={t("nav.devices")} title={t("devices.title")} accent={t("devices.accent")} subtitle={t("devices.subtitle")} />;
 
   if (showEmpty) {
-    const example = source && fileRef ? source.files.find((f) => f.ref === fileRef) : null;
     return (
       <div>
         {header}
         <figure className="od-map-card rounded-[28px] border border-line bg-surface p-4 shadow-[var(--shadow)] sm:p-6">
           <EmptyMap
-            title={example ? t("devices.exampleTitle") : t("devices.emptyTitle")}
-            text={example && source ? t("devices.exampleText", { file: example.name, source: sourceLabel(source, t) }) : t("devices.emptyText")}
+            title={t("devices.emptyTitle")}
+            text={t("devices.emptyText")}
           >
             <Link href={href("/scan")} className={`${buttonClass("accent")} !h-14 !px-7 !text-lg`}>
               ↻ {t("devices.scanCta")}
@@ -99,13 +136,33 @@ export default function DevicesPage() {
   return (
     <div className="space-y-8">
       {header}
+      {/* an example is explored like your own scan, but never passed off as your network */}
+      {example && source && (
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-3 rounded-2xl border border-accent/40 bg-accent/10 px-5 py-4">
+          <p className="min-w-0 flex-1 text-lg text-ink">{t("devices.example", { file: example.name, source: sourceLabel(source, t) })}</p>
+          <Link href={href("/scan")} className={buttonClass("accent")}>
+            ↻ {t("devices.scanCta")}
+          </Link>
+          {latestOwn && (
+            <button type="button" onClick={() => setFileRef(latestOwn.ref)} className={buttonClass()}>
+              {t("devices.openLatest")}
+            </button>
+          )}
+        </div>
+      )}
       {fallback}
       {a && (
         <>
           {/* 1 · the answer, in one sentence */}
           <Card className="p-6 sm:p-10">
             <h2 className="text-[clamp(26px,3.2vw,40px)] font-semibold leading-tight tracking-[-0.035em]">
-              {rooms.length === 1 ? t("devices.s.found1") : t("devices.s.found", { n: de(rooms.length, lang) })}
+              {example
+                ? rooms.length === 1
+                  ? t("devices.s.found1Ex")
+                  : t("devices.s.foundEx", { n: de(rooms.length, lang) })
+                : rooms.length === 1
+                  ? t("devices.s.found1")
+                  : t("devices.s.found", { n: de(rooms.length, lang) })}
             </h2>
             <p className={`mt-3 text-xl ${withProblems ? "text-coral" : "text-safe"}`}>
               {withProblems === 0
@@ -138,7 +195,7 @@ export default function DevicesPage() {
             <p className="mt-1 text-lg text-muted">{t("devices.s.cardsText")}</p>
             <ul className="mt-5 grid gap-5 lg:grid-cols-2">
               {sorted.map((r) => (
-                <DeviceCard key={r.host.ip} room={r} highlighted={highlighted === r.host.ip} />
+                <DeviceCard key={r.host.ip} room={r} highlighted={highlighted === r.host.ip} isGateway={r.host.ip === gateway} />
               ))}
             </ul>
           </section>
@@ -148,19 +205,21 @@ export default function DevicesPage() {
   );
 }
 
-function DeviceCard({ room, highlighted }: { room: Room; highlighted: boolean }) {
+function DeviceCard({ room, highlighted, isGateway }: { room: Room; highlighted: boolean; isGateway: boolean }) {
   const { t, lang, href } = useApp();
   const h = room.host;
   const problems = room.doors.filter((f) => f.severity !== "info");
   const notes = room.doors.filter((f) => f.severity === "info");
-  const urgent = problems.filter((f) => f.severity === "high").length;
+  // counted as the person sees them: the same problem on two ports is one thing to fix
+  const lines = grouped(problems);
+  const urgent = lines.filter(([f]) => f.severity === "high").length;
   const worst: Severity | "ok" = problems[0]?.severity ?? (notes.length ? "info" : "ok");
   const what = `devices.what.${h.device_type}` as TKey;
 
   let status: string;
   if (!problems.length) status = notes.length ? t("devices.s.okInfo") : t("devices.s.ok");
   else {
-    status = problems.length === 1 ? t("devices.s.one") : t("devices.s.many", { n: de(problems.length, lang) });
+    status = lines.length === 1 ? t("devices.s.one") : t("devices.s.many", { n: de(lines.length, lang) });
     if (urgent) status += urgent === 1 ? t("devices.s.urgent1") : t("devices.s.urgentN", { n: de(urgent, lang) });
   }
 
@@ -175,7 +234,7 @@ function DeviceCard({ room, highlighted }: { room: Room; highlighted: boolean })
         </span>
         <div className="min-w-0">
           <h3 className="text-2xl font-semibold leading-tight tracking-[-0.03em]">{room.name}</h3>
-          <p className="mt-1 text-lg leading-snug text-muted">{t(what) === what ? t("devices.what.unknown") : t(what)}</p>
+          <p className="mt-1 text-lg leading-snug text-muted">{isGateway ? t("devices.gw.what") : t(what) === what ? t("devices.what.unknown") : t(what)}</p>
         </div>
       </div>
 
@@ -183,12 +242,14 @@ function DeviceCard({ room, highlighted }: { room: Room; highlighted: boolean })
 
       {problems.length > 0 && (
         <ul className="mt-4 space-y-3">
-          {problems.map((f) => (
+          {lines.map(([f, n]) => (
             <li key={findingKey(f)} className="flex items-start gap-3">
               <span className={`mt-2.5 h-2.5 w-2.5 flex-none rounded-full ${DOT[f.severity]}`} aria-hidden />
               <span className="min-w-0 text-lg leading-snug">
                 <span className={`mr-2 text-sm font-bold uppercase tracking-wider ${TONE[f.severity].text}`}>{t(`devices.prio.${f.severity}`)}</span>
                 {f.title[lang]}
+                {n > 1 && <span className="text-muted"> · {t("devices.onPorts", { n: de(n, lang) })}</span>}
+                {isGateway && f.code === "UNKNOWN_DEVICE" && <span className="mt-1 block text-base text-muted">{t("devices.gw.note")}</span>}
               </span>
             </li>
           ))}
