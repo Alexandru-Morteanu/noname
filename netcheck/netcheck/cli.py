@@ -45,7 +45,8 @@ from .report.html_report import render_report
 from .analysis.rules import analyze
 from .analysis.why import why
 from .parse.sanitize import SanitizeError, sanitize_file
-from .scan.scanner import MAX_RATE, ScanError, build_command, display_command, find_nmap, run_scan, top_tcp_ports
+from .scan.scanner import (MAX_RATE, ScanError, build_command, display_command, find_nmap, run_scan, top_tcp_ports,
+                           windows_needs_uac)
 from .scan.scope import ScopeError, build_allowlist, check_target
 
 EXIT_OK, EXIT_ERROR, EXIT_REFUSED = 0, 1, 3
@@ -175,6 +176,8 @@ def _run_live(cmd, target, rate, out=None, lang="en"):
     print(t("scanning", lang, target=target, rate=min(rate, MAX_RATE)))
     if cmd[0] == "sudo":
         print(t("sudo_note", lang), flush=True)
+    elif windows_needs_uac():
+        print(t("uac_note", lang), flush=True)
     shown = _ProgressLine(args_lang=lang)
     try:
         path = run_scan(cmd, out_dir, on_progress=shown.update)

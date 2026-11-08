@@ -78,7 +78,7 @@ A live scan target must pass **all** of these, otherwise the tool prints `REFUSE
 6. At most a /24 (256 addresses).
 7. `--confirm` is required to actually scan. Rate is capped at 100 packets/s.
 
-The scanner laptop itself is left out with `--exclude <own IP>` (nmap reports no MAC for it, so it would look like an unknown device). Only the `nmap` process runs with `sudo` (NFR-04). Scan files are written with owner-only
+The scanner laptop itself is left out with `--exclude <own IP>` (nmap reports no MAC for it, so it would look like an unknown device). Only the `nmap` process gets administrator rights (NFR-04): `sudo` on Linux and macOS, the UAC prompt on Windows (nmap then writes its XML to a file that netcheck reads as it grows, because an elevated process cannot write into netcheck's pipe). Scan files are written with owner-only
 permissions to `~/.netcheck/scans/` (override: `--out` or `NETCHECK_HOME`). Every live scan is
 added to the history automatically and prints alerts for new devices and newly opened ports.
 

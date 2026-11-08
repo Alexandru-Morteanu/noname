@@ -1,0 +1,7 @@
+#!/bin/sh
+# Put first on PATH only for the live-scan process (lib/server/askpass.ts). netcheck runs
+# "sudo -- nmap ..."; without a terminal sudo cannot ask for the password, so this asks through
+# polkit instead: the desktop's own "Authentication required" window. Only nmap runs as root,
+# and Open Doors never sees the password. Cancel -> pkexec exits 126 -> the scan stops.
+[ "$1" = "--" ] && shift
+exec pkexec "$@"

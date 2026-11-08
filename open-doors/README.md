@@ -85,8 +85,12 @@ Test mode → Payments / Subscriptions.
   `upload:<set>`); names are checked with a strict pattern and symlinks are refused.
 - Scan targets must be plain IPv4/CIDR; netcheck's own guardrail still decides (private ranges,
   allowlist, ≤1024 addresses, `--confirm`).
-- Live scans run nmap through `sudo`. A web server cannot type the password, so the UI then shows
-  the exact command to run in a terminal; the result appears under *Live scans* and in history.
+- Live scans give administrator rights to nmap alone, through the system's own window: polkit's
+  "Authentication required" on Linux (`pkexec`, needs a graphical session), the UAC prompt on
+  Windows (done by netcheck), a password dialog on macOS. If no window can be shown, the request is
+  refused, or the server runs in a sandbox with Linux "no new privileges" (e.g. started from an
+  app's built-in terminal), the UI shows the exact command to run in a normal terminal instead;
+  the result appears under *Live scans* and in history.
 - Uploads: `.xml` (≤20 MB) and the answer key only, stored owner-only under `$NETCHECK_HOME/uploads/<set>/`. In the answer-key box a `.csv`
   with another name is accepted only if its first line is the findings or scores header, and is stored as `expected_*.csv`;
   in the test box such a CSV is refused, so a generated `findings.csv` never becomes the answer key by mistake.
