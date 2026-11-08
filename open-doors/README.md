@@ -59,6 +59,25 @@ explanation, steps, evidence, device type, maker) and the question; device names
 with `[device]` and MAC addresses are never sent. An answer that mentions an IP address the scan
 did not show is discarded and the scan answer is shown instead. The key never reaches the browser.
 
+## Plans: Stripe in test mode (sandbox)
+
+The *Familie* (10 €/month) and *Birou* (100 €/month) cards on Home open **Stripe Checkout in test
+mode**; *Casa* stays free and goes to the scan page. No real money moves.
+
+1. Stripe Dashboard → turn on **Test mode** (or a Sandbox) → Developers → API keys → copy the
+   **Secret key** `sk_test_...`.
+2. Add it to `open-doors/.env.local` (git-ignored) and restart `npm run dev`:
+   ```bash
+   STRIPE_SECRET_KEY=sk_test_...
+   ```
+3. Click a paid plan, pay with the test card `4242 4242 4242 4242`, any future date, any CVC.
+   Stripe sends you back to `/#plans` and the card shows the result (`/api/checkout/session`).
+   Other test cards: `4000 0000 0000 9995` (declined), `4000 0025 0000 3155` (3-D Secure).
+
+The key never reaches the browser, a live key (`sk_live_...`) is refused, and the price comes from
+`lib/plans.ts` on the server, never from the browser. Payments show in the Dashboard under
+Test mode → Payments / Subscriptions.
+
 ## Safety
 
 - Server listens on 127.0.0.1 only. Commands run via `spawn` with an argument list (no shell).

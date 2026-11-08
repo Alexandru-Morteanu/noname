@@ -4,29 +4,32 @@ import Link from "next/link";
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from "react";
 import { buttonClass } from "@/components/ui";
 import { useApp } from "@/lib/client/app-context";
+import { postJson } from "@/lib/client/api";
 import type { TKey } from "@/lib/i18n";
+import { PLAN_PRICE_EUR, isPaidPlan, type PaidPlan } from "@/lib/plans";
 
 /*
  * The plans at the bottom of Home. Each part animates in once, when it scrolls into view: the heading
  * rises word by word, the cards tilt up out of a blur, the little doors swing shut (the amber light
  * behind them goes out) and the prices roll in like an odometer. The slider recommends a plan for the
- * number of networks you want guarded; the paid buttons are a demo and never take a payment.
+ * number of networks you want guarded. The paid buttons open Stripe Checkout in TEST mode (sandbox,
+ * /api/checkout): no real money moves; Stripe sends you back here and the card shows the outcome.
  * All of it is CSS keyed on a data-in attribute set by an IntersectionObserver (globals.css, "pricing").
  */
 
 type Tier = "free" | "family" | "office";
 
 const TIERS: { id: Tier; price: number; doors: number; features: TKey[] }[] = [
-  { id: "free", price: 0, doors: 1, features: ["pricing.free.f1", "pricing.free.f2", "pricing.free.f3", "pricing.free.f4"] },
+  { id: "free", price: PLAN_PRICE_EUR.free, doors: 1, features: ["pricing.free.f1", "pricing.free.f2", "pricing.free.f3", "pricing.free.f4"] },
   {
     id: "family",
-    price: 10,
+    price: PLAN_PRICE_EUR.family,
     doors: 2,
     features: ["pricing.family.f1", "pricing.family.f2", "pricing.family.f3", "pricing.family.f4", "pricing.family.f5"],
   },
   {
     id: "office",
-    price: 100,
+    price: PLAN_PRICE_EUR.office,
     doors: 3,
     features: ["pricing.office.f1", "pricing.office.f2", "pricing.office.f3", "pricing.office.f4", "pricing.office.f5", "pricing.office.f6"],
   },
@@ -51,6 +54,48 @@ export function Pricing() {
   const [step, setStep] = useState(2);
   const [chosen, setChosen] = useState<Tier | null>(null);
   const [burst, setBurst] = useState(0);
+  const [paying, setPaying] = useState<PaidPlan | null>(null);
+  const [outcome, setOutcome] = useState<{ plan: PaidPlan | null; kind: "paid" | "open" | "canceled" | "error"; msg?: string } | null>(null);
+
+  // Back from Stripe: ?checkout=success&session_id=cs_test_... or ?checkout=cancel. Ask the server what
+  // happened, show it on the card, then drop the parameters from the address bar.
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const back = url.searchParams.get("checkout");
+    if (!back) return;
+    const id = url.searchParams.get("session_id");
+    url.searchParams.delete("checkout");
+    url.searchParams.delete("session_id");
+    window.history.replaceState(null, "", url);
+    if (back !== "success" || !id) {
+      queueMicrotask(() => setOutcome({ plan: null, kind: "canceled" }));
+      return;
+    }
+    fetch(`/api/checkout/session?id=${encodeURIComponent(id)}`, { cache: "no-store" })
+      .then(async (r) => {
+        const d = await r.json();
+        if (!r.ok) throw new Error(d?.error ?? `HTTP ${r.status}`);
+        const plan = isPaidPlan(d.plan) ? d.plan : null;
+        setOutcome({ plan, kind: d.paid ? "paid" : "open" });
+        if (plan && d.paid) {
+          setChosen(plan);
+          setBurst((b) => b + 1);
+        }
+      })
+      .catch((e: Error) => setOutcome({ plan: null, kind: "error", msg: e.message }));
+  }, []);
+
+  const pay = async (plan: PaidPlan) => {
+    setPaying(plan);
+    setOutcome(null);
+    try {
+      const { url } = await postJson<{ url: string }>("/api/checkout", { plan, lang });
+      window.location.assign(url);
+    } catch (e) {
+      setOutcome({ plan, kind: "error", msg: (e as Error).message });
+      setPaying(null);
+    }
+  };
 
   const nets = STEPS[step];
   const rec = tierFor(nets);
@@ -199,13 +244,13 @@ export function Pricing() {
                     <button
                       type="button"
                       aria-pressed={isChosen}
-                      onClick={() => {
-                        setChosen(tier.id);
-                        setBurst((b) => b + 1);
-                      }}
+                      disabled={paying !== null}
+                      onClick={() => pay(tier.id as PaidPlan)}
                       className={`${buttonClass(tier.id === "family" ? "accent" : "primary")} od-cta h-12 w-full`}
                     >
-                      {isChosen ? (
+                      {paying === tier.id ? (
+                        t("pricing.redirecting")
+                      ) : isChosen ? (
                         <>
                           <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                             <path d="m5 12.5 4.5 4.5L19 7.5" />
@@ -225,11 +270,21 @@ export function Pricing() {
                     </span>
                   )}
                 </div>
-                {isChosen && (
-                  <p className="od-pop mt-3 text-center text-xs text-faint" role="status">
-                    {t("pricing.demo")}
+                {tier.id !== "free" && outcome && (outcome.plan === tier.id || (outcome.plan === null && tier.id === "family")) && (
+                  <p
+                    className={`od-pop mt-3 text-center text-xs ${outcome.kind === "paid" ? "font-semibold text-safe" : outcome.kind === "error" ? "text-coral" : "text-faint"}`}
+                    role="status"
+                  >
+                    {outcome.kind === "paid"
+                      ? t("pricing.paid", { plan: t(`pricing.${tier.id}.name`) })
+                      : outcome.kind === "canceled"
+                        ? t("pricing.canceled")
+                        : outcome.kind === "open"
+                          ? t("pricing.notPaid")
+                          : outcome.msg}
                   </p>
                 )}
+                {tier.id !== "free" && !outcome && <p className="mt-3 text-center text-xs text-faint">{t("pricing.demo")}</p>}
 
                 <div className="my-6 h-px bg-line" aria-hidden />
 
