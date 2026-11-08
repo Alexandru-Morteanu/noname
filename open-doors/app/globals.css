@@ -251,3 +251,25 @@ details[open] .od-chev {
     animation: none !important;
   }
 }
+
+/*
+ * The security door on Home (components/DoorScrub.tsx), scrubbed by the page scroll. Each theme has its
+ * own clip whose wall and floor were keyed a little darker (lights off) or lighter (lights on) than the
+ * page, so the blend shows the page there and only the door remains: no box around it.
+ */
+.od-door {
+  height: min(560px, 66vh);
+  display: flex;
+  justify-content: center;
+}
+.od-door video {
+  height: 100%;
+  width: auto;
+  aspect-ratio: 720 / 1280;
+  object-fit: contain;
+  /* parts that fly past the clip's edge fade out instead of being cut */
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 7%, #000 93%, transparent 100%);
+  mask-image: linear-gradient(to right, transparent 0, #000 7%, #000 93%, transparent 100%);
+}
+.od-dark .od-door video { mix-blend-mode: lighten; }
+.od-light .od-door video { mix-blend-mode: darken; }
