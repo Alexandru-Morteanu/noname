@@ -36,7 +36,7 @@ Production build: `npm run build && npm start`. Requires Node 20+ and Python 3.9
 | **Istoric** (History) | score trend, compare two stored scans or two files, alerts, add / clear history | `history list/diff/add/clear`, `diff --json` (FR-10/13, NFR-02) |
 | **Scanare** (Scan) | detected network, guardrail dry run (REFUSED demo), confirmed live scan | `detect --json`, `scan [--allow] [--confirm]` (FR-01/02/04) |
 | **Rezultate** (Results) | 4 steps: drop the test (.xml, files or a whole folder) · drop the answer key (`expected_*.csv`, recognised by header) · run the test → `findings.csv` + `scores.csv` to download · check → PASS/FAIL with missing/extra rows and wrong scores | `export`, `validate` (FR-15) |
-| **Raport** (Report) | one-page A4 report, optional before/after; print/PDF or download `.html` | `analyze`, `diff` (FR-14) |
+| **Raport** (Report) | printable A4 report in plain words: page 1 is the one-page summary (verdict, score, change since an earlier scan, what to do in order); then each problem with tick-box steps; last "For your technician" (devices, ports, codes, evidence). Print / PDF or download `.html` | `analyze`, `diff` (FR-14) |
 
 A door only closes when a **new scan** shows it closed; ticking the steps never closes it.
 
