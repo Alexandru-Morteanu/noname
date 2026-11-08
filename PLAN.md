@@ -599,6 +599,11 @@ sudo -- nmap -sS -sU -sV --script http-title \
   - an upload size limit;
   - bound to `127.0.0.1` **and** requests refused unless `Host` is `127.0.0.1` or `localhost`. Binding alone does not stop a malicious web page from reaching the UI through DNS rebinding.
 - **Least privilege:** only the nmap child of `scan` / `recheck` runs under `sudo`. Live scanning stays a CLI action; the UI only shows the command and imports results. We state this trade-off in the pitch.
+- **Linux without a terminal (Open Doors, as built 2026-11-08):** a one-time "Prepare scanning" button on the Scan page runs `open-doors/scripts/linux/setup.sh` through `pkexec` (one polkit password window). It installs nmap if missing (apt / dnf / yum / pacman / zypper) and two root-owned files:
+  - `/usr/local/libexec/open-doors-nmap`, a small helper (Python stdlib only, `-I`) that **re-checks the whole nmap argument list** before it execs nmap: exactly `-sS -sU -sV --script http-title`, our TCP list + the fixed UDP list, `--max-rate` 1–100, optional `-e IFACE` and `--exclude IP`, `-oX -`, and one RFC 1918 target of at most 256 addresses. Anything else is refused before nmap starts. nmap is taken from fixed paths, never from `PATH`; the environment is replaced.
+  - the polkit action `ro.opendoors.scan` (`/usr/share/polkit-1/actions/`): the active local user may run **only that helper** without a password (`allow_active=yes`); remote and inactive sessions still need the admin password.
+
+  After setup the UI's live scan goes `sudo` shim → `pkexec open-doors-nmap …` with no window. The guardrail of §8.2 still runs first in netcheck; the helper is a second, root-side check, so a password-less path can only ever run a gentle scan of a private range. Root time outside nmap is only the helper's validation. "Undo" removes both files (nmap stays). Without setup, the previous behaviour stays: a polkit window per scan, or the terminal command.
 - **Privacy (as built):**
   - history is one JSON file per scan in `~/.netcheck/history`, owner-only, local only;
   - MACs are stored and shown masked; devices are matched by **IP**, because phones randomise MACs (no MAC hash is kept);

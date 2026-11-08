@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!--
+  Open Doors: lets the person at the computer run ONLY /usr/local/libexec/open-doors-nmap as root
+  without typing a password. That helper refuses everything except a gentle Open Doors scan of a
+  private network (see scripts/linux/open-doors-nmap). Remote and inactive sessions still need
+  the administrator password. Installed by scripts/linux/setup.sh into
+  /usr/share/polkit-1/actions/ro.opendoors.scan.policy; "setup.sh remove" deletes it.
+-->
+<policyconfig>
+  <vendor>Open Doors</vendor>
+  <action id="ro.opendoors.scan">
+    <description>Scan your own network with Open Doors</description>
+    <description xml:lang="ro">Scanează rețeaua ta cu Open Doors</description>
+    <message>Open Doors wants to scan your network (only nmap, only private networks, at most 100 packets per second).</message>
+    <message xml:lang="ro">Open Doors vrea să scaneze rețeaua ta (doar nmap, doar rețele private, cel mult 100 de pachete pe secundă).</message>
+    <icon_name>network-wireless</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>yes</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/local/libexec/open-doors-nmap</annotate>
+  </action>
+</policyconfig>

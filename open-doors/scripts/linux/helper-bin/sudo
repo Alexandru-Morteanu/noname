@@ -1,0 +1,11 @@
+#!/bin/sh
+# Put first on PATH only for the live-scan process, once scripts/linux/setup.sh has installed the
+# scan helper (lib/server/askpass.ts). netcheck runs "sudo -- /path/to/nmap ARGS..."; this runs
+# "pkexec /usr/local/libexec/open-doors-nmap ARGS..." instead. The polkit rule lets the person at
+# the computer do that without a password; the helper re-checks ARGS and picks nmap itself.
+[ "$1" = "--" ] && shift
+case "$(basename -- "${1:-}")" in
+  nmap | nmap.exe) shift ;;
+  *) echo "open-doors: only nmap can be run this way" >&2; exit 2 ;;
+esac
+exec pkexec /usr/local/libexec/open-doors-nmap "$@"

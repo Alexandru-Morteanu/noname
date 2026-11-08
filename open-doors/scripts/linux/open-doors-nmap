@@ -1,0 +1,140 @@
+#!/usr/bin/python3 -IS
+"""Open Doors scan helper for Linux, installed as /usr/local/libexec/open-doors-nmap (root-owned).
+
+The polkit action ro.opendoors.scan lets the active local user run THIS file as root without a
+password (scripts/linux/ro.opendoors.scan.policy). So before anything runs as root, it checks
+that the arguments are exactly an Open Doors / netcheck live scan, the list netcheck's
+scan/scanner.py build_command() produces:
+
+    -sS -sU -sV --script http-title -p T:<tcp list>,U:53,123,161,1900,5353
+    --max-rate <1..100> --stats-every <N>s [-e IFACE] [--exclude IPv4] -oX - <target>
+
+and that the target is one RFC 1918 network of at most 256 addresses. Anything else is refused
+and nmap never starts. nmap comes from fixed paths (never PATH) and gets a fixed environment.
+
+    open-doors-nmap ARGS...            run nmap with ARGS (after the check)
+    open-doors-nmap --dry-run ARGS...  only check; print the command that would run
+    open-doors-nmap --version          print the helper version
+
+Python standard library only; -I -S: no user site, no PYTHON* variables, no script directory on
+sys.path, so nothing the user controls is imported into this root process.
+"""
+
+import ipaddress
+import os
+import re
+import sys
+
+VERSION = "1"
+NMAP_PATHS = ("/usr/bin/nmap", "/usr/local/bin/nmap", "/bin/nmap")
+UDP_PORTS = "53,123,161,1900,5353"
+MAX_RATE = 100
+MAX_ADDRESSES = 256  # netcheck's MAX_TARGET_ADDRESSES (a /24)
+PRIVATE = tuple(ipaddress.ip_network(n) for n in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"))
+FIXED = ["-sS", "-sU", "-sV", "--script", "http-title"]
+
+_TCP_LIST = re.compile(r"^[0-9]{1,5}(?:-[0-9]{1,5})?(?:,[0-9]{1,5}(?:-[0-9]{1,5})?){0,1999}$")
+_STATS = re.compile(r"^[0-9]{1,3}s$")
+_IFACE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.:\-]{0,63}$")
+_SAFE_ENV = {"PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "LANG": "C", "LC_ALL": "C"}
+
+
+class Refused(Exception):
+    pass
+
+
+def _private(net):
+    return any(net.subnet_of(p) for p in PRIVATE)
+
+
+def _tcp_ports(value):
+    """'T:<list>,U:<fixed udp>' with every port 1..65535 and ranges low..high."""
+    if not value.startswith("T:") or not value.endswith(",U:" + UDP_PORTS):
+        raise Refused("port list must be T:<tcp>,U:" + UDP_PORTS)
+    tcp = value[2:-len(",U:" + UDP_PORTS)]
+    if not _TCP_LIST.match(tcp):
+        raise Refused("bad TCP port list")
+    for part in tcp.split(","):
+        lo, _, hi = part.partition("-")
+        lo, hi = int(lo), int(hi or lo)
+        if not 1 <= lo <= hi <= 65535:
+            raise Refused("TCP port out of range")
+
+
+def check(args):
+    """Return args unchanged when they are exactly an Open Doors scan; raise Refused otherwise."""
+    args = list(args)
+    if len(args) > 40:
+        raise Refused("too many arguments")
+    if args[:len(FIXED)] != FIXED:
+        raise Refused("scan type and scripts must be exactly: " + " ".join(FIXED))
+    rest = args[len(FIXED):]
+
+    def take(flag):
+        if len(rest) < 2 or rest[0] != flag:
+            raise Refused("expected " + flag)
+        rest.pop(0)
+        return rest.pop(0)
+
+    _tcp_ports(take("-p"))
+    rate = take("--max-rate")
+    if not rate.isdigit() or not 1 <= int(rate) <= MAX_RATE:
+        raise Refused("--max-rate must be 1.." + str(MAX_RATE))
+    if not _STATS.match(take("--stats-every")):
+        raise Refused("bad --stats-every")
+    if rest and rest[0] == "-e":
+        if not _IFACE.match(take("-e")):
+            raise Refused("bad interface name")
+    exclude = None
+    if rest and rest[0] == "--exclude":
+        try:
+            exclude = ipaddress.IPv4Address(take("--exclude"))
+        except ValueError:
+            raise Refused("bad --exclude address")
+    if take("-oX") != "-":
+        raise Refused("output must be -oX -")
+    if len(rest) != 1:
+        raise Refused("expected exactly one target at the end")
+    try:
+        target = ipaddress.IPv4Network(rest[0], strict=True)
+    except ValueError:
+        raise Refused("target must be an IPv4 network like 172.20.10.0/28")
+    if not _private(target):
+        raise Refused("target must be inside 10.0.0.0/8, 172.16.0.0/12 or 192.168.0.0/16")
+    if target.num_addresses > MAX_ADDRESSES:
+        raise Refused("target larger than " + str(MAX_ADDRESSES) + " addresses")
+    if exclude is not None and exclude not in target:
+        raise Refused("--exclude must be inside the target")
+    return args
+
+
+def find_nmap():
+    for p in NMAP_PATHS:
+        if os.path.isfile(p) and os.access(p, os.X_OK):
+            return p
+    raise Refused("nmap is not installed in " + ", ".join(NMAP_PATHS))
+
+
+def main(argv):
+    if argv[:1] == ["--version"]:
+        print("open-doors-nmap " + VERSION)
+        return 0
+    dry = argv[:1] == ["--dry-run"]
+    if dry:
+        argv = argv[1:]
+    try:
+        args = check(argv)
+        if dry:
+            print(" ".join(["nmap"] + args))
+            return 0
+        nmap = find_nmap()
+    except Refused as exc:
+        print("open-doors-nmap: refused: " + str(exc), file=sys.stderr)
+        return 2
+    sys.stdout.flush()
+    os.execve(nmap, [nmap] + args, _SAFE_ENV)
+    return 1  # not reached
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

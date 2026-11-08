@@ -1,6 +1,6 @@
 import { elevation, isElevationFailure, noNewPrivs } from "@/lib/server/askpass";
 import { NETCHECK_DIR, PYTHON } from "@/lib/server/config";
-import { bad, json, readBody } from "@/lib/server/http";
+import { bad, fromThisApp, json, readBody } from "@/lib/server/http";
 import { failureText, runNetcheck } from "@/lib/server/netcheck";
 import { parseScanOutput, readScanInput, scanArgs, terminalCommand } from "@/lib/server/scan";
 
@@ -13,6 +13,8 @@ let running = false;
  * `needs_root` with the reason and the exact command to run in a terminal instead of hanging.
  */
 export async function POST(request: Request) {
+  // After the Linux setup a scan needs no password, so another web page must not be able to start one.
+  if (!fromThisApp(request)) return bad("only the Open Doors page itself can start a scan", 403);
   const body = await readBody(request);
   if (body.confirm !== true) return bad("confirm that this is your own network");
   const input = readScanInput(body);

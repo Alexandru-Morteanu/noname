@@ -91,6 +91,17 @@ Test mode → Payments / Subscriptions.
   refused, or the server runs in a sandbox with Linux "no new privileges" (e.g. started from an
   app's built-in terminal), the UI shows the exact command to run in a normal terminal instead;
   the result appears under *Live scans* and in history.
+- **Linux, no terminal needed:** the Scan page offers **Prepare scanning** once. One polkit password
+  window runs `scripts/linux/setup.sh install` as root, which installs nmap if it is missing and two
+  root-owned files: the helper `/usr/local/libexec/open-doors-nmap` and the polkit rule
+  `ro.opendoors.scan`. From then on live scans go through the helper with no window and no password.
+  The helper re-checks the whole nmap command as root and refuses anything but an Open Doors scan:
+  `-sS -sU -sV --script http-title`, our port lists, `--max-rate` ≤ 100, one RFC 1918 target of at
+  most 256 addresses. **Undo the setup** removes both files (nmap stays). Without a graphical
+  session or pkexec, the page shows the same setup as one terminal command
+  (`sudo sh scripts/linux/setup.sh install`). Rules tested in `netcheck/tests/test_linux_helper.py`.
+- `/api/scan/run` and `/api/scan/setup` accept only JSON requests from this page itself (local
+  `Host`, same `Origin`), so another web page cannot start a scan or the setup.
 - Uploads: `.xml` (≤20 MB) and the answer key only, stored owner-only under `$NETCHECK_HOME/uploads/<set>/`. In the answer-key box a `.csv`
   with another name is accepted only if its first line is the findings or scores header, and is stored as `expected_*.csv`;
   in the test box such a CSV is refused, so a generated `findings.csv` never becomes the answer key by mistake.

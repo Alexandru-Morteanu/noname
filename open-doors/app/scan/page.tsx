@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { LinuxSetup, type LinuxSetupStatus } from "@/components/LinuxSetup";
 import { Button, buttonClass, Card, CopyButton, ErrorBox, Label, Loading, PageHeader, Pre } from "@/components/ui";
 import { postJson, useApi } from "@/lib/client/api";
 import { defaultRef, useApp } from "@/lib/client/app-context";
@@ -22,6 +23,7 @@ type RunResult =
 export default function ScanPage() {
   const { t, setFileRef, refreshSources, href } = useApp();
   const detect = useApi<DetectInfo>("/api/detect");
+  const setup = useApi<LinuxSetupStatus>("/api/scan/setup");
   // Prefilled with the detected subnet until the user types.
   const [typed, setTarget] = useState<string | null>(null);
   const target = typed ?? detect.data?.network ?? "";
@@ -81,6 +83,9 @@ export default function ScanPage() {
   return (
     <div className="space-y-6">
       <PageHeader eyebrow={`05 — ${t("nav.scan")}`} title={t("scan.title")} accent={t("scan.accent")} subtitle={t("scan.subtitle")} />
+
+      {/* Linux: one-time setup so scans need no terminal and no password (components/LinuxSetup.tsx) */}
+      {setup.data?.supported && <LinuxSetup status={setup.data} onChange={setup.reload} />}
 
       <div className="grid gap-6 lg:grid-cols-[1fr_1.4fr]">
         <Card>
@@ -190,7 +195,7 @@ export default function ScanPage() {
               </Button>
               {!checkedOk && <span className="text-xs text-muted">{t("scan.checkFirst")}</span>}
             </div>
-            <p className="mt-3 text-xs text-muted">{t("scan.passwordHint")}</p>
+            <p className="mt-3 text-xs text-muted">{setup.data?.ready ? t("scan.setup.noPasswordHint") : t("scan.passwordHint")}</p>
           </div>
 
           {busy === "run" && (
@@ -221,6 +226,7 @@ export default function ScanPage() {
               <p className="text-sm text-ink/90">
                 {run.why === "sandbox" ? t("scan.sandboxText") : run.why === "refused" ? t("scan.noPasswordText") : t("scan.needsRootText")}
               </p>
+              {setup.data?.supported && !setup.data.ready && <p className="text-sm font-semibold text-ink">{t("scan.setup.hint")}</p>}
               <code className="block break-all rounded-lg bg-night/70 p-3 font-mono text-xs text-cream">{run.command}</code>
               <div className="flex flex-wrap gap-3">
                 <CopyButton text={run.command} />
