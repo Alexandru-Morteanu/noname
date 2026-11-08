@@ -45,6 +45,15 @@ class NestedScanFilesTest(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("2 scan file(s) in subfolders were NOT exported: inner/T1.XML, inner/deeper/t 2.xml", out.getvalue())
 
+    def test_folder_with_only_a_subfolder_says_where_the_files_are(self):
+        (self.root / "top.xml").unlink()
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = main(["export", str(self.root), "--lang", "en", "-o", str(Path(self.tmp.name) / "out3")])
+        self.assertNotEqual(code, 0)
+        self.assertIn("no files matching", err.getvalue())
+        self.assertIn("inner/T1.XML", out.getvalue())
+
     def test_no_warning_without_subfolders(self):
         out = io.StringIO()
         with contextlib.redirect_stdout(out):

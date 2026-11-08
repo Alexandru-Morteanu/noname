@@ -339,6 +339,8 @@ def cmd_export(args) -> int:
     results = analyze_path(target, args.pattern)
     if not results:
         _err(f"no files matching {args.pattern!r} in {target}")
+        if target.is_dir():
+            _warn_nested(target, args.pattern, getattr(args, "lang", None) or "en")  # e.g. unpacked one folder too deep
         return EXIT_ERROR
     out_dir = Path(args.out) if args.out else Path.cwd()
     f_path, s_path = write_csvs(results, out_dir)
