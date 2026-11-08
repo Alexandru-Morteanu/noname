@@ -50,6 +50,7 @@ DEVICE_TYPES = {
     "smart_tv": {"en": "Smart TV / media player", "ro": "Smart TV / media player"},
     "mini_pc": {"en": "Mini computer (Raspberry Pi)", "ro": "Mini-calculator (Raspberry Pi)"},
     "apple": {"en": "Apple device", "ro": "Dispozitiv Apple"},
+    "this_computer": {"en": "This computer", "ro": "Acest calculator"},
     "unknown": {"en": "Unknown device", "ro": "Dispozitiv necunoscut"},
 }
 
@@ -88,8 +89,11 @@ def _tokens(text: str):
     return [t for t in re.split(r"[^a-z]+", text.lower()) if t]
 
 
-def guess_device_type(host: Host, gateway_ip: Optional[str] = None) -> str:
-    """Return a DEVICE_TYPES key. Order: gateway > strong services > hostname > vendor."""
+def guess_device_type(host: Host, gateway_ip: Optional[str] = None,
+                      self_ip: Optional[str] = None) -> str:
+    """Return a DEVICE_TYPES key. Order: this computer > gateway > strong services > hostname > vendor."""
+    if self_ip and host.ip == self_ip:
+        return "this_computer"
     if gateway_ip and host.ip == gateway_ip:
         return "router"
 

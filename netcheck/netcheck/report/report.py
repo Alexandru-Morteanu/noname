@@ -170,6 +170,7 @@ def render_analysis(analysis: Analysis, gateway: Optional[str] = None, color: Op
     c = (lambda text, style: paint(text, style, color))
     scan = analysis.scan
     hosts_by_ip = {h.ip: h for h in scan.hosts}
+    self_ip = scan.self_ip
     out: List[str] = []
 
     when = time.strftime("%Y-%m-%d %H:%M", time.localtime(scan.start)) if scan.start else t("unknown_time", lang)
@@ -181,7 +182,7 @@ def render_analysis(analysis: Analysis, gateway: Optional[str] = None, color: Op
     worst = most_dangerous_host(analysis)
     if worst is not None:
         out.append("  " + t("most_dangerous", lang, ip=worst.ip, name=worst.hostname or worst.vendor or t("unnamed", lang),
-                             kind=device_label(guess_device_type(worst, gateway), lang),
+                             kind=device_label(guess_device_type(worst, gateway, self_ip), lang),
                              pts=host_points(analysis)[worst.ip]))
     ff = first_fix(analysis, lang, gateway)
     if ff is not None:
@@ -197,7 +198,7 @@ def render_analysis(analysis: Analysis, gateway: Optional[str] = None, color: Op
         for h in hosts:
             vendor = h.vendor or (t("private_mac", lang) if is_random_mac(h.mac) else "-")
             rows.append([h.ip, mask_mac(h.mac), vendor, h.hostname or "-",
-                         device_label(guess_device_type(h, gateway), lang)])
+                         device_label(guess_device_type(h, gateway, self_ip), lang)])
         table = _table(rows)
         out.append(c(table[0], "dim"))
         for h, line in zip(hosts, table[1:]):
@@ -242,9 +243,10 @@ def analysis_to_dict(analysis: Analysis, gateway: Optional[str] = None) -> dict:
     scan = analysis.scan
     pts = host_points(analysis)
     hosts_by_ip = {h.ip: h for h in scan.hosts}
+    self_ip = scan.self_ip
     hosts = []
     for h in sorted(scan.hosts, key=lambda h: h.sort_key):
-        kind = guess_device_type(h, gateway)
+        kind = guess_device_type(h, gateway, self_ip)
         hosts.append({
             "ip": h.ip,
             "mac_masked": mask_mac(h.mac),
@@ -252,6 +254,7 @@ def analysis_to_dict(analysis: Analysis, gateway: Optional[str] = None) -> dict:
             "hostname": h.hostname,
             "device_type": kind,
             "device_type_label": {lang: device_label(kind, lang) for lang in LANGS},
+            "is_self": h.ip == self_ip,
             "risk_points": pts.get(h.ip, 0),
             "ports": [
                 {

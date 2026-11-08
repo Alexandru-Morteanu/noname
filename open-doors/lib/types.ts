@@ -41,6 +41,7 @@ export interface Host {
   hostname: string | null;
   device_type: string;
   device_type_label: L10n;
+  is_self?: boolean;
   risk_points: number;
   ports: Port[];
 }
