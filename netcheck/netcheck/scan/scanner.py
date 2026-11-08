@@ -1,12 +1,14 @@
 """FR-04 live scan through nmap (top 1000 TCP ports + UDP 53,123,161,1900,5353).
 
-Least privilege (NFR-04): only the nmap process itself gets root (via sudo);
-netcheck, the analyser and the file it writes stay unprivileged.
+Least privilege (NFR-04): only the nmap process itself gets root or administrator rights
+(sudo on Linux/macOS, the UAC prompt on Windows); netcheck, the analyser and the file it
+writes stay unprivileged.
 The scope guardrail (scope.py) must be checked by the caller BEFORE run_scan.
 """
 
 from __future__ import annotations
 
+import base64
 import ipaddress
 import os
 import re
@@ -183,8 +185,13 @@ def _read_progress(tag: bytes, progress: ScanProgress) -> None:
 
 
 def _stop(proc: subprocess.Popen) -> None:
-    """Stop nmap: SIGTERM first, which sudo passes on to nmap (SIGKILL would leave nmap running)."""
-    proc.terminate()
+    """Stop nmap: SIGTERM first, which sudo passes on to nmap (SIGKILL would leave nmap running).
+    nmap started through pkexec (the web UI on Linux) runs as root and cannot be signalled from
+    here; it ends on its own once its output pipe is closed."""
+    try:
+        proc.terminate()
+    except PermissionError:
+        return
     try:
         proc.wait(timeout=5)
     except subprocess.TimeoutExpired:
@@ -204,6 +211,8 @@ def run_scan(cmd: List[str], out_dir: Path,
         os.chmod(out_dir, 0o700)
     except OSError:
         pass
+    if windows_needs_uac():
+        return _save(out_dir, _run_scan_uac(cmd, out_dir, on_progress, tick))
     try:
         proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     except OSError as exc:
@@ -257,10 +266,141 @@ def run_scan(cmd: List[str], out_dir: Path,
     if proc.returncode != 0 or not data:
         text = b"".join(err).decode("utf-8", "replace").strip()[-500:]
         raise ScanError(f"nmap failed (exit {proc.returncode}): {text or 'no output'}")
+    return _save(out_dir, data)
 
+
+def _save(out_dir: Path, data: bytes) -> Path:
+    """Write the scan XML owner-only, under a new timestamped name."""
     name = time.strftime("scan_%Y%m%d_%H%M%S.xml")
     path = out_dir / name
     fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     with os.fdopen(fd, "wb") as fh:
         fh.write(data)
     return path
+
+
+# ---- Windows: nmap alone gets administrator rights, through the UAC prompt ----
+
+UAC_CANCELLED = 1223  # ERROR_CANCELLED: the person chose "No" in the Windows prompt
+
+
+def windows_needs_uac() -> bool:
+    """True on Windows when netcheck is not running as administrator: nmap's raw scan (-sS)
+    then needs the UAC prompt. Always False elsewhere (Linux and macOS use sudo)."""
+    if os.name != "nt":
+        return False
+    try:
+        import ctypes
+        return not ctypes.windll.shell32.IsUserAnAdmin()
+    except (AttributeError, OSError):
+        return True
+
+
+def _ps_literal(text: str) -> str:
+    """A PowerShell single-quoted string: nothing inside is expanded; ' is doubled."""
+    return "'" + text.replace("'", "''") + "'"
+
+
+def uac_launcher(cmd: List[str], xml_path: Path) -> List[str]:
+    """The PowerShell command that starts nmap through UAC.
+
+    An elevated process cannot write into our pipes, so nmap's XML goes to xml_path instead of
+    stdout ("-oX -"). nmap's arguments are quoted with Windows' own rules (list2cmdline) and the
+    script is passed base64-encoded, so no shell ever parses a target or an option.
+    """
+    try:
+        i = cmd.index("-oX")
+    except ValueError:
+        raise ScanError("unexpected nmap command") from None
+    if i + 1 >= len(cmd) or cmd[i + 1] != "-":
+        raise ScanError("unexpected nmap command")
+    args = cmd[1:i + 1] + [str(xml_path)] + cmd[i + 2:]
+    script = "\n".join([
+        "$ErrorActionPreference = 'Stop'",
+        "try {",
+        f"  $p = Start-Process -FilePath {_ps_literal(cmd[0])} -ArgumentList {_ps_literal(subprocess.list2cmdline(args))}"
+        " -Verb RunAs -WindowStyle Hidden -Wait -PassThru",
+        "  exit $p.ExitCode",
+        "} catch {",
+        "  $e = $_.Exception",
+        "  while ($e.InnerException) { $e = $e.InnerException }",
+        f"  if (($e -is [System.ComponentModel.Win32Exception]) -and ($e.NativeErrorCode -eq {UAC_CANCELLED})) {{ exit {UAC_CANCELLED} }}",
+        "  [Console]::Error.WriteLine($_.Exception.Message)",
+        "  exit 1",
+        "}",
+    ])
+    encoded = base64.b64encode(script.encode("utf-16-le")).decode("ascii")
+    return ["powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand", encoded]
+
+
+def _read_growing(path: Path, offset: int, tail: bytes, progress: ScanProgress):
+    """Read what nmap appended to its XML file since `offset`; update progress. -> (offset, tail)"""
+    try:
+        with open(path, "rb") as fh:
+            fh.seek(offset)
+            chunk = fh.read()
+    except OSError:
+        return offset, tail
+    if not chunk:
+        return offset, tail
+    progress.started = True
+    pending = (tail + chunk)[-4096:]
+    end = pending.rfind(b">")
+    for tag in _TASK_TAG.findall(pending[:end + 1]):
+        _read_progress(tag, progress)
+    return offset + len(chunk), pending[end + 1:]
+
+
+def _discard(path: Path) -> None:
+    try:
+        path.unlink()
+    except OSError:
+        pass
+
+
+def _run_scan_uac(cmd: List[str], out_dir: Path,
+                  on_progress: Optional[Callable[[ScanProgress], None]], tick: float) -> bytes:
+    """Windows without administrator rights: ask through UAC, then return nmap's XML."""
+    pending = out_dir / f".nmap-pending-{os.getpid()}.xml"
+    _discard(pending)
+    try:
+        proc = subprocess.Popen(uac_launcher(cmd, pending), stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    except OSError as exc:
+        raise ScanError(f"could not ask Windows for administrator rights: {exc}") from None
+
+    progress, offset, tail = ScanProgress(), 0, b""
+    began = time.monotonic()
+    try:
+        while True:
+            try:
+                proc.wait(timeout=tick)
+                break
+            except subprocess.TimeoutExpired:
+                pass
+            elapsed = time.monotonic() - began
+            if elapsed > SCAN_TIMEOUT_S:
+                proc.kill()
+                raise ScanError(f"scan took longer than {SCAN_TIMEOUT_S // 60} minutes - stopped waiting "
+                                "(nmap may still be running as administrator)")
+            offset, tail = _read_growing(pending, offset, tail, progress)
+            if on_progress is not None:
+                progress.elapsed = elapsed
+                on_progress(ScanProgress(**vars(progress)))
+    except KeyboardInterrupt:
+        proc.kill()
+        raise
+    _out, err = proc.communicate()
+
+    if proc.returncode == UAC_CANCELLED:
+        _discard(pending)
+        raise ScanError("administrator rights were refused in the Windows prompt (UAC)")
+    try:
+        data = pending.read_bytes()
+    except OSError:
+        data = b""
+    _discard(pending)
+    if proc.returncode != 0 or not data:
+        text = err.decode("utf-8", "replace").strip()[-500:]
+        raise ScanError(f"nmap failed (exit {proc.returncode}): {text or 'no output'}")
+    return data

@@ -16,7 +16,7 @@ interface CheckResult {
 }
 type RunResult =
   | { status: "done"; ref: string | null; output: string }
-  | { status: "needs_root"; dialog?: boolean; command: string; output: string }
+  | { status: "needs_root"; why?: "sandbox" | "refused" | "no_prompt"; command: string; output: string }
   | (CheckResult & { status: "refused" | "error" });
 
 export default function ScanPage() {
@@ -215,8 +215,12 @@ export default function ScanPage() {
           )}
           {run?.status === "needs_root" && (
             <div className="mt-5 space-y-3 rounded-2xl border border-amber/50 bg-amber/10 p-4">
-              <div className="text-xl font-semibold tracking-[-0.02em] text-amber">{run.dialog ? t("scan.noPassword") : t("scan.needsRoot")}</div>
-              <p className="text-sm text-ink/90">{run.dialog ? t("scan.noPasswordText") : t("scan.needsRootText")}</p>
+              <div className="text-xl font-semibold tracking-[-0.02em] text-amber">
+                {run.why === "sandbox" ? t("scan.sandbox") : run.why === "refused" ? t("scan.noPassword") : t("scan.needsRoot")}
+              </div>
+              <p className="text-sm text-ink/90">
+                {run.why === "sandbox" ? t("scan.sandboxText") : run.why === "refused" ? t("scan.noPasswordText") : t("scan.needsRootText")}
+              </p>
               <code className="block break-all rounded-lg bg-night/70 p-3 font-mono text-xs text-cream">{run.command}</code>
               <div className="flex flex-wrap gap-3">
                 <CopyButton text={run.command} />

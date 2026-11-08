@@ -725,3 +725,529 @@ details[open] .od-chev {
     display: none;
   }
 }
+
+/*
+ * ---- the Rooms map (components/NetworkMap.tsx) ----
+ * --tc is a room's colour, from its worst door: amber = risk, blue = calm. The star draws its lines out
+ * from the hub, then the rooms pop in; risky lines carry amber dashes toward the room.
+ */
+:is(.od-node-dot, .od-link, .od-key, .od-branch) {
+  --tc: var(--line2);
+}
+:is(.od-node-dot, .od-link, .od-key, .od-branch)[data-tone="high"] {
+  --tc: var(--accent);
+}
+:is(.od-node-dot, .od-link, .od-key, .od-branch)[data-tone="medium"] {
+  --tc: color-mix(in srgb, var(--accent) 62%, var(--faint));
+}
+:is(.od-node-dot, .od-link, .od-key, .od-branch)[data-tone="low"] {
+  --tc: var(--faint);
+}
+:is(.od-node-dot, .od-link, .od-key, .od-branch)[data-tone="info"] {
+  --tc: var(--safe);
+}
+:is(.od-node-dot, .od-link, .od-key, .od-branch)[data-tone="none"] {
+  --tc: color-mix(in srgb, var(--safe) 65%, transparent);
+}
+
+.od-map-card {
+  background-image: radial-gradient(var(--grid) 1.2px, transparent 1.4px);
+  background-size: 22px 22px;
+}
+
+/* a room: the round icon, its lost points, a tick when it has no doors */
+.od-node-dot {
+  --s: 64px;
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--s);
+  height: var(--s);
+  border-radius: 50%;
+  border: 2px solid var(--tc);
+  background: color-mix(in srgb, var(--tc) 13%, var(--card2));
+  color: var(--fg);
+  box-shadow: 0 14px 28px -16px rgba(0, 0, 0, 0.6);
+  transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.3s ease, background-color 0.45s ease, border-color 0.45s ease,
+    color 0.45s ease;
+}
+.od-node-dot[data-tone="high"] {
+  color: var(--accent-text);
+}
+.od-node-dot[data-tone="low"] {
+  border-style: dashed;
+}
+.od-dot-hub {
+  --s: 92px;
+}
+.od-dot-lg {
+  --s: 64px;
+}
+.od-dot-md {
+  --s: 50px;
+}
+.od-dot-sm {
+  --s: 38px;
+  border-width: 1.5px;
+}
+.od-hub-virtual {
+  border-style: dashed;
+}
+
+.od-node-pts {
+  position: absolute;
+  top: -7px;
+  right: -13px;
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  border: 1px solid var(--tc);
+  background: var(--card);
+  color: var(--accent-text);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+}
+.od-node-dot[data-tone="high"] .od-node-pts {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.od-node-ok {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--safe);
+  color: var(--bg);
+  box-shadow: 0 0 0 3px var(--card);
+}
+
+/* high-risk rooms breathe an amber halo; the hub sends out slow ripples */
+.od-halo,
+.od-ripple {
+  position: absolute;
+  inset: -2px;
+  border-radius: 50%;
+  pointer-events: none;
+}
+.od-halo {
+  border: 2px solid var(--accent);
+  animation: od-halo 2.2s ease-out infinite;
+}
+.od-halo-2 {
+  animation-delay: 1.1s;
+}
+.od-ripple {
+  border: 1px solid var(--line2);
+  animation: od-ripple 3.6s ease-out infinite;
+}
+.od-ripple + .od-ripple {
+  animation-delay: 1.8s;
+}
+@keyframes od-halo {
+  from {
+    transform: scale(1);
+    opacity: 0.75;
+  }
+  to {
+    transform: scale(1.75);
+    opacity: 0;
+  }
+}
+@keyframes od-ripple {
+  from {
+    transform: scale(1);
+    opacity: 0.9;
+  }
+  to {
+    transform: scale(2.7);
+    opacity: 0;
+  }
+}
+
+/* the star: rooms are buttons centred on their spot */
+.od-node {
+  position: absolute;
+  z-index: 1;
+  display: flex;
+  width: 156px;
+  flex-direction: column;
+  align-items: center;
+  translate: -50% calc(var(--s0, 64px) / -2);
+  border: 0;
+  background: none;
+  padding: 0;
+  color: var(--fg);
+  text-align: center;
+  cursor: pointer;
+  animation: od-node-in 0.75s cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
+  animation-delay: calc(var(--i, 0) * 85ms + 420ms);
+  transition: opacity 0.3s ease;
+}
+div.od-node {
+  cursor: default;
+}
+.od-hub {
+  --s0: 92px;
+  z-index: 2;
+  animation-delay: 60ms;
+}
+@keyframes od-node-in {
+  from {
+    opacity: 0;
+    scale: 0.35;
+  }
+}
+button.od-node:hover .od-node-dot,
+button.od-node:focus-visible .od-node-dot {
+  transform: translateY(-3px) scale(1.06);
+}
+:is(.od-node, .od-row)[aria-pressed="true"] .od-node-dot {
+  box-shadow: 0 0 0 4px var(--card), 0 0 0 6px var(--fg), 0 16px 36px -14px color-mix(in srgb, var(--tc) 80%, transparent);
+}
+.od-node:focus-visible {
+  outline-offset: 6px;
+  border-radius: 18px;
+}
+
+.od-node-name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  border-radius: 7px;
+  padding: 1px 7px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.od-node .od-node-name {
+  margin-top: 9px;
+}
+.od-node-ip {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  border-radius: 6px;
+  padding: 0 6px;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+.od-node :is(.od-node-name, .od-node-ip) {
+  background: color-mix(in srgb, var(--card) 88%, transparent);
+}
+.od-hub .od-node-name {
+  font-size: 14px;
+}
+
+/* door pills: the port, coloured by severity */
+.od-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+.od-node .od-chips {
+  justify-content: center;
+  margin-top: 5px;
+}
+.od-row .od-chips {
+  margin-top: 5px;
+}
+.od-chip {
+  display: inline-flex;
+  height: 18px;
+  align-items: center;
+  border: 1px solid var(--line2);
+  border-radius: 999px;
+  background: var(--card);
+  padding: 0 6px;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+}
+.od-chip[data-sev="high"] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.od-chip[data-sev="medium"] {
+  border-color: color-mix(in srgb, var(--accent) 60%, transparent);
+  color: var(--accent-text);
+}
+.od-chip[data-sev="info"] {
+  border-color: transparent;
+  background: var(--safe-soft);
+  color: var(--safe);
+}
+
+/* lines: drawn out from the hub, then risky ones flow toward the room */
+.od-orbit {
+  fill: none;
+  stroke: var(--line2);
+  stroke-width: 1;
+  stroke-dasharray: 2 9;
+  opacity: 0;
+  animation: od-fade-to 1.4s ease 0.2s forwards, od-orbit 60s linear infinite;
+}
+@keyframes od-orbit {
+  to {
+    stroke-dashoffset: -660;
+  }
+}
+@keyframes od-fade-to {
+  to {
+    opacity: 1;
+  }
+}
+.od-link {
+  transition: opacity 0.3s ease;
+}
+.od-link path {
+  fill: none;
+  stroke-linecap: round;
+}
+.od-link-base {
+  stroke: color-mix(in srgb, var(--tc) 55%, transparent);
+  stroke-width: 1.6;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: od-draw 0.95s cubic-bezier(0.2, 0.7, 0.2, 1) forwards;
+  animation-delay: calc(var(--i, 0) * 85ms + 220ms);
+  transition: stroke 0.45s ease, stroke-width 0.3s ease;
+}
+.od-link[data-on] .od-link-base {
+  stroke: var(--tc);
+  stroke-width: 2.6;
+}
+@keyframes od-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+.od-link-flow {
+  --dp: 14px;
+  stroke: var(--accent);
+  stroke-width: 2.4;
+  stroke-dasharray: 2 12;
+  opacity: 0;
+  filter: drop-shadow(0 0 3px var(--accent));
+  animation: od-fade-to 0.5s ease forwards, od-flow 0.9s linear infinite;
+  animation-delay: calc(var(--i, 0) * 85ms + 1150ms), 0s;
+}
+.od-link[data-tone="medium"] .od-link-flow {
+  --dp: 18px;
+  stroke-width: 1.8;
+  stroke-dasharray: 2 16;
+  animation-duration: 0.5s, 1.7s;
+}
+@keyframes od-flow {
+  to {
+    stroke-dashoffset: calc(var(--dp) * -1);
+  }
+}
+
+/* hovering a room fades the others so its line stands out */
+.od-map[data-focus] .od-link:not([data-on]) {
+  opacity: 0.18;
+}
+.od-map[data-focus] .od-node:not([data-on]):not(.od-hub),
+.od-map[data-focus] .od-branch:not(:has([data-on])) {
+  opacity: 0.45;
+}
+
+/* the tree (narrow screens, busy networks): a trunk down from the hub, one branch per room */
+.od-row {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 14px;
+  border: 1px solid transparent;
+  border-radius: 20px;
+  padding: 8px 10px;
+  color: var(--fg);
+  text-align: left;
+  transition: background-color 0.25s ease, border-color 0.25s ease, opacity 0.3s ease;
+}
+button.od-row:hover {
+  background: var(--card2);
+}
+.od-row[aria-pressed="true"] {
+  border-color: var(--line2);
+  background: var(--card2);
+}
+.od-row .od-node-name,
+.od-row .od-node-ip {
+  display: block;
+  padding: 0;
+}
+.od-row-hub {
+  padding-left: 0;
+  animation: od-row-in 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+}
+.od-tree-list {
+  margin: 2px 0 0;
+  padding: 0 0 0 33px;
+  list-style: none;
+}
+.od-branch {
+  position: relative;
+  padding: 5px 0 5px 24px;
+  animation: od-row-in 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+  animation-delay: calc(var(--i, 0) * 70ms + 200ms);
+  transition: opacity 0.3s ease;
+}
+.od-branch::before,
+.od-branch::after {
+  content: "";
+  position: absolute;
+  left: 0;
+}
+.od-branch::before {
+  top: 0;
+  bottom: 0;
+  width: 1.5px;
+  background: var(--line2);
+}
+.od-branch:last-child::before {
+  bottom: 50%;
+}
+.od-branch::after {
+  top: calc(50% - 0.75px);
+  width: 34px;
+  height: 1.5px;
+  background: var(--tc);
+}
+@keyframes od-row-in {
+  from {
+    opacity: 0;
+    transform: translateX(-12px);
+  }
+}
+
+.od-key {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  border: 2px solid var(--tc);
+  background: color-mix(in srgb, var(--tc) 25%, transparent);
+}
+.od-key[data-tone="low"] {
+  border-style: dashed;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .od-node,
+  .od-branch,
+  .od-row-hub,
+  .od-link-base,
+  .od-link-flow,
+  .od-orbit {
+    animation: none !important;
+  }
+  .od-link-base {
+    stroke-dashoffset: 0;
+  }
+  .od-link-flow,
+  .od-orbit {
+    opacity: 1;
+  }
+  .od-halo,
+  .od-ripple {
+    display: none;
+  }
+}
+
+/* the empty map: a radar sweeping over a network with nothing scanned yet */
+.od-radar {
+  position: relative;
+  width: min(280px, 72vw);
+  aspect-ratio: 1;
+  animation: od-intro 0.9s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+.od-radar-ring {
+  position: absolute;
+  border: 1px dashed var(--line2);
+  border-radius: 50%;
+}
+.od-radar-sweep {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(
+    from 0deg,
+    transparent 0deg 290deg,
+    color-mix(in srgb, var(--accent) 16%, transparent) 345deg,
+    color-mix(in srgb, var(--accent) 42%, transparent) 359deg,
+    transparent 360deg
+  );
+  animation: od-sweep 4s linear infinite;
+}
+@keyframes od-sweep {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.od-ghost {
+  position: absolute;
+  display: flex;
+  width: 30px;
+  height: 30px;
+  align-items: center;
+  justify-content: center;
+  translate: -50% -50%;
+  border: 1.5px dashed var(--line2);
+  border-radius: 50%;
+  background: var(--card);
+  color: var(--faint);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  opacity: 0.35;
+  animation: od-ghost 4s ease-out infinite;
+  animation-delay: var(--d, 0s);
+}
+/* lit the moment the beam passes, then fading until it comes round again */
+@keyframes od-ghost {
+  0% {
+    opacity: 1;
+    border-color: var(--accent);
+    color: var(--accent-text);
+  }
+  60%,
+  100% {
+    opacity: 0.35;
+    border-color: var(--line2);
+    color: var(--faint);
+  }
+}
+.od-radar-hub {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  translate: -50% -32px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .od-radar,
+  .od-radar-sweep,
+  .od-ghost {
+    animation: none !important;
+  }
+  .od-radar-sweep {
+    display: none;
+  }
+}

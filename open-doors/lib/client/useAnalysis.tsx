@@ -8,11 +8,11 @@ import { isAnalysisError, type Analysis, type AnalyzeResult } from "../types";
 
 /**
  * Loads the selected scan and returns either the analysis or the element to show instead
- * (loading, error, broken file, no scan).
+ * (loading, error, broken file, no scan). With skip, nothing is fetched (the caller shows something else).
  */
-export function useAnalysis(): { analysis: Analysis | null; fallback: React.ReactNode | null } {
+export function useAnalysis(skip = false): { analysis: Analysis | null; fallback: React.ReactNode | null } {
   const { fileRef, ready, t, href } = useApp();
-  const res = useApi<AnalyzeResult>(fileRef ? `/api/analyze?file=${enc(fileRef)}` : null);
+  const res = useApi<AnalyzeResult>(fileRef && !skip ? `/api/analyze?file=${enc(fileRef)}` : null);
 
   if (!ready || (res.loading && !res.data)) return { analysis: null, fallback: <Loading /> };
   if (!fileRef)

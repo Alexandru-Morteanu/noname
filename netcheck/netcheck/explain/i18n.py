@@ -166,6 +166,8 @@ STRINGS = {
                  "ro": "Scanez {target} cu cel mult {rate} pachete/s. Poate dura câteva minute..."},
     "sudo_note": {"en": "nmap needs administrator rights for this scan - you may be asked for your password.",
                   "ro": "nmap are nevoie de drepturi de administrator pentru această scanare - s-ar putea să ți se ceară parola."},
+    "uac_note": {"en": "Windows will ask whether nmap may make changes (UAC) - choose Yes. Only nmap gets administrator rights.",
+                 "ro": "Windows te va întreba dacă nmap poate face modificări (UAC) - alege Da. Doar nmap primește drepturi de administrator."},
     "saved_scan": {"en": "Saved scan: {path}", "ro": "Scanare salvată: {path}"},
     # scan files that cannot be used (live check 5)
     "cannot_analyse": {"en": "{name}: cannot be analysed - {reason}", "ro": "{name}: nu poate fi analizat - {reason}"},
