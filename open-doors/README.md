@@ -30,10 +30,10 @@ Production build: `npm run build && npm start`. Requires Node 20+ and Python 3.9
 
 | Screen | What it shows | netcheck |
 |---|---|---|
-| **Casa** (Home) | house with one door per finding, score + traffic light, most dangerous device, what to fix first, last before/after | `analyze --json`, `history diff --json` |
-| **Camere** (Rooms) | devices: IP, masked MAC, vendor, hostname, type guess, open ports | `analyze --json` (FR-03/04) |
+| **Casa** (Home) | the verdict in one sentence and the score, the scan in use (picker next to its date), a door taken apart by the scroll, the product in numbers, the router scroll story, the plans (Stripe test mode) | `analyze --json` |
+| **Aparate** (Devices) | one sentence ("2 devices, 1 has problems"), the network map across the whole width, one big card per device: what it is in plain words, its problems as Urgent / Important / When you have time, a "How to fix" button; technical details (IP, masked MAC, vendor, ports) folded | `analyze --json` (FR-03/04) |
 | **Uși** (Doors) | findings in risk order: evidence, plain explanation, 1–5 steps (tick list, local only) | `analyze --json` (FR-06/07/08) |
-| **Istoric** (History) | score trend, compare two stored scans or two files, alerts, add / clear history | `history list/diff/add/clear`, `diff --json` (FR-10/13, NFR-02) |
+| **Istoric** (History) | "Your home is safer than at the start", start → now in big numbers, what changed since last time, every check as a card ("Today, at 00:04 · Better by 55 points"); comparing two files and add / clear history under Advanced options | `history list/diff/add/clear`, `diff --json` (FR-10/13, NFR-02) |
 | **Scanare** (Scan) | detected network, guardrail dry run (REFUSED demo), confirmed live scan | `detect --json`, `scan [--allow] [--confirm]` (FR-01/02/04) |
 | **Rezultate** (Results) | 4 steps: drop the test (.xml, files or a whole folder) · drop the answer key (`expected_*.csv`, recognised by header) · run the test → `findings.csv` + `scores.csv` to download · check → PASS/FAIL with missing/extra rows and wrong scores | `export`, `validate` (FR-15) |
 | **Raport** (Report) | printable A4 report in plain words: page 1 is the one-page summary (verdict, score, change since an earlier scan, what to do in order); then each problem with tick-box steps; last "For your technician" (devices, ports, codes, evidence). Print / PDF or download `.html` | `analyze`, `diff` (FR-14) |
