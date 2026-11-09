@@ -12,7 +12,6 @@ import { buttonClass, Card, Empty, ErrorBox, Loading, ScoreRing } from "@/compon
 import { enc, useApi } from "@/lib/client/api";
 import { useApp } from "@/lib/client/app-context";
 import { formatDate } from "@/lib/i18n";
-import { bandOf } from "@/lib/score";
 import { isAnalysisError, type AnalyzeResult } from "@/lib/types";
 
 export default function HomePage() {
@@ -84,9 +83,6 @@ export default function HomePage() {
     );
   }
 
-  const band = bandOf(a.network_score);
-  const b = band === "error" ? "wide" : band;
-
   return (
     <div>
       {hero}
@@ -96,9 +92,9 @@ export default function HomePage() {
       {/* the entry animation stays on the words: on the door's parent it would isolate the blend and show a box */}
       <div className="od-intro mx-auto max-w-4xl text-center lg:mx-0 lg:text-left">
         <h1 className="text-[clamp(40px,6.4vw,92px)] font-semibold leading-[0.98] tracking-[-0.05em]">
-          {t(`home.title.${b}`)}
+          {t("home.title")}
           <br />
-          <span className="od-serif text-accent-text">{t(`home.accent.${b}`)}</span>
+          <span className="od-serif text-accent-text">{t("home.accent")}</span>
         </h1>
         <p className="mx-auto mt-6 max-w-2xl text-lg leading-relaxed text-muted lg:mx-0">{t("home.doorExplainer")}</p>
         <div className="mt-4 flex flex-wrap items-center justify-center gap-x-3 gap-y-2 text-sm text-faint lg:justify-start">
