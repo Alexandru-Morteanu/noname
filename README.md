@@ -1,6 +1,56 @@
-# netcheck — Secure Networks, Simply Explained
+# Open Doors · netcheck
 
-R Systems Hackathon 2026. netcheck finds the devices on a network **you own**, explains each risk in plain Romanian and English, gives 1–5 fix steps and the standard score, and keeps a history that **proves** the score went up after a fix.
+### Secure networks, simply explained · R Systems Hackathon 2026
+
+**Your network is a house and every open service is a door.** Open Doors scans a network **you own**,
+shows every device on it, explains each risk in plain Romanian and English, gives 1–5 fix steps in the
+order that matters, and keeps a history that **proves** the score went up after a fix. It runs on your
+laptop, with no account and no cloud: scan data stays there (the optional assistant, if you switch it on,
+receives one finding at a time with device names removed and MAC addresses never).
+
+<p align="center">
+  <a href="docs/media/open-doors-home.mp4"><img src="docs/media/open-doors-home.gif" alt="Scrolling down the Open Doors home page: the verdict and the door, the numbers, the router story, the plans" width="760"></a>
+  <br><sub>The home page, top to bottom (36 s). <a href="docs/media/open-doors-home.mp4">Full-quality video (MP4)</a></sub>
+</p>
+
+## Run it in two minutes
+
+```bash
+cd open-doors
+npm install            # once (Node 20+, Python 3.9+)
+npm run dev            # open http://127.0.0.1:3000
+```
+
+The app reads its data from the **netcheck** engine next to it (`../netcheck`, no Python packages to install).
+Try it without scanning anything: pick a file from the Validation Set in the scan menu on Home, or drop a Test
+Set on **Results**. Live scans need `nmap` and run only on your own network (see [Safety](#scanning-only-on-our-own-hotspot)).
+
+| | What you get |
+|---|---|
+| **Home** | the verdict in one sentence, the score, a scroll-scrubbed door and router story |
+| **Devices** | every device in plain words, a map of the network, problems labelled *Urgent / Important / When you have time* |
+| **Doors** | each finding with the evidence, a plain explanation and the fix steps; an *Ask* box for questions |
+| **History** | "Your home is safer than at the start", start → now, what changed since last time |
+| **Scan** | your network detected, the guardrail checked first, then the live scan (one-time setup on Linux, no terminal) |
+| **Results** | upload a Test Set and its answer key, generate `findings.csv` + `scores.csv`, check PASS/FAIL |
+| **Report** | a printable A4 report: one-page summary, tick-box steps, a technical appendix for your IT person |
+
+More on every screen, the settings and the optional assistant and payments: [open-doors/README.md](open-doors/README.md).
+
+## How it works
+
+```
+nmap XML ──► netcheck (Python, rules only) ──► findings, score, history ──► Open Doors (Next.js UI)
+              deterministic: same file → same CSV        each API route runs `python3 -m netcheck … --json`
+```
+
+- **Code decides, never a model.** Findings, severities and scores come from the catalog rules; the optional
+  assistant only words explanations and is checked in code.
+- **Validated:** the Validation Set gives **24/24 rows and 8/8 scores**, byte-identical CSVs, on every push.
+- **Private by design:** MAC addresses are masked everywhere, history stays in `~/.netcheck`, the server listens on
+  `127.0.0.1` only.
+
+## The engine (netcheck CLI)
 
 ```bash
 cd netcheck                                              # Python 3.9+, no dependencies, nothing to install
@@ -32,11 +82,15 @@ All commands: [netcheck/README.md](netcheck/README.md).
 **JSON API for the UI** (local only): `python3 -m netcheck api`, then open http://127.0.0.1:8765/api/docs.
 Its OpenAPI (Swagger) spec: [docs/api/openapi.json](docs/api/openapi.json).
 
-**Scanning only on our own hotspot.** The live scan refuses, before nmap starts:
+## Scanning only on our own hotspot
+
+Scanning a network without consent is a crime (Romanian Criminal Code, Art. 360). The live scan refuses, before nmap starts:
 - public IPs;
 - any network the laptop is not on;
 - any Wi-Fi not named exactly `RSH-NONAME` (other teams' `RSH-…` hotspots included);
 - any scan without `--confirm`.
+- in the UI on Linux, after the one-time setup: anything but a gentle Open Doors scan of a private range is refused
+  again as root by the scan helper (see [open-doors/README.md](open-doors/README.md#safety)).
 
 ## Who does what (numbered tasks, one owner each: [PLAN.md §0.5](PLAN.md))
 
