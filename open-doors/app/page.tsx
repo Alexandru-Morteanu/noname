@@ -8,7 +8,7 @@ import { House } from "@/components/House";
 import { Pricing } from "@/components/Pricing";
 import { RouterStory } from "@/components/RouterStory";
 import { Stats } from "@/components/Stats";
-import { buttonClass, Card, Empty, ErrorBox, Loading, ScoreRing } from "@/components/ui";
+import { buttonClass, Card, ErrorBox, Loading, ScoreRing } from "@/components/ui";
 import { enc, useApi } from "@/lib/client/api";
 import { useApp } from "@/lib/client/app-context";
 import { formatDate } from "@/lib/i18n";
@@ -36,29 +36,10 @@ export default function HomePage() {
 
   if (!ready) return <Loading />;
   const hasFiles = (sources ?? []).some((s) => s.files.length);
-  if (!fileRef || !hasFiles) {
-    return (
-      <>
-        {hero}
-        <Empty title={t("home.noScanTitle")} text={t("home.noScanText")}>
-          <Link className={buttonClass("primary")} href={href("/scan")}>
-            {t("nav.scan")}
-          </Link>
-          <Link className={buttonClass()} href={href("/results")}>
-            {t("results.uploadBtn")}
-          </Link>
-        </Empty>
-        <Stats />
-        <RouterStory />
-        <Pricing />
-      </>
-    );
-  }
-  if (analysis.loading && !a) return (<>{hero}<Loading /></>);
-  if (analysis.error) return (<>{hero}<ErrorBox message={analysis.error} onRetry={analysis.reload} /><Pricing /></>);
-  if (!a) return null;
+  // the headline shows straight away; the scan only adds its picker, date and buttons once it is in
+  const scan = fileRef && hasFiles && a && !isAnalysisError(a) ? a : null;
 
-  if (isAnalysisError(a)) {
+  if (fileRef && hasFiles && a && isAnalysisError(a)) {
     return (
       <>
         {hero}
@@ -97,20 +78,40 @@ export default function HomePage() {
           <span className="od-serif text-accent-text">{t("home.accent")}</span>
         </h1>
         <p className="mx-auto mt-6 max-w-2xl text-lg leading-relaxed text-muted lg:mx-0">{t("home.doorExplainer")}</p>
-        <div className="mt-4 flex flex-wrap items-center justify-center gap-x-3 gap-y-2 text-sm text-faint lg:justify-start">
-          <ScanChoice />
-          <span>
-            {t("home.scannedAt")} {formatDate(a.scan_start, lang)}
-          </span>
-        </div>
+        {scan && (
+          <div className="mt-4 flex flex-wrap items-center justify-center gap-x-3 gap-y-2 text-sm text-faint lg:justify-start">
+            <ScanChoice />
+            <span>
+              {t("home.scannedAt")} {formatDate(scan.scan_start, lang)}
+            </span>
+          </div>
+        )}
         <div className="mt-8 flex flex-wrap justify-center gap-3 lg:justify-start">
-          <Link href={href("/doors")} className={buttonClass("accent")}>
-            {t("home.walk")} ↓
-          </Link>
-          <Link href={href("/scan")} className={buttonClass()}>
-            {t("home.checkAgain")}
-          </Link>
+          {scan ? (
+            <>
+              <Link href={href("/doors")} className={buttonClass("accent")}>
+                {t("home.walk")} ↓
+              </Link>
+              <Link href={href("/scan")} className={buttonClass()}>
+                {t("home.checkAgain")}
+              </Link>
+            </>
+          ) : (
+            <>
+              <Link href={href("/scan")} className={buttonClass("accent")}>
+                {t("nav.scan")}
+              </Link>
+              <Link href={href("/results")} className={buttonClass()}>
+                {t("results.uploadBtn")}
+              </Link>
+            </>
+          )}
         </div>
+        {analysis.error && fileRef && hasFiles && (
+          <div className="mt-6">
+            <ErrorBox message={analysis.error} onRetry={analysis.reload} />
+          </div>
+        )}
       </div>
       <DoorScrub className="hidden lg:block" />
       </div>
