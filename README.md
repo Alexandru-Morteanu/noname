@@ -2,6 +2,8 @@
 
 ### Secure networks, simply explained · R Systems Hackathon 2026
 
+Link demo: **[https://noname-neon-six.vercel.app/](https://noname-neon-six.vercel.app/)**
+
 **Your network is a house and every open service is a door.** Open Doors scans a network **you own**,
 shows every device on it, explains each risk in plain Romanian and English, gives 1–5 fix steps in the
 order that matters, and keeps a history that **proves** the score went up after a fix. It runs on your
